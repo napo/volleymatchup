@@ -39,10 +39,11 @@ jobs:
             os: windows-latest
             target: x86_64-pc-windows-msvc
             bundles: nsis,msi
-          # One universal app (Apple Silicon and Intel together) built by a single job: two separate macOS jobs
-          # twice waited for a runner of GitHub's scarce arm64 pool until the 15 minute limit.
+          # One universal app (Apple Silicon and Intel together) built by a single job. It runs on an Intel runner
+          # (macos-13): the arm64 pool (macos-latest) left the job without a runner until the 15 minute limit, three times.
+          # An Intel runner builds both architectures with the two Rust targets below.
           - name: macOS-universal
-            os: macos-latest
+            os: macos-13
             target: universal-apple-darwin
             rust_targets: aarch64-apple-darwin,x86_64-apple-darwin
             bundles: app,dmg
