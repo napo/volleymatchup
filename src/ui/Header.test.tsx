@@ -3,7 +3,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import 'fake-indexeddb/auto';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { DB_NAME, closeDatabase } from '../storage/db';
 import { loadSettings } from '../storage/settings';
 import { App } from './App';
@@ -87,5 +87,55 @@ describe('header', () => {
     await chooseLanguage('English');
     expect(await screen.findByRole('link', { name: 'Documentation' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Accessibility and appearance' })).toBeTruthy();
+  });
+
+  it('has no "Rotellina" entry: the logo leads to the wheel, from any section', async () => {
+    render(<App />);
+    expect(screen.queryByRole('button', { name: 'Rotellina' })).toBeNull();
+    fireEvent.click(await screen.findByRole('button', { name: 'Squadre' }));
+    expect(screen.queryByRole('heading', { name: 'Rotellina matchup' })).toBeNull();
+    const logo = screen.getByRole('button', { name: 'MatchUp: vai alla rotellina' });
+    fireEvent.click(logo);
+    expect(await screen.findByRole('heading', { name: 'Rotellina matchup' })).toBeTruthy();
+    expect(logo.getAttribute('aria-current')).toBe('page');
+  });
+
+  describe('when the entries do not fit on one line', () => {
+    // jsdom has no layout: the measures are given. Every entry is 100 px wide, the logo and the tools 100 px each, the bar 700 px.
+    const widths = vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get');
+    const bar = vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get');
+    beforeEach(() => { widths.mockReturnValue(100); bar.mockReturnValue(700); });
+    afterEach(() => { widths.mockReset(); bar.mockReset(); });
+
+    it('keeps the first entries, left to right, and puts the others, documentation and FAQ included, in a hamburger menu before the accessibility button', async () => {
+      render(<App />);
+      const more = await screen.findByRole('button', { name: 'Altre sezioni' });
+      const nav = document.querySelector('.topbar nav')!;
+      expect([...nav.children].map((e) => e.textContent)).toEqual(['Squadre', 'Formazioni', 'Tattica']);
+      expect(screen.queryByRole('button', { name: 'FAQ' })).toBeNull();
+      // The hamburger comes right before the accessibility button.
+      const access = screen.getByRole('button', { name: 'Accessibilità e aspetto' });
+      expect(more.compareDocumentPosition(access) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      expect(more.getAttribute('aria-expanded')).toBe('false');
+      fireEvent.click(more);
+      expect(more.getAttribute('aria-expanded')).toBe('true');
+      const labels = screen.getAllByRole('menuitem').map((e) => e.textContent);
+      expect(labels).toEqual(['Statistiche', 'Storico', 'Stampa', 'Informazioni', 'Documentazione', 'FAQ']);
+      const docs = screen.getByRole('menuitem', { name: 'Documentazione' }) as HTMLAnchorElement;
+      expect(docs.rel).toContain('noopener');
+      fireEvent.click(screen.getByRole('menuitem', { name: 'FAQ' }));
+      expect(screen.queryByRole('menu')).toBeNull();
+      expect(document.querySelector('[data-view="faq"]')).toBeTruthy();
+      // The section now shown lives in the hamburger menu: the button says so.
+      expect(screen.getByRole('button', { name: 'Altre sezioni' }).getAttribute('aria-current')).toBe('page');
+    });
+
+    it('closes the hamburger menu with Escape', async () => {
+      render(<App />);
+      fireEvent.click(await screen.findByRole('button', { name: 'Altre sezioni' }));
+      expect(screen.getByRole('menu')).toBeTruthy();
+      fireEvent.keyDown(document, { key: 'Escape' });
+      expect(screen.queryByRole('menu')).toBeNull();
+    });
   });
 });

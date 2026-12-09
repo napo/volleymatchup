@@ -9,6 +9,7 @@ SPDX-License-Identifier: CC-BY-4.0
 
 ### Added
 
+- Header on one line: the logo leads to the wheel (no "Rotellina" entry), the entries run left to right and the ones that do not fit, documentation and FAQ included, go in a hamburger menu before the accessibility button. How many fit is measured, not guessed from the screen width (`src/ui/header-fit.ts`). Closes with Escape or a tap outside; the button marks the current section when it is inside.
 - macOS: a single universal app (Apple Silicon and Intel) built by one job, replacing the two separate macOS jobs; `latest.json` lists it for both architectures. Not run yet on GitHub.
 - Courts PDF in Print: the courts of the 12 phases as a booklet to print and fold (A4 landscape sheets, one A5 page for each phase, with cover, keys and notes), A4 portrait, A4 landscape or the A5 pages in reading order; editable SVGs too.
 - Stacked layout (phone): links under the wheel slide to the court and to the table, and a link above them goes back to the wheel; the wheel stays first. Hidden when the views are side by side.
