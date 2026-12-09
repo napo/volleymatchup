@@ -227,3 +227,5 @@ button.danger { border-color: #a40000; color: #a40000; font-weight: 600; }
 .download-grid { list-style: none; padding: 0; margin: .5rem 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr)); gap: .6rem; }
 .download { display: grid; gap: .3rem; padding: .6rem .8rem; border: 1px solid var(--line); border-left: 4px solid var(--accent); border-radius: .5rem; }
 .download .chips { display: flex; flex-wrap: wrap; gap: .4rem; }
+
+.import-card { border: 2px solid var(--accent); }

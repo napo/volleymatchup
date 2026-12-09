@@ -237,4 +237,21 @@ describe('statistics section', () => {
     expect(box.textContent).toMatch(/Nella squadra ma non nell'archivio:/);
     expect(box.textContent).toMatch(/nessuna statistica individuale/);
   });
+
+  it('shows the import of the data in evidence, even before a team is chosen, and above the data of the team', async () => {
+    render(<App />);
+    await go('Statistiche');
+    const card = document.querySelector('[data-view="stats-import"]') as HTMLElement;
+    expect(card).toBeTruthy();
+    expect(card.textContent).toContain('Importa dati');
+    expect(card.textContent).toContain('.dvw');
+    expect(card.querySelector('input[type="file"]')).toBeNull();
+    await go('Squadre');
+    fireEvent.click(screen.getByRole('button', { name: 'Carica squadre dimostrative' }));
+    await go('Statistiche');
+    const ready = await waitFor(() => { const c = document.querySelector('[data-view="stats-import"]') as HTMLElement; if (!c.querySelector('input[type="file"]')) throw new Error('no file input'); return c; });
+    const dataFor = [...document.querySelectorAll('.stats-view h2')].find((h) => h.textContent === 'Dati di una squadra' || /^Dati/.test(h.textContent ?? ''))!;
+    expect(dataFor).toBeTruthy();
+    expect(ready.compareDocumentPosition(dataFor) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
 });

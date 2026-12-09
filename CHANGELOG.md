@@ -9,6 +9,7 @@ SPDX-License-Identifier: CC-BY-4.0
 
 ### Changed
 
+- Import of the data is in evidence in "Statistics": the card "Import data" is above the data of the team, with a frame, and it is shown even before a team is chosen (with the formats and what to do first).
 - The documentation page is gone (entry in the header and link in the FAQ). The FAQ has a question "Where do I download the apps?" with the files of the latest release by platform (Windows, macOS, Linux, Android), read from GitHub only when the question is opened. The donation shows the PayPal logo (the Tabler drawing, MIT, copied from VolleyReportXLS).
 - "History" has two tabs: "History of the choices and profile" (the default) and "Preferences".
 - The starting phase on the wheel is green: a green tint with a thick dashed outline (under the chosen phase, which keeps its own colour); the dashed outline and the tint carry it as well as the colour.

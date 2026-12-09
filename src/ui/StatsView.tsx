@@ -189,32 +189,8 @@ export function StatsView() {
 
       {tab === 'data' && (
         <>
-          <section className="card">
-            <h2>{t('st.dataFor')}</h2>
-            <div role="group" aria-label={t('st.side')} className="buttons">
-              <button type="button" aria-pressed={side === 'own'} onClick={() => { setSide('own'); setPreview(null); setIssues([]); }}>{t('lineupOwn')}</button>
-              <button type="button" aria-pressed={side === 'opp'} onClick={() => { setSide('opp'); setPreview(null); setIssues([]); }}>{t('lineupOpponent')}</button>
-            </div>
-            {!team ? <p className="muted">{t('st.pickTeam')}</p> : (
-              <>
-                <h3>{team.name}</h3>
-                {saved && savedStats ? (
-                  <>
-                    <p>{saved.origin === 'manual' ? t('st.originManual') : t('st.originImport', { src: saved.data.source.app })} - {t('st.sample', { rallies: saved.data.sample.rallies, sets: saved.data.sample.sets, matches: saved.data.sample.matches })}</p>
-                    {table(savedStats)}
-                    <div className="buttons">
-                      <button type="button" onClick={async () => setShare(await encodeShareString(saved.data))}>{t('st.makeShare')}</button>
-                      <button type="button" onClick={() => { put(team.id, null); setShare(''); }}>{t('st.remove')}</button>
-                    </div>
-                    {share && <textarea readOnly rows={3} aria-label={t('st.shareString')} value={share} className="notes" />}
-                  </>
-                ) : <p className="muted">{t('st.noData')}</p>}
-              </>
-            )}
-          </section>
-
-          {team && (
-            <section className="card">
+          {team ? (
+            <section className="card import-card" data-view="stats-import">
               <h2>{t('st.importTitle')}</h2>
               <p className="muted">{t('st.importHelp')}</p>
               <label>{t('st.pasteLabel')}
@@ -337,7 +313,37 @@ export function StatsView() {
                 </div>
               )}
             </section>
+          ) : (
+            <section className="card import-card" data-view="stats-import">
+              <h2>{t('st.importTitle')}</h2>
+              <p>{t('st.importPick')}</p>
+            </section>
           )}
+
+          <section className="card">
+            <h2>{t('st.dataFor')}</h2>
+            <div role="group" aria-label={t('st.side')} className="buttons">
+              <button type="button" aria-pressed={side === 'own'} onClick={() => { setSide('own'); setPreview(null); setIssues([]); }}>{t('lineupOwn')}</button>
+              <button type="button" aria-pressed={side === 'opp'} onClick={() => { setSide('opp'); setPreview(null); setIssues([]); }}>{t('lineupOpponent')}</button>
+            </div>
+            {!team ? <p className="muted">{t('st.pickTeam')}</p> : (
+              <>
+                <h3>{team.name}</h3>
+                {saved && savedStats ? (
+                  <>
+                    <p>{saved.origin === 'manual' ? t('st.originManual') : t('st.originImport', { src: saved.data.source.app })} - {t('st.sample', { rallies: saved.data.sample.rallies, sets: saved.data.sample.sets, matches: saved.data.sample.matches })}</p>
+                    {table(savedStats)}
+                    <div className="buttons">
+                      <button type="button" onClick={async () => setShare(await encodeShareString(saved.data))}>{t('st.makeShare')}</button>
+                      <button type="button" onClick={() => { put(team.id, null); setShare(''); }}>{t('st.remove')}</button>
+                    </div>
+                    {share && <textarea readOnly rows={3} aria-label={t('st.shareString')} value={share} className="notes" />}
+                  </>
+                ) : <p className="muted">{t('st.noData')}</p>}
+              </>
+            )}
+          </section>
+
 
           {team && (
             <section className="card">
