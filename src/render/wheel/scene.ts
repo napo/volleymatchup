@@ -55,7 +55,8 @@ export function hexagonNode(options: HexagonOptions): Node {
   const turn = (options.offset ?? 0) * 30;
   const edge = options.edge ?? 0.35;
   const slices: Node[] = [];
-  const highlights: Node[] = [];
+  const selectedMarks: Node[] = [];
+  const startMarks: Node[] = [];
   for (const slice of WHEEL_SLICES) {
     const a0 = slice.slice * 30;
     const a1 = a0 + 30;
@@ -85,13 +86,14 @@ export function hexagonNode(options: HexagonOptions): Node {
       }
     }
     slices.push(group(`${options.name} ${slice.code}`, parts, attrs));
-    const outline = { kind: 'poly' as const, points, stroke: palette.accent, strokeWidth: 1.1 };
-    if (options.startSlice === slice.slice) highlights.push({ ...outline, dash: [2.2, 1.4], attrs: { 'data-mark': 'start', 'data-slice': slice.code, 'data-team': options.team } });
-    if (options.selectedSlice === slice.slice) highlights.push({ ...outline, attrs: { 'data-mark': 'selected', 'data-slice': slice.code, 'data-team': options.team } });
+    // The chosen phase is a heavy solid outline with a tint, the starting phase a dashed outline drawn on top
+    // in another colour: when they are the same slice both stay visible (colour, weight and pattern differ).
+    if (options.selectedSlice === slice.slice) selectedMarks.push({ kind: 'poly', points, fill: palette.selected, fillOpacity: 0.2, stroke: palette.selected, strokeWidth: 1.7, attrs: { 'data-mark': 'selected', 'data-slice': slice.code, 'data-team': options.team } });
+    if (options.startSlice === slice.slice) startMarks.push({ kind: 'poly', points, stroke: palette.start, strokeWidth: 0.9, dash: [2.2, 1.4], attrs: { 'data-mark': 'start', 'data-slice': slice.code, 'data-team': options.team } });
   }
   const hexagon: Array<[number, number]> = Array.from({ length: 6 }, (_, k) => sliceCorner(30 + 60 * k, radius, cx, cy, turn));
   const outline: Node = { kind: 'poly', points: hexagon, stroke: palette.line, strokeWidth: options.cut ? 0.6 : 0.5 };
-  return group(options.name, [...slices, outline, ...highlights], { 'data-team': options.team, 'data-wheel-part': options.team === 'A' ? 'inner' : 'outer' });
+  return group(options.name, [...slices, outline, ...selectedMarks, ...startMarks], { 'data-team': options.team, 'data-wheel-part': options.team === 'A' ? 'inner' : 'outer' });
 }
 
 export interface WheelSceneOptions {

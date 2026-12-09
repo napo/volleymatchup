@@ -9,6 +9,7 @@ SPDX-License-Identifier: CC-BY-4.0
 
 ### Added
 
+- Phase court: arrows at the two ends above the court step to the previous and next phase; the wheel outlines the chosen phase with a heavy orange outline and tint, while the starting phase keeps its own dashed navy outline (both stay visible when they are the same slice). The court shows only serve and reception (the other moments stay in Lineups). "Our team starts in" Serve / Receive replaces "We serve / They serve".
 - The front-row roles are also written on every slice of the wheel (screen, SVG and printable hexagons), from the same rule as the tactical table. FAQ and Information link scout.volleyserve.it and refertogara.volleyserve.it.
 - Tactical table: under ATT2/ATT3 the front-row roles (position 4, 3, 2) of each rotation, in Italian (P, O, S1, S2, C1, C2) and English (SET, OPP, OH1, OH2, MB1, MB2).
 - The language is the first supported language of the browser (English when none is set or supported); the header switch uses flags, with the language name as accessible label.

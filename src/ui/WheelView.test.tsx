@@ -21,6 +21,11 @@ async function open() {
   fireEvent.click(screen.getByRole('tab', { name: 'Tabella tattica' }));
   return group;
 }
+/** The phase counter under the wheel (the court shows the same counter above it). */
+const wheelCounter = (text?: string) => {
+  const strong = document.querySelector('[data-phase-summary] strong');
+  return text === undefined ? strong : strong?.textContent === text ? strong : null;
+};
 const selectedCell = (container: HTMLElement) => container.querySelector('td.is-selected');
 const selectedSlots = (container: HTMLElement) => [...container.querySelectorAll('.wheel-stage [data-mark="selected"]')];
 
@@ -28,7 +33,7 @@ describe('wheel and tactical table share one state', () => {
   it('opens on the wheel, with the wheel as the default view and phase 1 selected', async () => {
     await open();
     expect(screen.getByRole('heading', { name: 'Rotellina matchup' })).toBeTruthy();
-    expect(screen.getByText('Fase 1 di 12')).toBeTruthy();
+    expect(wheelCounter()).toBeTruthy();
     expect(document.querySelector('[data-view="tactical-table"]')).toBeTruthy();
     expect(document.querySelector('.wheel-stage svg')).toBeTruthy();
   });
@@ -50,7 +55,7 @@ describe('wheel and tactical table share one state', () => {
     const target = phases[5]!; // own rotation P5 receiving, say
     const cell = document.querySelector(`td[data-phase="${target.index}"][data-team="A"] button`)!;
     fireEvent.click(cell);
-    await waitFor(() => expect(screen.getByText(`Fase ${target.index + 1} di 12`)).toBeTruthy());
+    await waitFor(() => expect(wheelCounter(`Fase ${target.index + 1} di 12`)).toBeTruthy());
     expect(selectedCell(document.body)?.getAttribute('data-phase')).toBe(String(target.index));
     // The outlined slices of the wheel are the pair of that phase: our code and theirs.
     const labels = selectedSlots(document.body).map((el) => el.getAttribute('data-slice'));
@@ -63,7 +68,7 @@ describe('wheel and tactical table share one state', () => {
     const target = phases[3]!;
     const slice = document.querySelector(`.wheel-stage g[data-team="B"][data-slice="${target.B.code}"]`)!;
     fireEvent.click(slice.querySelector('polygon')!);
-    await waitFor(() => expect(screen.getByText(`Fase ${target.index + 1} di 12`)).toBeTruthy());
+    await waitFor(() => expect(wheelCounter(`Fase ${target.index + 1} di 12`)).toBeTruthy());
     expect(selectedCell(document.body)?.getAttribute('data-phase')).toBe(String(target.index));
   });
 
@@ -130,7 +135,7 @@ describe('wheel and tactical table share one state', () => {
     await open();
     fireEvent.click(document.querySelector('summary')!);
     fireEvent.click(screen.getByRole('button', { name: 'English' }));
-    await waitFor(() => expect(screen.getByText('Phase 1 of 12')).toBeTruthy());
+    await waitFor(() => expect(wheelCounter('Phase 1 of 12')).toBeTruthy());
   });
 });
 
@@ -173,5 +178,35 @@ describe('the inner hexagon turns instead of jumping', () => {
     fireEvent.click(document.querySelector('[data-turn="forward"]')!);
     await new Promise((r) => setTimeout(r, 50));
     expect(calls).toHaveLength(0);
+  });
+});
+
+describe('court phase arrows', () => {
+  it('step the phase from above the court: the court counter, the wheel counter and the outlined slice follow', async () => {
+    await open();
+    fireEvent.click(screen.getByRole('tab', { name: 'Campo della fase' }));
+    const next = document.querySelector('[data-court-nav-button="next"]') as HTMLElement;
+    const prev = document.querySelector('[data-court-nav-button="previous"]') as HTMLElement;
+    const counter = () => document.querySelector('[data-court-nav] strong')?.textContent;
+    expect(counter()).toBe('Fase 1 di 12');
+    fireEvent.click(next);
+    await waitFor(() => expect(counter()).toBe('Fase 2 di 12'));
+    expect(wheelCounter()?.textContent).toBe('Fase 2 di 12');
+    fireEvent.click(prev);
+    fireEvent.click(prev);
+    await waitFor(() => expect(counter()).toBe('Fase 12 di 12'));
+  });
+
+  it('keeps the starting phase outlined in its own mark while another phase is chosen', async () => {
+    await open();
+    fireEvent.click(screen.getByRole('tab', { name: 'Campo della fase' }));
+    fireEvent.click(document.querySelector('[data-court-nav-button="next"]') as HTMLElement);
+    await waitFor(() => expect(wheelCounter()?.textContent).toBe('Fase 2 di 12'));
+    const marks = (kind: string) => [...document.querySelectorAll(`.wheel-stage [data-mark="${kind}"]`)];
+    expect(marks('start').length).toBeGreaterThan(0);
+    const startSlices = marks('start').map((e) => e.getAttribute('data-slice'));
+    const selectedSlices = marks('selected').map((e) => e.getAttribute('data-slice'));
+    expect(selectedSlices).not.toEqual(startSlices);
+    expect(marks('start')[0]!.getAttribute('stroke')).not.toBe(marks('selected')[0]!.getAttribute('stroke'));
   });
 });

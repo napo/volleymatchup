@@ -4,8 +4,7 @@ import { useState } from 'react';
 import { ROTATING_ROLES } from '../core/roles';
 import type { Role } from '../core/roles';
 import type { CourtPos } from '../core/rotation/types';
-import { MOMENTS } from '../core/schemes/schemes';
-import type { Moment, SchemeChoice } from '../core/schemes/schemes';
+import type { SchemeChoice } from '../core/schemes/schemes';
 import type { Orientation } from '../render/court/scene';
 import { sceneToSvg } from '../render/svg';
 import { useApp } from './app-state';
@@ -20,13 +19,17 @@ interface Props {
   ownSetter: CourtPos;
   oppSetter: CourtPos;
   ownServes: boolean;
+  /** Phase chosen on the wheel (0..11), shown above the court with the arrows to the previous and next one. */
+  phase: number;
+  phaseTitle: string;
+  onPrevious: () => void;
+  onNext: () => void;
 }
 
 /** Court of the phase chosen on the wheel: it follows who serves and the two rotations. */
-export function PhaseCourt({ ownSetter, oppSetter, ownServes }: Props) {
+export function PhaseCourt({ ownSetter, oppSetter, ownServes, phase, phaseTitle, onPrevious, onNext }: Props) {
   const { t } = useApp();
   const roster = useRoster();
-  const [moment, setMoment] = useState<Moment>('start');
   const [orientation, setOrientation] = useState<Orientation>('horizontal');
   const [selection, setSelection] = useState<Selection | null>(null);
   const [liberoOn, setLiberoOn] = useState(true);
@@ -35,13 +38,11 @@ export function PhaseCourt({ ownSetter, oppSetter, ownServes }: Props) {
   const { own, opp } = sidesOf(roster, ownSetter, oppSetter);
   const actionLabel = (c: SchemeChoice): string => {
     if (c.view === 'reception') return t('action.reception');
-    if (c.view === 'attack') return t('action.attack');
-    if (c.view === 'block') return t('action.block');
     if (c.view === 'defense') return c.context === 'afterReception' ? t('action.defense') : t('action.serveDefense');
     return '';
   };
   const built = buildCourt({
-    moment, aServes: ownServes, own, opp, orientation, liberoOn, captions, pairsOn: true, selection,
+    moment: 'start', aServes: ownServes, own, opp, orientation, liberoOn, captions, pairsOn: true, selection,
     labels: { ownName: t('courtOwnName'), oppName: t('courtOppName'), tag: (n) => t('inRotation', { n }), action: actionLabel, roleCode, title: t('phaseCourtTitle'), description: t('courtDescription') },
   });
   const toggle = (s: Selection): void => setSelection((cur) => (cur?.side === s.side && cur.role === s.role ? null : s));
@@ -50,13 +51,15 @@ export function PhaseCourt({ ownSetter, oppSetter, ownServes }: Props) {
       <h2>{t('phaseCourtTitle')}</h2>
       <p className="muted">{t('phaseCourtHelp')}</p>
       <div className="controls">
-        <div role="group" aria-label={t('momentLabel')} className="segmented wrap">
-          {MOMENTS.map((m) => <button key={m} type="button" aria-pressed={moment === m} onClick={() => setMoment(m)}>{t(`moment.${m}`)}</button>)}
-        </div>
         <div role="group" aria-label={t('orientation')} className="segmented">
           <button type="button" aria-pressed={orientation === 'vertical'} onClick={() => setOrientation('vertical')}>{t('orientVertical')}</button>
           <button type="button" aria-pressed={orientation === 'horizontal'} onClick={() => setOrientation('horizontal')}>{t('orientHorizontal')}</button>
         </div>
+      </div>
+      <div className="court-nav" data-court-nav="true">
+        <button type="button" onClick={onPrevious} aria-label={t('phasePrev')} data-court-nav-button="previous">{'←'}</button>
+        <p className="court-nav-title" aria-live="polite"><strong>{t('phaseCounter', { n: phase + 1, total: 12 })}</strong> <span>{phaseTitle}</span></p>
+        <button type="button" onClick={onNext} aria-label={t('phaseNext')} data-court-nav-button="next">{'→'}</button>
       </div>
       <CourtStage svg={sceneToSvg(built.scene)} orientation={orientation} label={t('courtDescription')} onToggle={(side, role) => toggle({ side, role })} />
       <div className="controls">

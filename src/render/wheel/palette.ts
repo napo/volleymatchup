@@ -14,10 +14,13 @@ export interface WheelPalette {
   muted: string;
   line: string;
   accent: string;
+  /** Outline and tint of the phase chosen by the user, and outline of the starting phase: never the colour of a rotation. */
+  selected: string;
+  start: string;
   paper: string;
 }
 
-const BASE = { receive: '#FFFFFF', ink: '#19242c', muted: '#4b5a65', line: '#163b59', accent: '#163b59', paper: '#FFFFFF' } as const;
+const BASE = { receive: '#FFFFFF', ink: '#19242c', muted: '#4b5a65', line: '#163b59', accent: '#163b59', selected: '#D9730D', start: '#163b59', paper: '#FFFFFF' } as const;
 
 export const PALETTES: Record<PaletteName, WheelPalette> = {
   // Default. Colours that only say WHICH rotation it is. They avoid the hues kept for the evaluation
@@ -28,5 +31,5 @@ export const PALETTES: Record<PaletteName, WheelPalette> = {
   // The pastel colours of the author's paper board (they include reds and greens).
   classic: { ...BASE, rotation: ['#F3A5A6', '#AFC9F2', '#D6B9EE', '#A7D3BF', '#F8D38B', '#C4DDA0'] },
   // Steps of grey for black and white printing.
-  mono: { ...BASE, rotation: ['#F0F0F0', '#E2E2E2', '#D3D3D3', '#C4C4C4', '#B5B5B5', '#A6A6A6'] },
+  mono: { ...BASE, selected: '#000000', start: '#555555', rotation: ['#F0F0F0', '#E2E2E2', '#D3D3D3', '#C4C4C4', '#B5B5B5', '#A6A6A6'] },
 };

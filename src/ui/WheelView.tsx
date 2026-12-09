@@ -140,9 +140,12 @@ export function WheelView() {
           <label>{t('startOpponent')}
             <select value={settings.wheel.rb0} onChange={(e) => setStart({ ...settings.wheel, rb0: Number(e.target.value) as RotationIndex })} data-start-select="B">{rotationOptions('rb0')}</select>
           </label>
-          <div role="group" aria-label={t('firstServe')} className="segmented">
+          <div className="field-group">
+            <span id="first-serve-label">{t('firstServe')}</span>
+          <div role="group" aria-labelledby="first-serve-label" className="segmented">
             <button type="button" aria-pressed={settings.wheel.aServesFirst} onClick={() => setStart({ ...settings.wheel, aServesFirst: true })} data-first-serve="A">{t('firstServeOwn')}</button>
             <button type="button" aria-pressed={!settings.wheel.aServesFirst} onClick={() => setStart({ ...settings.wheel, aServesFirst: false })} data-first-serve="B">{t('firstServeOpponent')}</button>
+          </div>
           </div>
         </div>
 
@@ -187,7 +190,15 @@ export function WheelView() {
           <button type="button" role="tab" id="ws-table" aria-selected={side === 'table'} aria-pressed={side === 'table'} aria-controls="ws-table-panel" data-tab="tactical-table" onClick={() => setSide('table')}>{t('tableTitle')}</button>
         </div>
         <div role="tabpanel" id="ws-court-panel" aria-labelledby="ws-court" hidden={side !== 'court'}>
-          <PhaseCourt ownSetter={phase.A.setterPosition} oppSetter={phase.B.setterPosition} ownServes={phase.aServes} />
+          <PhaseCourt
+            ownSetter={phase.A.setterPosition}
+            oppSetter={phase.B.setterPosition}
+            ownServes={phase.aServes}
+            phase={selectedPhase}
+            phaseTitle={t('phaseTitle', { own: `${t('ownTeam')} ${phase.A.code}`, opponent: `${t('opponentTeam')} ${phase.B.code}` })}
+            onPrevious={() => setSelectedPhase((selectedPhase + 11) % 12)}
+            onNext={() => setSelectedPhase((selectedPhase + 1) % 12)}
+          />
         </div>
         <div role="tabpanel" id="ws-table-panel" aria-labelledby="ws-table" hidden={side !== 'table'}>
           <TacticalTable
