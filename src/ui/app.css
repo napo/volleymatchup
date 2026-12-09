@@ -135,3 +135,6 @@ button.danger { border-color: #a40000; color: #a40000; font-weight: 600; }
   main { padding: .5rem; }
   .card { padding: .75rem; }
 }
+.history-view { grid-template-columns: minmax(0, 1fr); }
+.table-wrap { overflow-x: auto; }
+.controls input[type='text'] { width: min(16rem, 100%); }
