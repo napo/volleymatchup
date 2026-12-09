@@ -7,6 +7,10 @@ SPDX-License-Identifier: CC-BY-4.0
 
 ## Unreleased
 
+### Added
+
+- Social preview in Italian (`public/social-preview.png`, 1280 x 640) with the Open Graph and Twitter tags in `index.html`. It is a screenshot of the page written by `scripts/gen-social.ts`, which draws the real wheel of the app.
+
 ### Changed
 
 - Import of the data is in evidence in "Statistics": the card "Import data" is above the data of the team, with a frame, and it is shown even before a team is chosen (with the formats and what to do first).
