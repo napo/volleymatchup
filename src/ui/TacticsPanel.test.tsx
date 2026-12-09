@@ -17,9 +17,10 @@ const loadDemo = async () => {
   fireEvent.click(screen.getByRole('button', { name: 'MatchUp: vai alla rotellina' }));
   fireEvent.click(await screen.findByRole('tab', { name: 'Tattica' }));
 };
+/** The requests are written in the tab itself, below the list: no window. */
 const openEditor = async () => {
   fireEvent.click(await screen.findByRole('button', { name: 'Aggiungi o modifica le richieste' }));
-  return screen.findByRole('dialog', { name: 'Le tue richieste' });
+  return (await waitFor(() => { const e = document.querySelector('#requests-editor') as HTMLElement | null; if (!e) throw new Error('no editor'); return e; }));
 };
 const marks = () => [...document.querySelectorAll('.wheel-stage text[data-want]')].map((n) => ({ phase: Number(n.getAttribute('data-phase')), want: Number(n.getAttribute('data-want')), avoid: Number(n.getAttribute('data-avoid')) }));
 
@@ -36,20 +37,20 @@ describe('the tactics on the main page', () => {
     expect(state.intents).toEqual([]);
   });
 
-  it('opens a window to write the requests, closes it with Escape and gives the focus back', async () => {
+  it('writes the requests in the tab itself, below the list, with no window, and closes them with the same button', async () => {
     render(<App />);
     fireEvent.click(await screen.findByRole('tab', { name: 'Tattica' }));
-    const opener = await screen.findByRole('button', { name: 'Aggiungi o modifica le richieste' });
-    opener.focus();
+    expect(document.querySelector('#requests-editor')).toBeNull();
     const dialog = await openEditor();
-    expect(dialog.getAttribute('aria-modal')).toBe('true');
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(dialog.closest('[data-view="tactics-panel"]')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Chiudi le richieste' }).getAttribute('aria-expanded')).toBe('true');
     expect(within(dialog).getByRole('button', { name: 'Evita' })).toBeTruthy();
     expect(within(dialog).getByRole('button', { name: 'Favorisci' })).toBeTruthy();
     expect(within(dialog).getByRole('switch', { name: /Obbligatoria/ }).getAttribute('aria-checked')).toBe('false');
     expect(within(dialog).queryByText(/palleggiatore a muro/i)).toBeNull();
-    fireEvent.keyDown(dialog, { key: 'Escape' });
-    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-    expect(document.activeElement).toBe(opener);
+    fireEvent.click(screen.getByRole('button', { name: 'Chiudi le richieste' }));
+    await waitFor(() => expect(document.querySelector('#requests-editor')).toBeNull());
   });
 
   it('a request of the structure marks on the wheel the phases where it happens, with a symbol, and counts them over the 12', async () => {

@@ -9,6 +9,7 @@ SPDX-License-Identifier: CC-BY-4.0
 
 ### Changed
 
+- The requests are written in the "Tactics" tab itself, below the list, and not in a window: the wheel and the court beside it change as the requests are added or removed.
 - Requests can name a role (P, O, S1, S2, C1, C2) when there is no list of athletes: they are measured without a team or a lineup and keep working when a lineup is chosen later. With a lineup the athletes are named with jersey, name and role ("#7 Rossi (S1)"). The request types read "Atleta in prima linea rispetto a" ("Front-row player against") and "Atleta in battuta" ("Player serving"); the team of the server is "La mia" / "Quella avversaria", and the rotation is "Sulla rotazione avversaria" (for our server) or "Sulla nostra rotazione" (for theirs).
 
 ## 0.1.0 - 2026-12-09
