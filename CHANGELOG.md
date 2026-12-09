@@ -7,6 +7,8 @@ SPDX-License-Identifier: CC-BY-4.0
 
 ## Unreleased
 
+## 0.1.1 - 2026-12-09
+
 ### Changed
 
 - Courts PDF: the export is a PDF icon to the right of "Mostra le descrizioni" in the phase court. Every page has the header (MatchUp - the art of matchups in volleyball - from an idea by Davide Mazzanti) and the footer (logo, date, address, free software, AGPL licence, "a work by napo"); the booklet starts with a cover with the logo, the address and the sentence of the idea. The logo is drawn as vectors (`npm run logo:gen`).
