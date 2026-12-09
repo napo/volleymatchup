@@ -7,6 +7,10 @@ SPDX-License-Identifier: CC-BY-4.0
 
 ## Unreleased
 
+### Changed
+
+- Header: the current section is marked as in VolleyReport and Referto Volley, with a thin bar under the entry (the other entries slightly dimmer) instead of a filled shape with an orange shadow; in the hamburger menu the current entry has a bar on its left.
+
 ### Added
 
 - Header on one line: the logo leads to the wheel (no "Rotellina" entry), the entries run left to right and the ones that do not fit, documentation and FAQ included, go in a hamburger menu before the accessibility button. How many fit is measured, not guessed from the screen width (`src/ui/header-fit.ts`). Closes with Escape or a tap outside; the button marks the current section when it is inside.
