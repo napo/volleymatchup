@@ -221,3 +221,9 @@ button.danger { border-color: #a40000; color: #a40000; font-weight: 600; }
 .phase-grid .cell.out { opacity: .45; border-style: dashed; }
 .phase-grid .cell > button[aria-current='true'] { background: var(--selected); outline: 2px solid var(--accent); outline-offset: -2px; }
 @media (max-width: 34rem) { .phase-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+
+.paypal-button { display: inline-flex; align-items: center; gap: .75rem; min-height: 44px; padding: .35rem .8rem; border: 1px solid var(--line); border-radius: .5rem; background: #fff; color: #12283a; text-decoration: none; font-weight: 600; }
+.paypal-button:hover { border-color: var(--accent); }
+.download-grid { list-style: none; padding: 0; margin: .5rem 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr)); gap: .6rem; }
+.download { display: grid; gap: .3rem; padding: .6rem .8rem; border: 1px solid var(--line); border-left: 4px solid var(--accent); border-radius: .5rem; }
+.download .chips { display: flex; flex-wrap: wrap; gap: .4rem; }

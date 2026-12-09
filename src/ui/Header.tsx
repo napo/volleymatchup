@@ -1,7 +1,6 @@
 // SPDX-FileCopyrightText: 2026 Maurizio Napolitano <maurizio.napolitano@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
-import { DOCS_URL } from '../config';
 import { AccessibilityMenu } from './AccessibilityMenu';
 import { useApp } from './app-state';
 import { fitCount } from './header-fit';
@@ -21,7 +20,7 @@ function MenuIcon() {
 
 /**
  * The header: the logo (it leads to the wheel), the menu entries left to right on ONE line, and the tools. The entries that
- * do not fit go in a hamburger menu placed before the accessibility button; documentation and FAQ are entries like the others.
+ * do not fit go in a hamburger menu placed before the accessibility button; the FAQ is an entry like the others.
  * How many fit is measured (see header-fit.ts), never guessed from the width of the screen.
  */
 export function Header({ section, onSelect }: { section: Section; onSelect: (section: Section) => void }) {
@@ -31,7 +30,7 @@ export function Header({ section, onSelect }: { section: Section; onSelect: (sec
     { id: 'tactics', label: t('navTactics'), section: 'tactics' }, { id: 'stats', label: t('navStats'), section: 'stats' },
     { id: 'history', label: t('navHistory'), section: 'history' }, { id: 'print', label: t('navPrint'), section: 'print' },
     { id: 'info', label: t('navInfo'), section: 'info' },
-    { id: 'docs', label: t('hdr.docs'), href: DOCS_URL }, { id: 'faq', label: t('hdr.faq'), section: 'faq' },
+    { id: 'faq', label: t('hdr.faq'), section: 'faq' },
   ];
   const bar = useRef<HTMLElement>(null);
   const logo = useRef<HTMLHeadingElement>(null);

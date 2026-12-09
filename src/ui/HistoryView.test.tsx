@@ -82,9 +82,11 @@ describe('history and profile', () => {
     render(<App />);
     await go('Storico');
     await waitFor(() => expect(document.querySelectorAll('[data-decision]').length).toBe(4));
+    fireEvent.click(screen.getByRole('tab', { name: 'Preferenze' }));
     fireEvent.click(screen.getByRole('button', { name: "Azzera l'apprendimento" }));
     await waitFor(() => expect(habitRow('followsTactics').textContent).toContain('nessun caso'));
     expect(document.querySelectorAll('[data-decision]').length).toBe(4);
+    fireEvent.click(screen.getByRole('tab', { name: 'Storico delle scelte e profilo' }));
     fireEvent.click(screen.getByRole('button', { name: 'Cancella lo storico del profilo' }));
     expect(document.querySelectorAll('[data-decision]').length).toBe(4); // not yet
     fireEvent.click(screen.getByRole('button', { name: 'Conferma: cancella tutto lo storico' }));
@@ -191,5 +193,24 @@ describe('recording a choice and the personal criterion', () => {
     await go('Tattica');
     tab('Criteri');
     expect(screen.queryByRole('button', { name: 'Personale' })).toBeNull();
+  });
+
+  it('has two tabs: the history of the choices and the profile (the default), and the preferences', async () => {
+    await seed();
+    render(<App />);
+    await go('Storico');
+    const history = screen.getByRole('tab', { name: 'Storico delle scelte e profilo' });
+    const prefs = screen.getByRole('tab', { name: 'Preferenze' });
+    expect(history.getAttribute('aria-selected')).toBe('true');
+    expect(prefs.getAttribute('aria-selected')).toBe('false');
+    const panel = (id: string) => document.getElementById(id) as HTMLElement;
+    expect(panel('hv-history-panel').hidden).toBe(false);
+    expect(panel('hv-history-panel').querySelector('[data-view="coach-profile"]')).toBeTruthy();
+    expect(panel('hv-history-panel').querySelector('[data-view="coach-history"]')).toBeTruthy();
+    expect(panel('hv-prefs-panel').hidden).toBe(true);
+    fireEvent.click(prefs);
+    expect(panel('hv-prefs-panel').hidden).toBe(false);
+    expect(panel('hv-prefs-panel').querySelector('[data-view="coach-prefs"]')).toBeTruthy();
+    expect(panel('hv-history-panel').hidden).toBe(true);
   });
 });

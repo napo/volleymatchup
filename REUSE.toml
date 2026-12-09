@@ -77,3 +77,11 @@ path = ["public/standard_fonts/Liberation*.ttf", "public/standard_fonts/LICENSE_
 precedence = "aggregate"
 SPDX-FileCopyrightText = "Red Hat, Inc. and others (Liberation fonts)"
 SPDX-License-Identifier = "LicenseRef-Liberation-Fonts-1"
+
+# Third party: PayPal wordmark from the Tabler payment icons (copied from VolleyReportXLS). PayPal is a
+# trademark of PayPal, Inc.: the licence covers the drawing, not the mark.
+[[annotations]]
+path = "src/assets/paypal.svg"
+precedence = "override"
+SPDX-FileCopyrightText = "2024 Paweł Kuna (https://github.com/tabler/tabler-payments)"
+SPDX-License-Identifier = "MIT"

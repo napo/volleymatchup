@@ -1,0 +1,64 @@
+// @vitest-environment jsdom
+// SPDX-FileCopyrightText: 2026 Maurizio Napolitano <maurizio.napolitano@gmail.com>
+// SPDX-License-Identifier: AGPL-3.0-or-later
+import 'fake-indexeddb/auto';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { groupDownloads } from '../platform/downloads';
+import { DB_NAME, closeDatabase } from '../storage/db';
+import { App } from './App';
+
+const release = {
+  tag_name: 'v0.1.1', html_url: 'x', published_at: '2026-12-09T10:00:00Z',
+  assets: ['MatchUp_0.1.1_x64-setup.exe', 'MatchUp_0.1.1_x64_en-US.msi', 'MatchUp_0.1.1_universal.dmg', 'MatchUp_0.1.1_universal.app.tar.gz', 'MatchUp_0.1.1_amd64.AppImage', 'MatchUp_0.1.1_amd64.deb', 'MatchUp-0.1.1-1.x86_64.rpm', 'MatchUp_0.1.1_android-universal.apk', 'MatchUp_0.1.1_android-universal-debug.apk', 'latest.json', 'MatchUp_0.1.1_x64-setup.exe.sig']
+    .map((name) => ({ name, browser_download_url: `https://example.test/${name}` })),
+};
+
+beforeEach(() => { Object.defineProperty(navigator, 'language', { value: 'it-IT', configurable: true }); });
+afterEach(async () => { cleanup(); vi.unstubAllGlobals(); await closeDatabase(); indexedDB.deleteDatabase(DB_NAME); });
+
+describe('downloads of the latest release', () => {
+  it('groups the packages by platform and skips signatures, manifests, updater archives and debug builds', () => {
+    const groups = groupDownloads(release);
+    expect(groups.map((g) => g.platform)).toEqual(['Windows', 'macOS', 'Linux', 'Android']);
+    expect(groups[0]!.files.map((f) => f.label).sort()).toEqual(['exe', 'msi']);
+    expect(groups[1]!.files.map((f) => f.name)).toEqual(['MatchUp_0.1.1_universal.dmg']);
+    expect(groups[2]!.files.map((f) => f.label)).toEqual(['AppImage', 'deb', 'rpm']);
+    expect(groups[3]!.files.map((f) => f.name)).toEqual(['MatchUp_0.1.1_android-universal.apk']);
+  });
+
+  it('shows them in the FAQ only once the question is opened, and falls back to the releases page when they cannot be read', async () => {
+    const fetchMock = vi.fn(async () => ({ ok: true, json: async () => release }));
+    vi.stubGlobal('fetch', fetchMock);
+    render(<App />);
+    fireEvent.click(await screen.findByRole('button', { name: 'FAQ' }));
+    expect(fetchMock).not.toHaveBeenCalled();
+    const item = document.querySelector('[data-faq="download"]') as HTMLDetailsElement;
+    item.open = true;
+    fireEvent(item, new Event('toggle'));
+    await waitFor(() => expect(item.querySelector('[data-platform="Android"]')).toBeTruthy());
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect([...item.querySelectorAll('[data-platform]')].map((e) => e.getAttribute('data-platform'))).toEqual(['Windows', 'macOS', 'Linux', 'Android']);
+    expect((item.querySelector('a[title="MatchUp_0.1.1_universal.dmg"]') as HTMLAnchorElement).href).toBe('https://example.test/MatchUp_0.1.1_universal.dmg');
+    expect(item.textContent).toContain('Ultima versione: 0.1.1');
+  });
+
+  it('says that the list cannot be read when offline, and still links the releases page', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => { throw new Error('offline'); }));
+    render(<App />);
+    fireEvent.click(await screen.findByRole('button', { name: 'FAQ' }));
+    const item = document.querySelector('[data-faq="download"]') as HTMLDetailsElement;
+    item.open = true;
+    fireEvent(item, new Event('toggle'));
+    await waitFor(() => expect(item.textContent).toContain('Non riesco a leggere'));
+    expect((item.querySelector('a[href$="/releases"]') as HTMLAnchorElement)).toBeTruthy();
+  });
+
+  it('the donation shows the PayPal logo, in the FAQ and in the information page', async () => {
+    render(<App />);
+    fireEvent.click(await screen.findByRole('button', { name: 'FAQ' }));
+    expect(document.querySelector('[data-faq="cost"] .paypal-button img[alt="PayPal"]')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Informazioni' }));
+    expect(document.querySelector('[data-view="info"] .paypal-button img[alt="PayPal"]')).toBeTruthy();
+  });
+});

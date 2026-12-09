@@ -36,6 +36,10 @@ React, idb, pdf-lib (MIT), Tauri (MIT or Apache-2.0), Vite, Vitest, TypeScript a
 
 The paper board in `raw_data/` is the author's own artwork (proposed CC BY 4.0) and inspired the printable board.
 
+## PayPal logo
+
+`src/assets/paypal.svg` is the PayPal wordmark from the Tabler payment icons (https://github.com/tabler/tabler-payments, MIT, copyright 2024 Paweł Kuna), copied from VolleyReportXLS (same author) with no changes; the licence text is in `LICENSES/MIT.txt`. PayPal is a trademark of PayPal, Inc.: the MIT licence covers the drawing, not the mark.
+
 ## Donations
 
 The voluntary donation link is the same as in the author's other projects.

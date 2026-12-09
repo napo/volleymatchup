@@ -17,11 +17,10 @@ const chooseLanguage = async (name: string) => {
 };
 
 describe('header', () => {
-  it('has the documentation link (opens outside, safely), FAQ, accessibility and language', async () => {
+  it('has FAQ, accessibility and language, and no documentation entry', async () => {
     render(<App />);
-    const docs = await screen.findByRole('link', { name: 'Documentazione' });
-    expect(docs.getAttribute('href')).toBe('https://github.com/napo/volleymatchup/tree/main/docs');
-    expect(docs.getAttribute('rel')).toContain('noopener');
+    await screen.findByRole('button', { name: 'FAQ' });
+    expect(screen.queryByRole('link', { name: 'Documentazione' })).toBeNull();
     expect(screen.getByRole('button', { name: 'FAQ' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Accessibilità e aspetto' })).toBeTruthy();
     const current = screen.getByRole('button', { name: 'Lingua: Italiano' });
@@ -85,7 +84,8 @@ describe('header', () => {
   it('switches the language of the header', async () => {
     render(<App />);
     await chooseLanguage('English');
-    expect(await screen.findByRole('link', { name: 'Documentation' })).toBeTruthy();
+    expect(await screen.findByRole('button', { name: 'Accessibility and appearance' })).toBeTruthy();
+    expect(screen.queryByRole('link', { name: 'Documentation' })).toBeNull();
     expect(screen.getByRole('button', { name: 'Accessibility and appearance' })).toBeTruthy();
   });
 
@@ -107,7 +107,7 @@ describe('header', () => {
     beforeEach(() => { widths.mockReturnValue(100); bar.mockReturnValue(700); });
     afterEach(() => { widths.mockReset(); bar.mockReset(); });
 
-    it('keeps the first entries, left to right, and puts the others, documentation and FAQ included, in a hamburger menu before the accessibility button', async () => {
+    it('keeps the first entries, left to right, and puts the others, the FAQ included, in a hamburger menu before the accessibility button', async () => {
       render(<App />);
       const more = await screen.findByRole('button', { name: 'Altre sezioni' });
       const nav = document.querySelector('.topbar nav')!;
@@ -120,9 +120,7 @@ describe('header', () => {
       fireEvent.click(more);
       expect(more.getAttribute('aria-expanded')).toBe('true');
       const labels = screen.getAllByRole('menuitem').map((e) => e.textContent);
-      expect(labels).toEqual(['Statistiche', 'Storico', 'Fai da te', 'Informazioni', 'Documentazione', 'FAQ']);
-      const docs = screen.getByRole('menuitem', { name: 'Documentazione' }) as HTMLAnchorElement;
-      expect(docs.rel).toContain('noopener');
+      expect(labels).toEqual(['Statistiche', 'Storico', 'Fai da te', 'Informazioni', 'FAQ']);
       fireEvent.click(screen.getByRole('menuitem', { name: 'FAQ' }));
       expect(screen.queryByRole('menu')).toBeNull();
       expect(document.querySelector('[data-view="faq"]')).toBeTruthy();

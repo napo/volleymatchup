@@ -23,6 +23,7 @@ export function HistoryView() {
   const [newName, setNewName] = useState('');
   const [confirm, setConfirm] = useState<'profile' | 'history' | null>(null);
   const [notice, setNotice] = useState('');
+  const [tab, setTab] = useState<'history' | 'prefs'>('history');
 
   const startText = (s: StartKey): string => t('startText', { n: setterPositionOfRotation(s.ra0), who: s.aServesFirst ? t('firstOwn') : t('firstOpp') });
   const criterionLabel = (c: string): string => (['tactics', 'stats', 'compromise', 'robust', 'personal'].includes(c) ? t(`cr.c.${c}` as MessageKey) : c);
@@ -40,6 +41,11 @@ export function HistoryView() {
 
   return (
     <div className="history-view">
+      <div role="tablist" aria-label={t('coach.tabs')} className="subtabs">
+        <button type="button" role="tab" id="hv-history" aria-selected={tab === 'history'} aria-pressed={tab === 'history'} aria-controls="hv-history-panel" data-tab="history" onClick={() => setTab('history')}>{t('coach.tabHistory')}</button>
+        <button type="button" role="tab" id="hv-prefs" aria-selected={tab === 'prefs'} aria-pressed={tab === 'prefs'} aria-controls="hv-prefs-panel" data-tab="prefs" onClick={() => setTab('prefs')}>{t('coach.tabPrefs')}</button>
+      </div>
+      <div role="tabpanel" id="hv-history-panel" aria-labelledby="hv-history" hidden={tab !== 'history'}>
       <section className="card" data-view="coach-profile">
         <h2>{t('coach.title')}</h2>
         <p className="muted">{t('coach.intro')}</p>
@@ -64,6 +70,51 @@ export function HistoryView() {
         </div>
       </section>
 
+
+      <section className="card" data-view="coach-history">
+        <h2>{t('coach.hist.title')}</h2>
+        <p className="muted">{t('coach.outcomeNote')}</p>
+        {c.mine.length === 0 ? <p>{t('coach.hist.empty')}</p> : (
+          <ul className="decisions">
+            {c.mine.map((d) => (
+              <li key={d.id} data-decision={d.id}>
+                <h3>{when(d.date)} - {d.ownTeamName || '?'} / {d.oppTeamName || '?'}</h3>
+                <dl>
+                  <dt>{t('coach.f.recommended')}</dt><dd>{d.recommended ? startText(d.recommended) : '-'}</dd>
+                  <dt>{t('coach.f.chosen')}</dt><dd>{startText(d.chosen)}</dd>
+                  {d.discarded.length > 0 && (<><dt>{t('coach.f.discarded')}</dt><dd>{d.discarded.map(startText).join('; ')}</dd></>)}
+                  <dt>{t('coach.f.reason')}</dt><dd>{d.reason || '-'}</dd>
+                </dl>
+                <p className="muted">
+                  {t('coach.criterionUsed', { c: criterionLabel(d.criterion) })}. {t('coach.intentsCount', { n: d.intents.length })}. {t('coach.statsAtTime', { own: d.statsAvailable.own ? t('yes') : t('no'), opp: d.statsAvailable.opp ? t('yes') : t('no') })}. {t('coach.engine', { coach: d.engineVersion.coach || '-', stats: d.engineVersion.stats || '-' })}.
+                </p>
+                <div className="controls">
+                  <label>{t('coach.f.used')}
+                    <select value={d.used ? startKey(d.used) : ''} onChange={(e) => setUsed(d, e.target.value)}>
+                      <option value="">{t('coach.used.none')}</option>
+                      {usedOptions.map((s) => <option key={startKey(s)} value={startKey(s)}>{startText(s)}</option>)}
+                    </select>
+                  </label>
+                  <label>{t('coach.f.outcome')}
+                    <select value={d.outcome} onChange={(e) => c.patchDecision(d.id, { outcome: e.target.value as Outcome })}>
+                      {(['unknown', 'won', 'lost'] as const).map((o) => <option key={o} value={o}>{t(`coach.outcome.${o}` as MessageKey)}</option>)}
+                    </select>
+                  </label>
+                  <button type="button" onClick={() => c.removeDecision(d.id)}>{t('coach.hist.delete')}</button>
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
+        <div className="buttons">
+          <button type="button" onClick={exportJson} data-download="coach-json">{t('coach.export')}</button>
+          {c.mine.length > 0 && (confirm === 'history'
+            ? <button type="button" className="danger" onClick={() => { c.clearHistory(); setConfirm(null); }}>{t('coach.hist.clearConfirm')}</button>
+            : <button type="button" onClick={() => setConfirm('history')}>{t('coach.hist.clear')}</button>)}
+        </div>
+      </section>
+      </div>
+      <div role="tabpanel" id="hv-prefs-panel" aria-labelledby="hv-prefs" hidden={tab !== 'prefs'}>
       <section className="card" data-view="coach-prefs">
         <h2>{t('coach.prefs.title')}</h2>
         <label className="check"><input type="checkbox" checked={c.profile.personalise} onChange={(e) => c.patchProfile({ personalise: e.target.checked })} /> {t('coach.personalise')}</label>
@@ -112,49 +163,7 @@ export function HistoryView() {
         </div>
         {notice && <p role="status">{notice}</p>}
       </section>
-
-      <section className="card" data-view="coach-history">
-        <h2>{t('coach.hist.title')}</h2>
-        <p className="muted">{t('coach.outcomeNote')}</p>
-        {c.mine.length === 0 ? <p>{t('coach.hist.empty')}</p> : (
-          <ul className="decisions">
-            {c.mine.map((d) => (
-              <li key={d.id} data-decision={d.id}>
-                <h3>{when(d.date)} - {d.ownTeamName || '?'} / {d.oppTeamName || '?'}</h3>
-                <dl>
-                  <dt>{t('coach.f.recommended')}</dt><dd>{d.recommended ? startText(d.recommended) : '-'}</dd>
-                  <dt>{t('coach.f.chosen')}</dt><dd>{startText(d.chosen)}</dd>
-                  {d.discarded.length > 0 && (<><dt>{t('coach.f.discarded')}</dt><dd>{d.discarded.map(startText).join('; ')}</dd></>)}
-                  <dt>{t('coach.f.reason')}</dt><dd>{d.reason || '-'}</dd>
-                </dl>
-                <p className="muted">
-                  {t('coach.criterionUsed', { c: criterionLabel(d.criterion) })}. {t('coach.intentsCount', { n: d.intents.length })}. {t('coach.statsAtTime', { own: d.statsAvailable.own ? t('yes') : t('no'), opp: d.statsAvailable.opp ? t('yes') : t('no') })}. {t('coach.engine', { coach: d.engineVersion.coach || '-', stats: d.engineVersion.stats || '-' })}.
-                </p>
-                <div className="controls">
-                  <label>{t('coach.f.used')}
-                    <select value={d.used ? startKey(d.used) : ''} onChange={(e) => setUsed(d, e.target.value)}>
-                      <option value="">{t('coach.used.none')}</option>
-                      {usedOptions.map((s) => <option key={startKey(s)} value={startKey(s)}>{startText(s)}</option>)}
-                    </select>
-                  </label>
-                  <label>{t('coach.f.outcome')}
-                    <select value={d.outcome} onChange={(e) => c.patchDecision(d.id, { outcome: e.target.value as Outcome })}>
-                      {(['unknown', 'won', 'lost'] as const).map((o) => <option key={o} value={o}>{t(`coach.outcome.${o}` as MessageKey)}</option>)}
-                    </select>
-                  </label>
-                  <button type="button" onClick={() => c.removeDecision(d.id)}>{t('coach.hist.delete')}</button>
-                </div>
-              </li>
-            ))}
-          </ul>
-        )}
-        <div className="buttons">
-          <button type="button" onClick={exportJson} data-download="coach-json">{t('coach.export')}</button>
-          {c.mine.length > 0 && (confirm === 'history'
-            ? <button type="button" className="danger" onClick={() => { c.clearHistory(); setConfirm(null); }}>{t('coach.hist.clearConfirm')}</button>
-            : <button type="button" onClick={() => setConfirm('history')}>{t('coach.hist.clear')}</button>)}
-        </div>
-      </section>
+      </div>
     </div>
   );
 }

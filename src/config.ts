@@ -8,7 +8,6 @@ declare const __APP_VERSION__: string;
 export const APP_VERSION: string = typeof __APP_VERSION__ === 'string' ? __APP_VERSION__ : '0.0.0';
 export const APP_ID = 'io.github.napo.volleymatchup';
 export const SOURCE_REPOSITORY = 'https://github.com/napo/volleymatchup';
-export const DOCS_URL = `${SOURCE_REPOSITORY}/tree/main/docs`;
 export const ISSUES_URL = `${SOURCE_REPOSITORY}/issues`;
 export const RELEASES_URL = `${SOURCE_REPOSITORY}/releases`;
 /** Latest release (only the version and the file names are read, nothing is sent). */
