@@ -189,12 +189,6 @@ button.danger { border-color: #a40000; color: #a40000; font-weight: 600; }
 .requests { list-style: none; padding: 0; display: grid; gap: .6rem; }
 .request { border: 1px solid var(--line); border-radius: .5rem; padding: .5rem .6rem; }
 .request p { margin: .2rem 0; }
-.phase-strip { list-style: none; padding: 0; margin: .3rem 0; display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 2px; }
-.phase-strip li { text-align: center; border: 1px solid var(--line); border-radius: .3rem; font-size: .75rem; line-height: 1.1; }
-.phase-strip li > button, .phase-strip li > span { display: flex; flex-direction: column; align-items: center; justify-content: center; width: 100%; min-height: 44px; padding: 0; border: 0; border-radius: .3rem; background: transparent; color: inherit; font: inherit; }
-.phase-strip li.on { border-width: 2px; font-weight: 700; }
-.phase-strip li.out { opacity: .45; border-style: dashed; }
-.phase-strip li > button[aria-current='true'] { background: var(--selected); outline: 2px solid var(--accent); outline-offset: -2px; }
 .breakdown { margin: .2rem 0; padding-left: 1.2rem; }
 .phase-requests { list-style: none; padding: 0; margin: .3rem 0; display: grid; gap: .3rem; }
 .phase-requests li[data-on='want'] { border-left: 4px solid #0b6f69; padding-left: .5rem; }
@@ -211,5 +205,16 @@ button.danger { border-color: #a40000; color: #a40000; font-weight: 600; }
 .inline-editor { border-top: 2px solid var(--line); margin-top: .75rem; padding-top: .5rem; }
 .swatch { display: inline-block; width: .9rem; height: .9rem; border: 1px solid var(--line); border-radius: .2rem; margin-right: .2rem; vertical-align: -.1rem; }
 .swatch--ATT2 { background: var(--att2); } .swatch--ATT3 { background: var(--att3); }
-@media (max-width: 40rem) { .phase-strip { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 4px; } }
-.phase-strip li > button, .phase-strip li > span { min-width: 0; }
+@media (max-width: 40rem) { /* The 12 phases by rotation of ours: Px, then the phase where we receive and the one where we serve. */
+.phase-grid { list-style: none; padding: 0; margin: .3rem 0; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 4px; }
+.phase-grid .rot { display: grid; gap: 2px; text-align: center; border: 1px solid var(--line); border-radius: .4rem; padding: 2px; }
+.rot-name { font-size: .8rem; font-weight: 700; }
+.rot-cells { display: grid; grid-template-columns: 1fr 1fr; gap: 2px; }
+.phase-grid .cell { border: 1px solid var(--line); border-radius: .3rem; font-size: .8rem; }
+.phase-grid .cell > button, .phase-grid .cell > span { display: flex; align-items: center; justify-content: center; gap: 1px; width: 100%; min-width: 0; min-height: 44px; padding: 0; border: 0; border-radius: .3rem; background: transparent; color: inherit; font: inherit; }
+.phase-grid.serve-only .rot-cells { grid-template-columns: 1fr; }
+.phase-grid .vs { font-size: .7rem; opacity: .8; }
+.phase-grid .cell.on { border-width: 2px; font-weight: 700; }
+.phase-grid .cell.out { opacity: .45; border-style: dashed; }
+.phase-grid .cell > button[aria-current='true'] { background: var(--selected); outline: 2px solid var(--accent); outline-offset: -2px; }
+@media (max-width: 34rem) { .phase-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }

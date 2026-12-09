@@ -9,6 +9,8 @@
 import type { Node, Scene } from '../scene';
 import { placeNode } from './court-sheets';
 import type { SheetRow } from './court-sheets';
+import { coverBlock, pageFooter, pageHeader } from './brand';
+import type { BrandStrings } from './brand';
 
 export const A5 = { width: 148, height: 210 } as const;
 const MARGIN = 9;
@@ -22,6 +24,8 @@ export interface BookletOptions {
   keys: readonly string[];
   notesTitle: string;
   pageOf: (page: number, pages: number) => string;
+  /** Header, footer and the cover with the logo. Without it the booklet is as before. */
+  brand?: BrandStrings;
   ink?: string;
   muted?: string;
   rule?: string;
@@ -48,7 +52,9 @@ export function buildBookletPages(rows: readonly SheetRow[], o: BookletOptions):
   const muted = o.muted ?? '#4b5a65';
   const rule = o.rule ?? '#9aa6ae';
   const pages: Scene[] = [];
-  // Cover: heading, wheel, what the start is.
+  // Cover: the logo large in the middle, the address and the sentence of the idea.
+  if (o.brand) pages.push(page(coverBlock(A5.width, o.brand, 62, ink, muted)));
+  // The start: heading, wheel, what the start is.
   const cover: Node[] = [text(A5.width / 2, 24, o.heading, 8, ink, { bold: true, anchor: 'middle' })];
   if (o.cover) cover.push(text(A5.width / 2, 33, o.cover.subtitle, 4, muted, { anchor: 'middle' }));
   if (o.wheel) {
@@ -80,11 +86,19 @@ export function buildBookletPages(rows: readonly SheetRow[], o: BookletOptions):
   }
   // Notes, ruled.
   const notes: Node[] = [text(MARGIN, 20, o.notesTitle, 6, ink, { bold: true })];
-  for (let y2 = 32; y2 < A5.height - 12; y2 += 8) notes.push({ kind: 'line', x1: MARGIN, y1: y2, x2: A5.width - MARGIN, y2, stroke: rule, strokeWidth: 0.15 });
+  for (let y2 = 32; y2 < A5.height - (o.brand ? 17 : 12); y2 += 8) notes.push({ kind: 'line', x1: MARGIN, y1: y2, x2: A5.width - MARGIN, y2, stroke: rule, strokeWidth: 0.15 });
   pages.push(page(notes));
   while (pages.length % 4 !== 0) pages.push(page([]));
-  // Page counter on the content pages (not on the cover).
-  return pages.map((p, i) => (i === 0 || p.children.length === 1 ? p : { ...p, children: [...p.children, text(A5.width - MARGIN, A5.height - 6, o.pageOf(i + 1, pages.length), 3, muted, { anchor: 'end' })] }));
+  // Page counter on the content pages (not on the cover), the header on all but the cover, the footer on all that are not blank.
+  const brand = o.brand;
+  return pages.map((p, i) => {
+    if (p.children.length === 1) return p;
+    const extra: Node[] = [];
+    if (brand && i > 0) extra.push(pageHeader(A5.width, brand, muted));
+    if (brand) extra.push(...pageFooter(A5.width, A5.height, brand, MARGIN, 18, muted, rule));
+    if (i > 0) extra.push(text(A5.width - MARGIN, A5.height - (brand ? 3.4 : 6), o.pageOf(i + 1, pages.length), 3, muted, { anchor: 'end' }));
+    return { ...p, children: [...p.children, ...extra] };
+  });
 }
 
 /** Imposition: [last, first], [second, second last], ... on A4 landscape sheets (front and back alternate). */

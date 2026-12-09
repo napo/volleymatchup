@@ -40,6 +40,8 @@ function nodeToSvg(node: Node, indent: string): string {
       const tag = node.closed === false ? 'polyline' : 'polygon';
       return `${indent}<${tag} points="${points}" ${styleString(node)}${attrString(node.attrs)}/>`;
     }
+    case 'path':
+      return `${indent}<path d="${node.d}" ${styleString(node)}${attrString(node.attrs)}/>`;
     case 'line':
       return `${indent}<line x1="${round(node.x1)}" y1="${round(node.y1)}" x2="${round(node.x2)}" y2="${round(node.y2)}" ${styleString({ stroke: '#000', ...node })}${attrString(node.attrs)}/>`;
     case 'circle':

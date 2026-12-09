@@ -6,7 +6,10 @@
 // attack and defence on the right). The courts are the Scenes drawn by the court renderer, scaled to the
 // column: this file only places them (no second drawing of the court).
 
+import { transformPath } from '../scene';
 import type { Node, Scene } from '../scene';
+import { FOOTER_HEIGHT, pageFooter, pageHeader } from './brand';
+import type { BrandStrings } from './brand';
 
 export const SHEET = { width: 210, height: 297 } as const;
 export const SHEET_LANDSCAPE = { width: 297, height: 210 } as const;
@@ -18,6 +21,7 @@ export function placeNode(node: Node, k: number, dx: number, dy: number): Node {
   switch (node.kind) {
     case 'group': return { ...node, children: node.children.map((c) => placeNode(c, k, dx, dy)) };
     case 'poly': return { ...node, points: node.points.map(([x, y]) => [x * k + dx, y * k + dy] as const), ...sw(node), ...dash(node) };
+    case 'path': return { ...node, d: transformPath(node.d, k, k, dx, dy), ...sw(node), ...dash(node) };
     case 'line': return { ...node, x1: node.x1 * k + dx, y1: node.y1 * k + dy, x2: node.x2 * k + dx, y2: node.y2 * k + dy, ...sw(node), ...dash(node) };
     case 'circle': return { ...node, cx: node.cx * k + dx, cy: node.cy * k + dy, r: node.r * k, ...sw(node), ...dash(node) };
     case 'rect': return { ...node, x: node.x * k + dx, y: node.y * k + dy, width: node.width * k, height: node.height * k, ...(node.radius !== undefined ? { radius: node.radius * k } : {}), ...sw(node), ...dash(node) };
@@ -33,6 +37,8 @@ export interface SheetOptions {
   note?: string;
   pageOf: (page: number, pages: number) => string;
   rowsPerPage?: number;
+  /** Header and footer of every page (the credit of the idea, where the file comes from). */
+  brand?: BrandStrings;
   /** Page size in mm (default A4 portrait). */
   page?: { readonly width: number; readonly height: number };
   ink?: string;
@@ -50,7 +56,7 @@ export function buildCourtSheets(rows: readonly SheetRow[], options: SheetOption
   const rule = options.rule ?? '#9aa6ae';
   const pages = Math.max(1, Math.ceil(rows.length / perPage));
   const top = 17;
-  const rowHeight = (size.height - top - MARGIN) / perPage;
+  const rowHeight = (size.height - top - (options.brand ? FOOTER_HEIGHT : MARGIN)) / perPage;
   const scenes: Scene[] = [];
   for (let page = 0; page < pages; page += 1) {
     const children: Node[] = [
@@ -58,6 +64,7 @@ export function buildCourtSheets(rows: readonly SheetRow[], options: SheetOption
       { kind: 'text', x: MARGIN, y: 10, text: options.heading, size: 5, bold: true, fill: ink },
       { kind: 'text', x: size.width - MARGIN, y: 10, text: options.pageOf(page + 1, pages), size: 3.2, anchor: 'end', fill: muted },
       ...(options.note ? [{ kind: 'text' as const, x: MARGIN, y: 14.2, text: options.note, size: 2.8, fill: muted }] : []),
+      ...(options.brand ? [pageHeader(size.width, options.brand, muted), ...pageFooter(size.width, size.height, options.brand, MARGIN, 4, muted, rule)] : []),
     ];
     rows.slice(page * perPage, (page + 1) * perPage).forEach((row, i) => {
       const y0 = top + i * rowHeight;

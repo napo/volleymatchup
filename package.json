@@ -18,6 +18,7 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "wheel:pdf": "tsx scripts/build-wheel-assets.ts",
+    "logo:gen": "tsx scripts/gen-logo.ts",
     "check:version": "node scripts/check-version.mjs",
     "check:licenses": "node scripts/check-licenses.mjs",
     "release:version": "node scripts/bump-version.mjs",

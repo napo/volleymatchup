@@ -5,6 +5,7 @@
 // Text uses the standard Helvetica of the PDF format (WinAnsi: Italian and English are covered).
 
 import { PDFDocument, PDFFont, PDFPage, StandardFonts, degrees, rgb } from 'pdf-lib';
+import { transformPath } from '../render/scene';
 import type { Node, Scene, Style } from '../render/scene';
 
 const MM = 72 / 25.4;
@@ -51,6 +52,16 @@ function drawNode(page: PDFPage, node: Node, fonts: Fonts, height: number): void
         ...(node.fill ? { color: color(node.fill), opacity: node.fillOpacity ?? 1 } : {}),
         ...(node.stroke ? { borderColor: color(node.stroke), borderWidth: (node.strokeWidth ?? 0.3) * MM } : {}),
         ...(node.dash ? { borderDashArray: [node.dash[0] * MM, node.dash[1] * MM] } : {}),
+      });
+      return;
+    }
+    case 'path': {
+      // Same as a polygon: drawSvgPath has y pointing down from the top-left corner of the page, lengths in points.
+      page.drawSvgPath(transformPath(node.d, MM, MM, 0, 0), {
+        x: 0,
+        y: height * MM,
+        ...(node.fill ? { color: color(node.fill), opacity: node.fillOpacity ?? 1 } : {}),
+        ...(node.stroke ? { borderColor: color(node.stroke), borderWidth: (node.strokeWidth ?? 0.3) * MM } : {}),
       });
       return;
     }

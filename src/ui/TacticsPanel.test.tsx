@@ -4,6 +4,7 @@
 import 'fake-indexeddb/auto';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { phasesOf } from '../core/clash/phases';
 import { DB_NAME, closeDatabase } from '../storage/db';
 import { loadTactics } from '../storage/tactics';
 import { App } from './App';
@@ -151,5 +152,46 @@ describe('the tactics on the main page', () => {
     const text = [...mine.options].map((o) => o.textContent ?? '');
     expect(text.some((x) => /^#12 Scarano \(\w+\)$/.test(x))).toBe(true);
     expect(text).toContain('C1 - Centrale 1');
+  });
+
+  it('shows the 12 phases of a request by rotation of ours: Px, then the phase where we receive and the one where we serve', async () => {
+    render(<App />);
+    fireEvent.click(await screen.findByRole('tab', { name: 'Tattica' }));
+    const dialog = await openEditor();
+    fireEvent.change(within(dialog).getByLabelText('La mia struttura'), { target: { value: 'ATT3' } });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Aggiungi la richiesta' }));
+    const grid = await waitFor(() => { const g = dialog.querySelector('.phase-grid'); if (!g) throw new Error('no grid'); return g as HTMLElement; });
+    const groups = [...grid.querySelectorAll('.rot')];
+    expect(groups.map((g) => g.getAttribute('data-rotation'))).toEqual(['1', '6', '5', '4', '3', '2']);
+    expect(groups.map((g) => g.querySelector('.rot-name')!.textContent)).toEqual(['P1', 'P6', 'P5', 'P4', 'P3', 'P2']);
+    expect(grid.querySelectorAll('[data-phase-cell]')).toHaveLength(12);
+    const phases = phasesOf(0, 0, true);
+    for (const g of groups) {
+      const cells = [...g.querySelectorAll('[data-phase-cell]')];
+      expect(cells.map((c) => c.getAttribute('data-kind'))).toEqual(['receive', 'serve']);
+      expect(cells.map((c) => c.textContent?.charAt(0))).toEqual(['R', 'B']);
+      const pos = Number(g.getAttribute('data-rotation'));
+      expect(cells.map((c) => Number(c.getAttribute('data-phase-cell')))).toEqual([false, true].map((serving) => phases.find((p) => p.A.setterPosition === pos && p.aServes === serving)!.index));
+    }
+  });
+
+  it('a request of the serve is read only where we serve: the receive cells are not drawn, each cell says the rotation of the opponents', async () => {
+    render(<App />);
+    fireEvent.click(await screen.findByRole('tab', { name: 'Tattica' }));
+    const dialog = await openEditor();
+    fireEvent.change(within(dialog).getByLabelText('Che cosa vuoi?'), { target: { value: 'serve' } });
+    fireEvent.change(within(dialog).getByLabelText('Battitore'), { target: { value: 'role:setter' } });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Aggiungi la richiesta' }));
+    const grid = await waitFor(() => { const g = dialog.querySelector('.phase-grid'); if (!g) throw new Error('no grid'); return g as HTMLElement; });
+    const cells = [...grid.querySelectorAll('[data-phase-cell]')];
+    expect(cells).toHaveLength(6);
+    expect(cells.every((c) => c.getAttribute('data-kind') === 'serve')).toBe(true);
+    expect(grid.querySelectorAll('[data-kind="receive"]')).toHaveLength(0);
+    const phases = phasesOf(0, 0, true);
+    for (const c of cells) {
+      const p = phases[Number(c.getAttribute('data-phase-cell'))]!;
+      expect(p.aServes).toBe(true);
+      expect(c.textContent).toContain('P' + p.B.setterPosition);
+    }
   });
 });
