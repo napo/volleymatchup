@@ -2,9 +2,14 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import type { Phase } from '../core/clash/phases';
 import type { Role } from '../core/roles';
+import { setterPositionOfRotation } from '../core/rotation/types';
 import type { Moment, SchemeChoice } from '../core/schemes/schemes';
 import type { Translate } from '../i18n/messages';
-import { buildCourtSheets, type SheetRow } from '../render/print/court-sheets';
+import { buildBookletPages, imposeBooklet } from '../render/print/court-booklet';
+import { SHEET_LANDSCAPE, buildCourtSheets, type SheetRow } from '../render/print/court-sheets';
+import { buildWheelScene } from '../render/wheel/scene';
+import { frontRowLabel } from '../render/wheel/roles-label';
+import type { MatchupStart } from '../core/clash/phases';
 import type { Orientation } from '../render/court/scene';
 import type { Scene } from '../render/scene';
 import { buildCourt } from './court-model';
@@ -56,4 +61,41 @@ export function courtSheetRows({ phases, sidesOf, t, orientation = 'horizontal' 
 export function courtSheetScenes(input: CourtSheetInput): Scene[] {
   const { t } = input;
   return buildCourtSheets(courtSheetRows(input), { heading: t('sheets.heading'), note: t('sheets.note'), pageOf: (page, pages) => t('sheets.page', { page, pages }) });
+}
+
+export type SheetFormat = 'portrait' | 'landscape' | 'booklet' | 'booklet-reading';
+export const SHEET_FORMATS: readonly SheetFormat[] = ['booklet', 'portrait', 'landscape', 'booklet-reading'];
+
+export interface CourtPdfInput extends CourtSheetInput {
+  format: SheetFormat;
+  start: MatchupStart;
+  ownName: string | null;
+  oppName: string | null;
+}
+
+/** The pages of the PDF for a format: A4 portrait (4 phases a page), A4 landscape (2), booklet to print and fold, or A5 pages in reading order. */
+export function courtPdfScenes(input: CourtPdfInput): Scene[] {
+  const { t, format } = input;
+  const rows = courtSheetRows(input);
+  const pageOf = (page: number, pages: number) => t('sheets.page', { page, pages });
+  if (format === 'portrait') return buildCourtSheets(rows, { heading: t('sheets.heading'), note: t('sheets.note'), pageOf });
+  if (format === 'landscape') return buildCourtSheets(rows, { heading: t('sheets.heading'), note: t('sheets.note'), pageOf, rowsPerPage: 2, page: SHEET_LANDSCAPE });
+  const wheel = buildWheelScene({ start: input.start, structureLabel: (s) => t(s === 'ATT2' ? 'att2' : 'att3'), rolesLabel: frontRowLabel(t) });
+  const pages = buildBookletPages(rows, {
+    heading: 'MatchUp',
+    wheel,
+    cover: {
+      subtitle: t('booklet.coverSub'),
+      lines: [
+        t('booklet.coverOwn', { team: input.ownName ?? t('booklet.noTeam'), n: setterPositionOfRotation(input.start.ra0) }),
+        t('booklet.coverOpp', { team: input.oppName ?? t('booklet.noTeam'), n: setterPositionOfRotation(input.start.rb0) }),
+        t(input.start.aServesFirst ? 'booklet.coverFirstServe' : 'booklet.coverFirstReceive'),
+      ],
+    },
+    keysTitle: t('booklet.keysTitle'),
+    keys: [t('booklet.key1'), t('booklet.key2'), t('booklet.key3'), t('booklet.key4'), t('booklet.key5')],
+    notesTitle: t('booklet.notes'),
+    pageOf,
+  });
+  return format === 'booklet' ? imposeBooklet(pages) : pages;
 }

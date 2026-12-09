@@ -157,3 +157,12 @@ button.danger { border-color: #a40000; color: #a40000; font-weight: 600; }
 .lang-menu ul button { display: flex; align-items: center; gap: .4rem; width: 100%; padding: .35rem .6rem; border: 0; border-radius: .4rem; background: none; color: var(--ink); cursor: pointer; }
 .lang-menu ul button[aria-checked="true"] { background: var(--selected); font-weight: 700; }
 .lang-menu ul button:hover { background: var(--selected); }
+.formats { border: 1px solid var(--line); border-radius: .5rem; padding: .5rem .75rem; }
+.formats .format { display: flex; align-items: flex-start; gap: .5rem; margin: .4rem 0; }
+.jump-links { display: flex; flex-wrap: wrap; gap: .5rem 1.25rem; margin-top: .75rem; padding-top: .75rem; border-top: 1px solid var(--line); }
+.jump-links a, .back-to-wheel a { font-weight: 600; text-decoration: underline; text-underline-offset: .2em; }
+.jump-links a::after { content: ' \2193'; }
+.back-to-wheel { margin: 0 0 .5rem; }
+.wheel-side:focus { outline: none; }
+/* Side by side, both views are in sight: the links are only for the stacked layout. */
+@media (min-width: 760px) { .jump-links, .back-to-wheel { display: none; } }

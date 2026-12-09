@@ -9,6 +9,8 @@ SPDX-License-Identifier: CC-BY-4.0
 
 ### Added
 
+- Courts PDF in Print: the courts of the 12 phases as a booklet to print and fold (A4 landscape sheets, one A5 page for each phase, with cover, keys and notes), A4 portrait, A4 landscape or the A5 pages in reading order; editable SVGs too.
+- Stacked layout (phone): links under the wheel slide to the court and to the table, and a link above them goes back to the wheel; the wheel stays first. Hidden when the views are side by side.
 - The language is a drop-down with flag and code (IT, EN) as in VolleyReport, closing on a choice, Escape or a tap elsewhere.
 - Court sheets (not yet reachable from the interface): the builder that places the courts of the 12 phases on A4 pages, with its tests.
 - Import of Data Volley scout files (.dvw, also those of OpenVolleyScout) in Statistics: the parser is copied from OpenVolleyScout (provenance in `docs/credits.md`), the user picks which team of the file is read, the rallies are counted per rotation (BP/CP) and the roster is checked before use.

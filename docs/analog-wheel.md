@@ -42,3 +42,9 @@ writes `matchup-board-<lang>.pdf`, `matchup-board-<lang>-bw.pdf` and the SVG of 
 - The PDF uses the standard Helvetica of the PDF format (no embedded fonts). Characters outside Latin-1 are replaced.
 - The scale bar must be measured on the printed sheet: the app cannot know the printer settings.
 - The SVG uses a generic sans-serif font stack; text is not converted to paths so it stays editable.
+
+## Courts of the 12 phases (bench booklet)
+
+Print > "The courts of the 12 phases" makes a PDF of the courts of the phases of the wheel start chosen on the wheel, with the teams and lineups chosen in Teams and Lineups (only the roles when none is chosen). Each phase has its title ("We are serving in P1 - Opponents are receiving in P1") and two courts: serve and reception, attack and defence. They are the courts of the screen (`buildCourt`), placed by `src/render/print/court-sheets.ts` and `court-booklet.ts`; there is no second drawing.
+
+Formats: **booklet** (default): 16 A5 pages (cover with the wheel, keys, 12 phases, notes, padded) imposed on 8 A4 landscape sides as a saddle-stitched booklet: print double sided flipping on the short edge, at 100%, fold the sheets together and staple the fold; **A4 portrait** (4 phases a page); **A4 landscape** (2 a page); **booklet in reading order** (A5 pages one after the other). Black and white printing of the courts is not offered yet.

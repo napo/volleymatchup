@@ -128,11 +128,20 @@ export function WheelView() {
 
   const [side, setSide] = useState<'court' | 'table'>('court');
   const rotationOptions = (team: 'ra0' | 'rb0') => ROTATION_INDEXES.map((r) => <option key={`${team}${r}`} value={r}>{t('rotation', { n: setterPositionOfRotation(r) })}</option>);
+  /** Slides to an element; the motion is skipped when the user asked for none. */
+  const slideTo = (id: string) => {
+    const el = document.getElementById(id);
+    if (!el) return;
+    el.scrollIntoView?.({ behavior: settings.still ? 'auto' : 'smooth', block: 'start' });
+    el.focus({ preventScroll: true });
+  };
+  const go = (event: { preventDefault: () => void }, which: 'court' | 'table') => { event.preventDefault(); setSide(which); setTimeout(() => slideTo('wheel-side'), 0); };
+  const backToWheel = (event: { preventDefault: () => void }) => { event.preventDefault(); slideTo('wheel-main'); };
   const kindText = phase.aServes ? t('phaseOwnServes') : t('phaseOwnReceives');
 
   return (
     <div className="wheel-view">
-      <section className="card" aria-labelledby="wheel-title" data-view="wheel">
+      <section className="card" id="wheel-main" aria-labelledby="wheel-title" data-view="wheel">
         <h2 id="wheel-title">{t('wheelTitle')}</h2>
         <div className="controls">
           <label>{t('startOwn')}
@@ -183,9 +192,15 @@ export function WheelView() {
           </div>
           <button type="button" onClick={() => setSelectedPhase((selectedPhase + 1) % 12)} aria-label={t('phaseNext')} data-phase-nav="next">{'→'}</button>
         </div>
+        {/* Stacked layout only (phone, narrow tablet): the court and the table are below, these links slide there. */}
+        <nav className="jump-links" aria-label={t('jumpLabel')} data-jump="down">
+          <a href="#wheel-side" onClick={(e) => go(e, 'court')} data-jump-to="court">{t('jumpCourt')}</a>
+          <a href="#wheel-side" onClick={(e) => go(e, 'table')} data-jump-to="table">{t('jumpTable')}</a>
+        </nav>
       </section>
 
-      <div className="wheel-side">
+      <div className="wheel-side" id="wheel-side" tabIndex={-1}>
+        <p className="back-to-wheel"><a href="#wheel-main" onClick={backToWheel} data-jump-to="wheel">{'↑ '}{t('jumpWheel')}</a></p>
         <div role="tablist" aria-label={t('wheelSideTabs')} className="subtabs">
           <button type="button" role="tab" id="ws-court" aria-selected={side === 'court'} aria-pressed={side === 'court'} aria-controls="ws-court-panel" data-tab="court" onClick={() => setSide('court')}>{t('phaseCourtTitle')}</button>
           <button type="button" role="tab" id="ws-table" aria-selected={side === 'table'} aria-pressed={side === 'table'} aria-controls="ws-table-panel" data-tab="tactical-table" onClick={() => setSide('table')}>{t('tableTitle')}</button>

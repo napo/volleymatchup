@@ -229,3 +229,29 @@ describe('phase sentence', () => {
     await waitFor(() => expect(sentence().textContent).toBe('we are receiving in P1 - opponents are serving in P6'));
   });
 });
+
+describe('links between the wheel and the side views (stacked layout)', () => {
+  it('has links under the wheel to the court and to the table, and a link back to the wheel above them', async () => {
+    await open();
+    const links = [...document.querySelectorAll('[data-jump="down"] a')].map((a) => [a.textContent, a.getAttribute('href')]);
+    expect(links).toEqual([['Vedi il campo della fase', '#wheel-side'], ['Vedi la tabella tattica', '#wheel-side']]);
+    expect(document.getElementById('wheel-side')).toBeTruthy();
+    expect(document.getElementById('wheel-main')?.getAttribute('data-view')).toBe('wheel');
+    const back = document.querySelector('.wheel-side [data-jump-to="wheel"]') as HTMLAnchorElement;
+    expect(back.getAttribute('href')).toBe('#wheel-main');
+    expect(back.textContent).toContain('Torna alla rotellina matchup');
+  });
+
+  it('opens the table when asked, and the court when asked, and slides to the section', async () => {
+    await open();
+    const scrolled: string[] = [];
+    Element.prototype.scrollIntoView = function scroll(this: Element) { scrolled.push(this.id); };
+    fireEvent.click(document.querySelector('[data-jump-to="court"]') as HTMLElement);
+    await waitFor(() => expect(scrolled).toContain('wheel-side'));
+    expect(screen.getByRole('tab', { name: 'Campo della fase' }).getAttribute('aria-selected')).toBe('true');
+    fireEvent.click(document.querySelector('[data-jump-to="table"]') as HTMLElement);
+    await waitFor(() => expect(screen.getByRole('tab', { name: 'Tabella tattica' }).getAttribute('aria-selected')).toBe('true'));
+    fireEvent.click(document.querySelector('[data-jump-to="wheel"]') as HTMLElement);
+    expect(scrolled).toContain('wheel-main');
+  });
+});

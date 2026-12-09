@@ -9,6 +9,7 @@
 import type { Node, Scene } from '../scene';
 
 export const SHEET = { width: 210, height: 297 } as const;
+export const SHEET_LANDSCAPE = { width: 297, height: 210 } as const;
 
 /** A copy of a node with every length multiplied by k and moved by (dx, dy). Colours and structure are kept. */
 export function placeNode(node: Node, k: number, dx: number, dy: number): Node {
@@ -32,6 +33,8 @@ export interface SheetOptions {
   note?: string;
   pageOf: (page: number, pages: number) => string;
   rowsPerPage?: number;
+  /** Page size in mm (default A4 portrait). */
+  page?: { readonly width: number; readonly height: number };
   ink?: string;
   muted?: string;
   rule?: string;
@@ -41,25 +44,26 @@ const MARGIN = 8;
 
 export function buildCourtSheets(rows: readonly SheetRow[], options: SheetOptions): Scene[] {
   const perPage = options.rowsPerPage ?? 4;
+  const size = options.page ?? SHEET;
   const ink = options.ink ?? '#19242c';
   const muted = options.muted ?? '#4b5a65';
   const rule = options.rule ?? '#9aa6ae';
   const pages = Math.max(1, Math.ceil(rows.length / perPage));
   const top = 17;
-  const rowHeight = (SHEET.height - top - MARGIN) / perPage;
+  const rowHeight = (size.height - top - MARGIN) / perPage;
   const scenes: Scene[] = [];
   for (let page = 0; page < pages; page += 1) {
     const children: Node[] = [
-      { kind: 'rect', x: 0, y: 0, width: SHEET.width, height: SHEET.height, fill: '#FFFFFF' },
+      { kind: 'rect', x: 0, y: 0, width: size.width, height: size.height, fill: '#FFFFFF' },
       { kind: 'text', x: MARGIN, y: 10, text: options.heading, size: 5, bold: true, fill: ink },
-      { kind: 'text', x: SHEET.width - MARGIN, y: 10, text: options.pageOf(page + 1, pages), size: 3.2, anchor: 'end', fill: muted },
+      { kind: 'text', x: size.width - MARGIN, y: 10, text: options.pageOf(page + 1, pages), size: 3.2, anchor: 'end', fill: muted },
       ...(options.note ? [{ kind: 'text' as const, x: MARGIN, y: 14.2, text: options.note, size: 2.8, fill: muted }] : []),
     ];
     rows.slice(page * perPage, (page + 1) * perPage).forEach((row, i) => {
       const y0 = top + i * rowHeight;
-      children.push({ kind: 'line', x1: MARGIN, y1: y0, x2: SHEET.width - MARGIN, y2: y0, stroke: rule, strokeWidth: 0.2 });
+      children.push({ kind: 'line', x1: MARGIN, y1: y0, x2: size.width - MARGIN, y2: y0, stroke: rule, strokeWidth: 0.2 });
       children.push({ kind: 'text', x: MARGIN, y: y0 + 5.2, text: row.title, size: 4, bold: true, fill: ink });
-      const colW = (SHEET.width - 2 * MARGIN - (row.courts.length - 1) * 4) / Math.max(1, row.courts.length);
+      const colW = (size.width - 2 * MARGIN - (row.courts.length - 1) * 4) / Math.max(1, row.courts.length);
       const avail = rowHeight - 14;
       row.courts.forEach((court, c) => {
         const k = Math.min(colW / court.scene.width, avail / court.scene.height);
@@ -68,7 +72,7 @@ export function buildCourtSheets(rows: readonly SheetRow[], options: SheetOption
         children.push(...court.scene.children.map((n) => placeNode(n, k, x, y0 + 11)));
       });
     });
-    scenes.push({ width: SHEET.width, height: SHEET.height, children, title: options.heading });
+    scenes.push({ width: size.width, height: size.height, children, title: options.heading });
   }
   return scenes;
 }

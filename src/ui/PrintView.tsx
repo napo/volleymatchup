@@ -8,6 +8,7 @@ import { frontRowLabel } from '../render/wheel/roles-label';
 import { buildWheelScene } from '../render/wheel/scene';
 import type { PaletteName } from '../render/wheel/palette';
 import { useApp } from './app-state';
+import { CourtPdfCard } from './CourtPdfCard';
 
 const PALETTE_KEYS = { neutral: 'paletteNeutral', classic: 'paletteClassic', mono: 'paletteMono' } as const;
 
@@ -34,6 +35,7 @@ export function PrintView() {
   const svg = (name: string, content: string) => downloadBytes(`matchup-${name}-${settings.language}.svg`, content, 'image/svg+xml');
 
   return (
+    <>
     <section className="card" aria-labelledby="print-title" data-view="print">
       <h2 id="print-title">{t('printTitle')}</h2>
       <p>{t('printIntro')}</p>
@@ -57,5 +59,7 @@ export function PrintView() {
         {pages.map((page, i) => <div key={i} className="page" dangerouslySetInnerHTML={{ __html: page }} />)}
       </div>
     </section>
+    <CourtPdfCard />
+    </>
   );
 }

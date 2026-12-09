@@ -1,0 +1,39 @@
+// SPDX-FileCopyrightText: 2026 Maurizio Napolitano <maurizio.napolitano@gmail.com>
+// SPDX-License-Identifier: AGPL-3.0-or-later
+import { describe, expect, it } from 'vitest';
+import { phasesOf } from '../core/clash/phases';
+import { demoSetup } from '../core/team/demo';
+import { translator } from '../i18n/messages';
+import { courtPdfScenes, phaseLine, SHEET_FORMATS, type SheetFormat } from './court-sheets-model';
+import { sidesOf } from './roster-state';
+
+const { teams, lineups } = demoSetup();
+const pick = { ownTeamId: teams[0]!.id, ownLineupId: lineups.find((l) => l.teamId === teams[0]!.id)!.id, oppTeamId: teams[1]!.id, oppLineupId: lineups.find((l) => l.teamId === teams[1]!.id)!.id };
+const start = { ra0: 0, rb0: 0, aServesFirst: true } as const;
+const build = (format: SheetFormat, lang: 'it' | 'en' = 'it') => courtPdfScenes({ phases: phasesOf(0, 0, true), t: translator(lang), format, start, ownName: 'Hollywood Blockers', oppName: 'Melodic Spikers', sidesOf: (a, b) => sidesOf({ teams, lineups, pick }, a, b) });
+
+describe('courts PDF formats', () => {
+  it('offers the booklet first', () => { expect(SHEET_FORMATS[0]).toBe('booklet'); });
+
+  it('has the pages of each format: A4 portrait 3, A4 landscape 6, booklet 8 sheets, reading order 16 A5 pages', () => {
+    expect(build('portrait').map((s) => [s.width, s.height])).toEqual(Array(3).fill([210, 297]));
+    expect(build('landscape').map((s) => [s.width, s.height])).toEqual(Array(6).fill([297, 210]));
+    expect(build('booklet').map((s) => [s.width, s.height])).toEqual(Array(8).fill([296, 210]));
+    expect(build('booklet-reading').map((s) => [s.width, s.height])).toEqual(Array(16).fill([148, 210]));
+  });
+
+  it('writes the same 12 phase titles in every format, in the language asked', () => {
+    const titles = (format: SheetFormat, lang: 'it' | 'en') => JSON.stringify(build(format, lang)).match(/\d+\. (Noi|We)[^"]*/g)?.length;
+    for (const f of SHEET_FORMATS) expect(titles(f, 'it')).toBeGreaterThanOrEqual(12);
+    expect(JSON.stringify(build('portrait', 'en'))).toContain('We are serving in P1 - Opponents are receiving in P1');
+  });
+
+  it('says the phase like the arrows do, each side with a capital', () => {
+    const phase = phasesOf(0, 0, true)[1]!;
+    expect(phaseLine(translator('it'), phase)).toBe('Noi in ricezione su P1 - Avversari al servizio su P6');
+  });
+
+  it('draws the players of the chosen lineups on the courts', () => {
+    expect(JSON.stringify(build('booklet-reading')[2])).toContain('Fogliati');
+  });
+});
