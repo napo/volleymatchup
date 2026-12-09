@@ -14,12 +14,13 @@ import type { TeamSide } from './common';
 import { parseDataVolleyFile } from './parser';
 import type { ParsedDataVolleyMatch } from './types';
 
-export type DvwErrorCode = 'notDvw' | 'noRallies' | 'damaged';
+export type DvwErrorCode = 'notDvw' | 'notTiebreak' | 'noRallies' | 'damaged';
 export class DvwError extends Error {
   constructor(public code: DvwErrorCode) { super(code); }
 }
 
-export interface DvwFile { match: ParsedDataVolleyMatch; names: Record<TeamSide, string> }
+/** `label` names the origin in the import preview; it defaults to the Data Volley file. */
+export interface DvwFile { match: ParsedDataVolleyMatch; names: Record<TeamSide, string>; label?: string }
 
 const POS = [1, 2, 3, 4, 5, 6] as const;
 const isPos = (v: number | undefined): v is 1 | 2 | 3 | 4 | 5 | 6 => v !== undefined && Number.isInteger(v) && v >= 1 && v <= 6;
@@ -66,7 +67,7 @@ export function dvwRotations(file: DvwFile, side: TeamSide, appVersion = ''): Ma
   const empty = (): RallyCount => ({ rallies: 0, won: 0 });
   const data: MatchupRotationsData = {
     format: 'matchup-rotations', version: 1,
-    source: { app: 'Data Volley (.dvw)', version: appVersion || 'file', exportedAt: new Date().toISOString() },
+    source: { app: file.label ?? 'Data Volley (.dvw)', version: appVersion || 'file', exportedAt: new Date().toISOString() },
     team: { name: file.names[side], system: '5-1' },
     sample: { matches: 1, sets: sets.size, rallies: used, excludedRallies: excluded },
     rotations: POS.map((p) => ({ setterPosition: p, bp: { ...(bp.get(p) ?? empty()) }, cp: { ...(cp.get(p) ?? empty()) } })),

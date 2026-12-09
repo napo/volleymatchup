@@ -3,13 +3,17 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import 'fake-indexeddb/auto';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { sample } from '../core/stats/test-data';
 import { DB_NAME, closeDatabase } from '../storage/db';
 import { loadStats } from '../storage/stats';
 import { readFileSync } from 'node:fs';
 import { zip } from '../exchange/test-zip';
+import { buildDb } from '../import/tiebreak/synthetic-db';
 import { App } from './App';
+
+// In the tests the SQLite engine is read from node_modules instead of being served by the bundler.
+vi.mock('sql.js/dist/sql-wasm.wasm?url', () => ({ default: `${process.cwd()}/node_modules/sql.js/dist/sql-wasm.wasm` }));
 
 beforeEach(() => { Object.defineProperty(navigator, 'language', { value: 'it-IT', configurable: true }); });
 afterEach(async () => { cleanup(); await closeDatabase(); indexedDB.deleteDatabase(DB_NAME); });
@@ -132,6 +136,29 @@ describe('statistics section', () => {
     Object.defineProperty(bad, 'arrayBuffer', { value: async () => new Uint8Array([1, 2, 3]).buffer });
     fireEvent.change(document.querySelector('input[type="file"]') as HTMLInputElement, { target: { files: [bad] } });
     await waitFor(() => expect(screen.getByRole('alert').textContent).toMatch(/non è uno scout Data Volley/));
+    expect(await loadStats()).toEqual({});
+  });
+
+  it('opens a Tiebreak Tech .db, lets you pick the game and the team, and refuses a wrong file', async () => {
+    await withDemo();
+    const bytes = await buildDb();
+    const file = new File([bytes as BlobPart], 'partite.db');
+    Object.defineProperty(file, 'arrayBuffer', { value: async () => bytes.buffer });
+    fireEvent.change(document.querySelector('input[type="file"]') as HTMLInputElement, { target: { files: [file] } });
+    await waitFor(() => expect(document.querySelector('[data-view="import-preview"]')).toBeTruthy(), { timeout: 5000 });
+    expect(screen.getByText(/Importato da Tiebreak Tech/)).toBeTruthy();
+    expect(screen.getByText(/4 scambi, 1 set, 1 gare/)).toBeTruthy();
+    // The file holds two games: the user picks one. The second has no scouted rally and says so.
+    const game = screen.getByLabelText('Quale partita del file') as HTMLSelectElement;
+    expect(game.options).toHaveLength(2);
+    fireEvent.change(game, { target: { value: '2' } });
+    await waitFor(() => expect(screen.getByRole('alert').textContent).toMatch(/non è un database Tiebreak/));
+    fireEvent.change(game, { target: { value: '1' } });
+    await waitFor(() => expect(document.querySelector('[data-view="import-preview"]')).toBeTruthy());
+    const bad = new File([new Uint8Array([1, 2, 3])], 'x.db');
+    Object.defineProperty(bad, 'arrayBuffer', { value: async () => new Uint8Array([1, 2, 3]).buffer });
+    fireEvent.change(document.querySelector('input[type="file"]') as HTMLInputElement, { target: { files: [bad] } });
+    await waitFor(() => expect(screen.getByRole('alert').textContent).toMatch(/non è un database Tiebreak/));
     expect(await loadStats()).toEqual({});
   });
 

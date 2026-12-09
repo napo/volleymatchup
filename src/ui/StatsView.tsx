@@ -9,6 +9,7 @@ import { encodeShareString, readPasted } from '../exchange/share';
 import { compareRosters, readZrv, readZrvPlayers, ZrvError, type ArchivePlayer, type ZrvSide } from '../exchange/zrv';
 import type { TeamSide } from '../import/datavolley/common';
 import { DvwError, dvwPlayers, dvwRotations, readDvw, type DvwFile } from '../import/datavolley/rotations';
+import type { TiebreakGameInfo } from '../import/tiebreak/rotations';
 import { loadStats, saveStats, type StatsByTeam } from '../storage/stats';
 import { useApp } from './app-state';
 import { TeamPicker } from './TeamPicker';
@@ -58,6 +59,7 @@ export function StatsView() {
   const [zrvBytes, setZrvBytes] = useState<Uint8Array | null>(null);
   const [dvw, setDvw] = useState<DvwFile | null>(null);
   const [dvwSide, setDvwSide] = useState<TeamSide>('home');
+  const [tb, setTb] = useState<{ bytes: Uint8Array; games: TiebreakGameInfo[]; gameId: number } | null>(null);
   const [archivePlayers, setArchivePlayers] = useState<ArchivePlayer[] | null>(null);
   const [oppStart, setOppStart] = useState<'' | CourtPos>('');
   const [first, setFirst] = useState<'both' | 'own' | 'opp'>('both');
@@ -83,6 +85,29 @@ export function StatsView() {
   const readDvwSide = (file: DvwFile, from: TeamSide) => {
     try { setPreview(dvwRotations(file, from)); setIssues([]); setFileError(''); setArchivePlayers(dvwPlayers(file, from)); }
     catch (e) { setPreview(null); setArchivePlayers(null); setFileError(t(`st.dvwErr.${e instanceof DvwError ? e.code : 'damaged'}`)); }
+  };
+  /** The side that looks like the chosen team is proposed; the user can change it. */
+  const proposeSide = (file: DvwFile): TeamSide => {
+    const same = (n: string) => !!team && n.trim().toLowerCase() === team.name.trim().toLowerCase();
+    return same(file.names.away) && !same(file.names.home) ? 'away' : 'home';
+  };
+  /** Tiebreak Tech database: the file can hold several games, the user picks one (the module loads only now). */
+  const readTiebreakGame = async (bytes: Uint8Array, gameId: number) => {
+    try {
+      const { readTiebreak } = await import('../import/tiebreak/rotations');
+      const file = await readTiebreak(bytes, gameId);
+      const from = proposeSide(file);
+      setDvw(file); setDvwSide(from); readDvwSide(file, from);
+    } catch (err) { setDvw(null); setPreview(null); setArchivePlayers(null); setFileError(t(`st.dvwErr.${err instanceof DvwError ? err.code : 'damaged'}`)); }
+  };
+  const openTiebreak = async (bytes: Uint8Array) => {
+    try {
+      const { tiebreakGames } = await import('../import/tiebreak/rotations');
+      const games = await tiebreakGames(bytes);
+      const gameId = games[0]!.id;
+      setTb({ bytes, games, gameId });
+      await readTiebreakGame(bytes, gameId);
+    } catch (err) { setTb(null); setPreview(null); setArchivePlayers(null); setFileError(t(`st.dvwErr.${err instanceof DvwError ? err.code : 'damaged'}`)); }
   };
   const read = async (text: string) => {
     const r = await readPasted(text);
@@ -188,17 +213,20 @@ export function StatsView() {
               <div className="buttons">
                 <button type="button" className="primary" disabled={!pasted.trim()} onClick={() => void read(pasted)}>{t('st.read')}</button>
                 <label className="file">{t('st.chooseFile')}
-                  <input type="file" accept=".json,application/json,.txt,.zrv,.dvw" onChange={async (e) => {
+                  <input type="file" accept=".json,application/json,.txt,.zrv,.dvw,.db,.sqlite" onChange={async (e) => {
                     const f = e.target.files?.[0];
-                    setFileError(''); setZrvBytes(null); setDvw(null);
+                    setFileError(''); setZrvBytes(null); setDvw(null); setTb(null);
                     if (!f) return;
+                    if (/\.(db|sqlite)$/i.test(f.name)) {
+                      if (f.size > 120 * 1024 * 1024) { setFileError(t('st.zrvErr.tooLarge')); return; }
+                      await openTiebreak(new Uint8Array(await f.arrayBuffer()));
+                      return;
+                    }
                     if (/\.dvw$/i.test(f.name)) {
                       if (f.size > 20 * 1024 * 1024) { setFileError(t('st.zrvErr.tooLarge')); return; }
                       try {
                         const file = readDvw(new Uint8Array(await f.arrayBuffer()));
-                        // The side that looks like the chosen team is proposed; the user can change it.
-                        const same = (n: string) => !!team && n.trim().toLowerCase() === team.name.trim().toLowerCase();
-                        const from: TeamSide = same(file.names.away) && !same(file.names.home) ? 'away' : 'home';
+                        const from = proposeSide(file);
                         setDvw(file); setDvwSide(from); readDvwSide(file, from);
                       } catch (err) { setPreview(null); setArchivePlayers(null); setFileError(t(`st.dvwErr.${err instanceof DvwError ? err.code : 'damaged'}`)); }
                       return;
@@ -218,6 +246,13 @@ export function StatsView() {
                   <select value={zrvSide} onChange={(e) => { const v = e.target.value as ZrvSide; setZrvSide(v); void readArchive(zrvBytes, v); }}>
                     <option value="own">{t('st.zrvOwn')}</option>
                     <option value="other">{t('st.zrvOther')}</option>
+                  </select>
+                </label>
+              )}
+              {tb && tb.games.length > 1 && (
+                <label>{t('st.tbGame')}
+                  <select value={tb.gameId} onChange={(e) => { const id = Number(e.target.value); setTb({ ...tb, gameId: id }); void readTiebreakGame(tb.bytes, id); }}>
+                    {tb.games.map((g) => <option key={g.id} value={g.id}>{t('st.tbGameOption', { home: g.homeTeamName, away: g.awayTeamName, score: g.score, date: g.date ? `, ${g.date}` : '' })}</option>)}
                   </select>
                 </label>
               )}
