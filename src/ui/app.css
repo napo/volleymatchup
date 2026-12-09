@@ -149,3 +149,7 @@ button.danger { border-color: #a40000; color: #a40000; font-weight: 600; }
 .court-nav-title { flex: 1; margin: 0; text-align: center; }
 .court-nav-title span { display: block; font-size: .9em; }
 .field-group { display: flex; flex-direction: column; gap: .25rem; }
+.hl { font-weight: 700; padding: 0 .2em; border-radius: 3px; background: var(--selected); border-bottom: 2px solid var(--brand-orange, #f2a33a); }
+.court-nav-title span { font-size: .85rem; line-height: 1.35; }
+.phase-sentence { display: inline; }
+@media (max-width: 600px) { .court-nav-title span { font-size: .78rem; } .phase-sentence > span:nth-child(3) { display: block; } .phase-sentence > span:nth-child(2) { display: none; } }

@@ -7,6 +7,8 @@ import { estimateStarts, hasStats, referenceCpOf, teamStatsFromData, type Reliab
 import { setWinUncertainty, type UncertaintyResult } from '../core/stats/uncertainty';
 import { encodeShareString, readPasted } from '../exchange/share';
 import { compareRosters, readZrv, readZrvPlayers, ZrvError, type ArchivePlayer, type ZrvSide } from '../exchange/zrv';
+import type { TeamSide } from '../import/datavolley/common';
+import { DvwError, dvwPlayers, dvwRotations, readDvw, type DvwFile } from '../import/datavolley/rotations';
 import { loadStats, saveStats, type StatsByTeam } from '../storage/stats';
 import { useApp } from './app-state';
 import { TeamPicker } from './TeamPicker';
@@ -54,6 +56,8 @@ export function StatsView() {
   const [zrvSide, setZrvSide] = useState<ZrvSide>('own');
   const [fileError, setFileError] = useState('');
   const [zrvBytes, setZrvBytes] = useState<Uint8Array | null>(null);
+  const [dvw, setDvw] = useState<DvwFile | null>(null);
+  const [dvwSide, setDvwSide] = useState<TeamSide>('home');
   const [archivePlayers, setArchivePlayers] = useState<ArchivePlayer[] | null>(null);
   const [oppStart, setOppStart] = useState<'' | CourtPos>('');
   const [first, setFirst] = useState<'both' | 'own' | 'opp'>('both');
@@ -74,6 +78,11 @@ export function StatsView() {
   const readArchive = async (bytes: Uint8Array, from: ZrvSide) => {
     try { setPreview(await readZrv(bytes, from)); setIssues([]); setFileError(''); setArchivePlayers(await readZrvPlayers(bytes, from)); }
     catch (e) { setPreview(null); setArchivePlayers(null); setFileError(t(`st.zrvErr.${e instanceof ZrvError ? e.code : 'damaged'}`)); }
+  };
+  /** Data Volley file: the file holds two teams, the user says which one is read. */
+  const readDvwSide = (file: DvwFile, from: TeamSide) => {
+    try { setPreview(dvwRotations(file, from)); setIssues([]); setFileError(''); setArchivePlayers(dvwPlayers(file, from)); }
+    catch (e) { setPreview(null); setArchivePlayers(null); setFileError(t(`st.dvwErr.${e instanceof DvwError ? e.code : 'damaged'}`)); }
   };
   const read = async (text: string) => {
     const r = await readPasted(text);
@@ -179,10 +188,21 @@ export function StatsView() {
               <div className="buttons">
                 <button type="button" className="primary" disabled={!pasted.trim()} onClick={() => void read(pasted)}>{t('st.read')}</button>
                 <label className="file">{t('st.chooseFile')}
-                  <input type="file" accept=".json,application/json,.txt,.zrv" onChange={async (e) => {
+                  <input type="file" accept=".json,application/json,.txt,.zrv,.dvw" onChange={async (e) => {
                     const f = e.target.files?.[0];
-                    setFileError(''); setZrvBytes(null);
+                    setFileError(''); setZrvBytes(null); setDvw(null);
                     if (!f) return;
+                    if (/\.dvw$/i.test(f.name)) {
+                      if (f.size > 20 * 1024 * 1024) { setFileError(t('st.zrvErr.tooLarge')); return; }
+                      try {
+                        const file = readDvw(new Uint8Array(await f.arrayBuffer()));
+                        // The side that looks like the chosen team is proposed; the user can change it.
+                        const same = (n: string) => !!team && n.trim().toLowerCase() === team.name.trim().toLowerCase();
+                        const from: TeamSide = same(file.names.away) && !same(file.names.home) ? 'away' : 'home';
+                        setDvw(file); setDvwSide(from); readDvwSide(file, from);
+                      } catch (err) { setPreview(null); setArchivePlayers(null); setFileError(t(`st.dvwErr.${err instanceof DvwError ? err.code : 'damaged'}`)); }
+                      return;
+                    }
                     if (/\.zrv$/i.test(f.name)) {
                       if (f.size > 120 * 1024 * 1024) { setFileError(t('st.zrvErr.tooLarge')); return; }
                       const bytes = new Uint8Array(await f.arrayBuffer());
@@ -201,6 +221,14 @@ export function StatsView() {
                   </select>
                 </label>
               )}
+              {dvw && (
+                <label>{t('st.dvwSide')}
+                  <select value={dvwSide} onChange={(e) => { const v = e.target.value as TeamSide; setDvwSide(v); readDvwSide(dvw, v); }}>
+                    <option value="home">{dvw.names.home}</option>
+                    <option value="away">{dvw.names.away}</option>
+                  </select>
+                </label>
+              )}
               {fileError && <p role="alert">{fileError}</p>}
               {issues.length > 0 && (
                 <div role="alert">
@@ -216,7 +244,7 @@ export function StatsView() {
                   {preview.sample.reconstructed && <p className="muted">{t('st.reconstructed')}</p>}
                   {(preview.sample.excludedRallies ?? 0) > 0 && <p className="muted">{t('st.excluded', { n: preview.sample.excludedRallies ?? 0 })}</p>}
                   {table(teamStatsFromData(preview))}
-                  {zrvBytes && archivePlayers && archivePlayers.length > 0 && (() => {
+                  {(zrvBytes || dvw) && archivePlayers && archivePlayers.length > 0 && (() => {
                     const check = compareRosters(archivePlayers, team.players.map((p) => String(p.jersey)));
                     return (
                       <div data-view="roster-check">

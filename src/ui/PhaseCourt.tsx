@@ -8,6 +8,7 @@ import type { SchemeChoice } from '../core/schemes/schemes';
 import type { Orientation } from '../render/court/scene';
 import { sceneToSvg } from '../render/svg';
 import { useApp } from './app-state';
+import { PhaseSentence } from './PhaseSentence';
 import { CourtStage } from './CourtStage';
 import { TeamPicker } from './TeamPicker';
 import { buildCourt, playerName } from './court-model';
@@ -21,13 +22,12 @@ interface Props {
   ownServes: boolean;
   /** Phase chosen on the wheel (0..11), shown above the court with the arrows to the previous and next one. */
   phase: number;
-  phaseTitle: string;
   onPrevious: () => void;
   onNext: () => void;
 }
 
 /** Court of the phase chosen on the wheel: it follows who serves and the two rotations. */
-export function PhaseCourt({ ownSetter, oppSetter, ownServes, phase, phaseTitle, onPrevious, onNext }: Props) {
+export function PhaseCourt({ ownSetter, oppSetter, ownServes, phase, onPrevious, onNext }: Props) {
   const { t } = useApp();
   const roster = useRoster();
   const [orientation, setOrientation] = useState<Orientation>('horizontal');
@@ -58,7 +58,7 @@ export function PhaseCourt({ ownSetter, oppSetter, ownServes, phase, phaseTitle,
       </div>
       <div className="court-nav" data-court-nav="true">
         <button type="button" onClick={onPrevious} aria-label={t('phasePrev')} data-court-nav-button="previous">{'←'}</button>
-        <p className="court-nav-title" aria-live="polite"><strong>{t('phaseCounter', { n: phase + 1, total: 12 })}</strong> <span>{phaseTitle}</span></p>
+        <p className="court-nav-title" aria-live="polite"><strong>{t('phaseCounter', { n: phase + 1, total: 12 })}</strong> <span><PhaseSentence ownServes={ownServes} ownSetter={ownSetter} oppSetter={oppSetter} /></span></p>
         <button type="button" onClick={onNext} aria-label={t('phaseNext')} data-court-nav-button="next">{'→'}</button>
       </div>
       <CourtStage svg={sceneToSvg(built.scene)} orientation={orientation} label={t('courtDescription')} onToggle={(side, role) => toggle({ side, role })} />

@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { sample } from '../core/stats/test-data';
 import { DB_NAME, closeDatabase } from '../storage/db';
 import { loadStats } from '../storage/stats';
+import { readFileSync } from 'node:fs';
 import { zip } from '../exchange/test-zip';
 import { App } from './App';
 
@@ -109,6 +110,28 @@ describe('statistics section', () => {
     Object.defineProperty(bad, 'arrayBuffer', { value: async () => new Uint8Array([1, 2, 3]).buffer });
     fireEvent.change(document.querySelector('input[type="file"]') as HTMLInputElement, { target: { files: [bad] } });
     await waitFor(() => expect(screen.getByRole('alert').textContent).toMatch(/non è un archivio/));
+    expect(await loadStats()).toEqual({});
+  });
+
+  it('opens a Data Volley .dvw, proposes the team of the file that matches, lets you pick the other, checks the roster and refuses a wrong file', async () => {
+    await withDemo();
+    const bytes = new Uint8Array(readFileSync(`${process.cwd()}/src/import/datavolley/fixtures/demo-hollywood-blockers-melodic-spikers.dvw`));
+    const file = new File([bytes as BlobPart], 'set1.dvw');
+    Object.defineProperty(file, 'arrayBuffer', { value: async () => bytes.buffer });
+    fireEvent.change(document.querySelector('input[type="file"]') as HTMLInputElement, { target: { files: [file] } });
+    await waitFor(() => expect(document.querySelector('[data-view="import-preview"]')).toBeTruthy());
+    // Our team is Hollywood Blockers, the second team of the file ("away"): it is proposed.
+    const pick = screen.getByLabelText('Quale squadra del file') as HTMLSelectElement;
+    expect(pick.value).toBe('away');
+    expect(screen.getByText(/Importato da Data Volley/)).toBeTruthy();
+    expect(screen.getByText(/151 scambi, 3 set, 1 gare/)).toBeTruthy();
+    expect(document.querySelector('[data-view="roster-check"]')).toBeTruthy();
+    fireEvent.change(pick, { target: { value: 'home' } });
+    await waitFor(() => expect(document.querySelector('[data-view="import-preview"]')?.textContent).toContain('Melodic Spikers'));
+    const bad = new File([new Uint8Array([1, 2, 3])], 'x.dvw');
+    Object.defineProperty(bad, 'arrayBuffer', { value: async () => new Uint8Array([1, 2, 3]).buffer });
+    fireEvent.change(document.querySelector('input[type="file"]') as HTMLInputElement, { target: { files: [bad] } });
+    await waitFor(() => expect(screen.getByRole('alert').textContent).toMatch(/non è uno scout Data Volley/));
     expect(await loadStats()).toEqual({});
   });
 

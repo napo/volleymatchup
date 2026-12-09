@@ -50,3 +50,10 @@ path = ["docs/schemas/**"]
 precedence = "aggregate"
 SPDX-FileCopyrightText = "2026 Maurizio Napolitano <maurizio.napolitano@gmail.com>"
 SPDX-License-Identifier = "CC-BY-4.0"
+
+# Demo Data Volley scout (fictitious teams) copied from OpenVolleyScout, same author; the format cannot carry a header.
+[[annotations]]
+path = ["src/import/datavolley/fixtures/**"]
+precedence = "aggregate"
+SPDX-FileCopyrightText = "2026 Maurizio Napolitano <maurizio.napolitano@gmail.com>"
+SPDX-License-Identifier = "AGPL-3.0-or-later"

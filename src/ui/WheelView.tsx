@@ -13,6 +13,7 @@ import { INNER_RADIUS, WHEEL_SCENE_SIZE, buildWheelScene } from '../render/wheel
 /** Duration of the turn of the inner hexagon, in ms. */
 export const TURN_MS = 380;
 import { useApp } from './app-state';
+import { PhaseSentence } from './PhaseSentence';
 import { PhaseCourt } from './PhaseCourt';
 import { frontRowLabel } from '../render/wheel/roles-label';
 import { TacticalTable } from './TacticalTable';
@@ -176,7 +177,7 @@ export function WheelView() {
           <button type="button" onClick={() => setSelectedPhase((selectedPhase + 11) % 12)} aria-label={t('phasePrev')} data-phase-nav="previous">{'←'}</button>
           <div aria-live="polite" data-phase-summary="true">
             <p><strong>{t('phaseCounter', { n: selectedPhase + 1, total: 12 })}</strong></p>
-            <p>{t('phaseTitle', { own: `${t('ownTeam')} ${phase.A.code}`, opponent: `${t('opponentTeam')} ${phase.B.code}` })}</p>
+            <p><PhaseSentence ownServes={phase.aServes} ownSetter={phase.A.setterPosition} oppSetter={phase.B.setterPosition} /></p>
             <p>{kindText}</p>
             <p data-structures={`${phase.A.structure}-${phase.B.structure}`}>{`${phase.A.structure} / ${phase.B.structure}: ${t(`clash_${phase.clash}` as never)}`}</p>
           </div>
@@ -195,7 +196,6 @@ export function WheelView() {
             oppSetter={phase.B.setterPosition}
             ownServes={phase.aServes}
             phase={selectedPhase}
-            phaseTitle={t('phaseTitle', { own: `${t('ownTeam')} ${phase.A.code}`, opponent: `${t('opponentTeam')} ${phase.B.code}` })}
             onPrevious={() => setSelectedPhase((selectedPhase + 11) % 12)}
             onNext={() => setSelectedPhase((selectedPhase + 1) % 12)}
           />

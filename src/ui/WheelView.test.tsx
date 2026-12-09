@@ -210,3 +210,17 @@ describe('court phase arrows', () => {
     expect(marks('start')[0]!.getAttribute('stroke')).not.toBe(marks('selected')[0]!.getAttribute('stroke'));
   });
 });
+
+describe('phase sentence', () => {
+  it('says the phase in words and highlights the action and the rotations, in both languages', async () => {
+    await open();
+    fireEvent.click(screen.getByRole('tab', { name: 'Campo della fase' }));
+    const sentence = () => document.querySelector('[data-court-nav] [data-phase-sentence]') as HTMLElement;
+    expect(sentence().textContent).toBe('noi al servizio su P1 - avversari in ricezione su P1');
+    expect([...sentence().querySelectorAll('.hl')].map((e) => e.textContent)).toEqual(['servizio', 'P1', 'ricezione', 'P1']);
+    fireEvent.click(document.querySelector('[data-court-nav-button="next"]') as HTMLElement);
+    await waitFor(() => expect(sentence().textContent).toBe('noi in ricezione su P1 - avversari al servizio su P6'));
+    fireEvent.click(screen.getByRole('button', { name: 'English' }));
+    await waitFor(() => expect(sentence().textContent).toBe('we are receiving in P1 - opponents are serving in P6'));
+  });
+});
