@@ -9,6 +9,7 @@ SPDX-License-Identifier: CC-BY-4.0
 
 ### Added
 
+- PWA: offline service worker generated at build time (versioned cache of every build file). A new version installs in the background and waits: the page shows "Update now" and never swaps silently. Web and PWA only, not in the Tauri apps.
 - History of choices and coach profiles (section History): record a choice from the Criteria tab with the recommended, the chosen and, later, the start really used, the reason and the engine version; local profiles; habits inferred from past choices (counts and reliability, the result is never used), declared weights and corrections, reset, export as JSON, delete.
 - "Personal" criterion: orders the starts with the weights of the requests and of the data from the coach's profile, with an explanation of where each weight comes from.
 - The wheel turns with a short animation when the inner hexagon changes rotation (skipped with the "reduce motion" setting).

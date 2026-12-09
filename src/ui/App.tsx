@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { LANGUAGES } from '../i18n/messages';
 import type { Language } from '../i18n/messages';
 import { APP_VERSION, DOCS_URL } from '../config';
+import { applyUpdate, registerWorker } from '../platform/pwa';
 import { checkForUpdate, updateChecksEnabled } from '../platform/updates';
 import { AppStateProvider, useApp } from './app-state';
 import { InfoView } from './InfoView';
@@ -27,6 +28,11 @@ function Shell() {
   const { settings, update, t } = useApp();
   const [section, setSection] = useState<Section>('wheel');
   const [newVersion, setNewVersion] = useState<string | null>(null);
+  const [waitingWorker, setWaitingWorker] = useState<ServiceWorker | null>(null);
+  // Web/PWA only, production build: offline worker; a new version waits for the user's choice.
+  useEffect(() => {
+    if (import.meta.env.PROD) void registerWorker(import.meta.env.BASE_URL, setWaitingWorker).catch(() => undefined);
+  }, []);
   // Installed apps only: ask GitHub for the number of the latest version once at start, unless the user turned it off.
   useEffect(() => {
     if (!updateChecksEnabled()) return;
@@ -64,6 +70,13 @@ function Shell() {
           <span>{t('upd.notice', { v: newVersion })}</span>
           <button type="button" onClick={() => { setSection('info'); setNewVersion(null); }}>{t('upd.details')}</button>
           <button type="button" onClick={() => setNewVersion(null)}>{t('upd.later')}</button>
+        </div>
+      )}
+      {waitingWorker && (
+        <div className="update-notice" role="status" data-pwa-update="true">
+          <span>{t('upd.pwaNotice')}</span>
+          <button type="button" onClick={() => applyUpdate(waitingWorker)}>{t('upd.pwaApply')}</button>
+          <button type="button" onClick={() => setWaitingWorker(null)}>{t('upd.later')}</button>
         </div>
       )}
       <main>

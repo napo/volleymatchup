@@ -60,3 +60,7 @@ The workflows check that the tag matches the version in `package.json`, `tauri.c
 
 - PWA: service worker with a versioned cache and a "new version available" notice.
 - Tutorial and a fuller Information page.
+
+## PWA and offline cache
+
+`scripts/pwa-plugin.ts` writes `dist/sw.js` at the end of the web build from `scripts/sw-template.js`: it lists every file of the build (not the worker, `CNAME` or source maps) and names the cache `matchup-<version>-<hash of the files>`, so any change makes a new cache and the old ones are deleted on activation. The worker never calls `skipWaiting()` by itself: `src/platform/pwa.ts` shows the "Update now" notice only when the page is already controlled by an older worker (the first install is not an update), then asks the waiting worker to take over and reloads. Not registered in the Tauri apps or in development.
