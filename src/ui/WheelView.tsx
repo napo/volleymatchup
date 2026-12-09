@@ -14,8 +14,9 @@ import { INNER_RADIUS, WHEEL_SCENE_SIZE, buildWheelScene } from '../render/wheel
 export const TURN_MS = 380;
 import { useApp } from './app-state';
 import { PhaseSentence } from './PhaseSentence';
+import { CourtPdfCard } from './CourtPdfCard';
 import { PhaseCourt } from './PhaseCourt';
-import { frontRowLabel } from '../render/wheel/roles-label';
+import { frontRowLabel, sliceKindLabel } from '../render/wheel/roles-label';
 import { TacticalTable } from './TacticalTable';
 
 const DEFAULT_START: MatchupStart = { ra0: 0, rb0: 0, aServesFirst: true };
@@ -45,7 +46,7 @@ export function WheelView() {
     selectedPhase,
     palette: settings.palette,
     structureLabel: (structure) => t(structure === 'ATT2' ? 'att2' : 'att3'),
-    rolesLabel: frontRowLabel(t),
+    kindLabel: sliceKindLabel(t), rolesLabel: frontRowLabel(t),
     title: t('wheelTitle'),
     description: t('wheelDescription'),
     phaseNumbers: true,
@@ -214,6 +215,11 @@ export function WheelView() {
             onPrevious={() => setSelectedPhase((selectedPhase + 11) % 12)}
             onNext={() => setSelectedPhase((selectedPhase + 1) % 12)}
           />
+          {/* The export is where the courts are: the PDF with the courts of the 12 phases, in the format chosen here. */}
+          <details className="court-export" data-court-export>
+            <summary>{t('courtsExport')}</summary>
+            <CourtPdfCard compact />
+          </details>
         </div>
         <div role="tabpanel" id="ws-table-panel" aria-labelledby="ws-table" hidden={side !== 'table'}>
           <TacticalTable

@@ -9,7 +9,7 @@ SPDX-License-Identifier: CC-BY-4.0
 
 - Rotazione = posto del palleggiatore al servizio. Indice di rotazione 0..5 corrisponde a P1, P6, P5, P4, P3, P2 (ordine in cui avanza dopo un cambio palla vinto). Stessa convenzione di OpenVolleyScout e Referto Volley.
 - Posti di campo 1..6; a rete 4 (sinistra), 3, 2 (destra). Posto di rotazione e posto effettivo di attacco o muro sono concetti distinti: dopo lo scambio dei ruoli l'attaccante di posto 4 e' il martello, il centrale va in 3, l'opposto (o il palleggiatore) in 2. Il 4 di una squadra affronta il 2 dell'altra.
-- Sx = squadra al servizio (break point), palleggiatore in x. Rx = squadra in ricezione (cambio palla), palleggiatore in x.
+- Sx = squadra al servizio (break point), palleggiatore in x. Rx = squadra in ricezione (cambio palla), palleggiatore in x. Nei dati e nei test il codice dello spicchio resta S/R; la lettera mostrata dipende dalla lingua: in italiano B (battuta) e R (ricezione), in inglese S (serve) e R (receive). Nei testi italiani si scrive "battuta", non "servizio".
 - ATT3 = palleggiatore in seconda linea (posti 1, 6, 5): tre attaccanti di prima linea. ATT2 = palleggiatore in prima linea (2, 3, 4): due attaccanti. Valido nel 5-1. Non conta gli attacchi da seconda linea (pipe, opposto).
 - Un sistema diverso dal 5-1 o dati incoerenti (nessun palleggiatore al posto atteso, due palleggiatori) danno configurazione "sconosciuta", mai un valore inventato.
 

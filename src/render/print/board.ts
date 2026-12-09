@@ -12,7 +12,7 @@ import { alignmentOf } from '../wheel/geometry';
 import { PALETTES } from '../wheel/palette';
 import type { PaletteName, WheelPalette } from '../wheel/palette';
 import { INNER_RADIUS, OUTER_RADIUS, hexagonNode } from '../wheel/scene';
-import { frontRowLabel } from '../wheel/roles-label';
+import { frontRowLabel, sliceKindLabel } from '../wheel/roles-label';
 import type { Translate } from '../../i18n/messages';
 
 export const A4 = { width: 210, height: 297 } as const;
@@ -100,7 +100,7 @@ export function buildOuterPage(options: BoardOptions): Scene {
     header(ctx, 1, t('print.p1.title'), t('print.p1.subtitle')),
     { kind: 'text', x: 105, y: 52, text: t('print.p1.cut'), size: 3.5, anchor: 'middle', fill: palette.ink },
     hexagonNode({
-      name: 'Outer hexagon', team: 'B', cx, cy, radius: OUTER_RADIUS, palette, structureLabel: structureLabel(t), rolesLabel: frontRowLabel(t),
+      name: 'Outer hexagon', team: 'B', cx, cy, radius: OUTER_RADIUS, palette, structureLabel: structureLabel(t), kindLabel: sliceKindLabel(t), rolesLabel: frontRowLabel(t),
       codeSize: 7, structureSize: 3.4, rolesSize: 2.8, codeAt: 0.86, structureAt: 0.74, cut: true,
     }),
     // The area the inner hexagon covers: the matching is read in the ring around it.
@@ -287,7 +287,7 @@ export function buildInnerPage(options: BoardOptions): Scene {
     { kind: 'rect', x: 0, y: 0, width: A4.width, height: A4.height, fill: '#FFFFFF' },
     header(ctx, 2, t('print.p2.title'), t('print.p2.subtitle')),
     hexagonNode({
-      name: 'Inner hexagon', team: 'A', cx, cy, radius: INNER_RADIUS, palette, structureLabel: structureLabel(t), rolesLabel: frontRowLabel(t),
+      name: 'Inner hexagon', team: 'A', cx, cy, radius: INNER_RADIUS, palette, structureLabel: structureLabel(t), kindLabel: sliceKindLabel(t), rolesLabel: frontRowLabel(t),
       codeSize: 6, structureSize: 3, rolesSize: 2.6, codeAt: 0.8, structureAt: 0.6, cut: true, edge: 0.4,
     }),
     centerMark(cx, cy, palette.ink),

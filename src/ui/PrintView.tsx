@@ -4,7 +4,7 @@ import { useMemo, useState } from 'react';
 import { downloadBytes } from '../platform/download';
 import { buildBoardScenes, buildInnerPage, buildOuterPage } from '../render/print/board';
 import { sceneToSvg } from '../render/svg';
-import { frontRowLabel } from '../render/wheel/roles-label';
+import { frontRowLabel, sliceKindLabel } from '../render/wheel/roles-label';
 import { buildWheelScene } from '../render/wheel/scene';
 import type { PaletteName } from '../render/wheel/palette';
 import { useApp } from './app-state';
@@ -51,7 +51,7 @@ export function PrintView() {
         <button type="button" className="primary" onClick={() => void pdf()} disabled={state === 'working'} data-download="pdf">{state === 'working' ? t('printWorking') : t('printPdf')}</button>
         <button type="button" onClick={() => svg('outer-hexagon', sceneToSvg(buildOuterPage(options), { standalone: true }))}>{t('printSvgOuter')}</button>
         <button type="button" onClick={() => svg('inner-hexagon', sceneToSvg(buildInnerPage(options), { standalone: true }))}>{t('printSvgInner')}</button>
-        <button type="button" onClick={() => svg('wheel', sceneToSvg(buildWheelScene({ start: settings.wheel, palette: bw ? 'mono' : settings.palette, structureLabel: (s) => t(s === 'ATT2' ? 'att2' : 'att3'), rolesLabel: frontRowLabel(t), title: t('wheelTitle'), description: t('wheelDescription') }), { standalone: true }))}>{t('printSvgWheel')}</button>
+        <button type="button" onClick={() => svg('wheel', sceneToSvg(buildWheelScene({ start: settings.wheel, palette: bw ? 'mono' : settings.palette, structureLabel: (s) => t(s === 'ATT2' ? 'att2' : 'att3'), kindLabel: sliceKindLabel(t), rolesLabel: frontRowLabel(t), title: t('wheelTitle'), description: t('wheelDescription') }), { standalone: true }))}>{t('printSvgWheel')}</button>
       </div>
       {state === 'error' && <p role="alert" className="error">{t('printError')}</p>}
       <div className="pages">

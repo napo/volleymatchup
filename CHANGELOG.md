@@ -9,6 +9,8 @@ SPDX-License-Identifier: CC-BY-4.0
 
 ### Changed
 
+- The PDF export of the 12 courts is also in the court panel of the wheel page ("Export the 12 courts as PDF"), with the same format choice as in Print.
+- Italian: the wheel, the printable board, the legends and the texts say B (battuta) and R (ricezione) instead of S and R, and "battuta" instead of "servizio" ("noi in battuta su P1 - avversari in ricezione su P1"); English keeps S and R. The code of the slice in the data and in the SVG layer names stays S/R.
 - Header: the current section is marked as in VolleyReport and Referto Volley, with a thin bar under the entry (the other entries slightly dimmer) instead of a filled shape with an orange shadow; in the hamburger menu the current entry has a bar on its left.
 
 ### Added

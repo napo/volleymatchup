@@ -8,7 +8,7 @@ import type { Translate } from '../i18n/messages';
 import { buildBookletPages, imposeBooklet } from '../render/print/court-booklet';
 import { SHEET_LANDSCAPE, buildCourtSheets, type SheetRow } from '../render/print/court-sheets';
 import { buildWheelScene } from '../render/wheel/scene';
-import { frontRowLabel } from '../render/wheel/roles-label';
+import { frontRowLabel, sliceKindLabel } from '../render/wheel/roles-label';
 import type { MatchupStart } from '../core/clash/phases';
 import type { Orientation } from '../render/court/scene';
 import type { Scene } from '../render/scene';
@@ -80,7 +80,7 @@ export function courtPdfScenes(input: CourtPdfInput): Scene[] {
   const pageOf = (page: number, pages: number) => t('sheets.page', { page, pages });
   if (format === 'portrait') return buildCourtSheets(rows, { heading: t('sheets.heading'), note: t('sheets.note'), pageOf });
   if (format === 'landscape') return buildCourtSheets(rows, { heading: t('sheets.heading'), note: t('sheets.note'), pageOf, rowsPerPage: 2, page: SHEET_LANDSCAPE });
-  const wheel = buildWheelScene({ start: input.start, structureLabel: (s) => t(s === 'ATT2' ? 'att2' : 'att3'), rolesLabel: frontRowLabel(t) });
+  const wheel = buildWheelScene({ start: input.start, structureLabel: (s) => t(s === 'ATT2' ? 'att2' : 'att3'), kindLabel: sliceKindLabel(t), rolesLabel: frontRowLabel(t) });
   const pages = buildBookletPages(rows, {
     heading: 'MatchUp',
     wheel,

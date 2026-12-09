@@ -221,10 +221,10 @@ describe('phase sentence', () => {
     await open();
     fireEvent.click(screen.getByRole('tab', { name: 'Campo della fase' }));
     const sentence = () => document.querySelector('[data-court-nav] [data-phase-sentence]') as HTMLElement;
-    expect(sentence().textContent).toBe('noi al servizio su P1 - avversari in ricezione su P1');
-    expect([...sentence().querySelectorAll('.hl')].map((e) => e.textContent)).toEqual(['servizio', 'P1', 'ricezione', 'P1']);
+    expect(sentence().textContent).toBe('noi in battuta su P1 - avversari in ricezione su P1');
+    expect([...sentence().querySelectorAll('.hl')].map((e) => e.textContent)).toEqual(['battuta', 'P1', 'ricezione', 'P1']);
     fireEvent.click(document.querySelector('[data-court-nav-button="next"]') as HTMLElement);
-    await waitFor(() => expect(sentence().textContent).toBe('noi in ricezione su P1 - avversari al servizio su P6'));
+    await waitFor(() => expect(sentence().textContent).toBe('noi in ricezione su P1 - avversari in battuta su P6'));
     await chooseLanguage('English');
     await waitFor(() => expect(sentence().textContent).toBe('we are receiving in P1 - opponents are serving in P6'));
   });
@@ -253,5 +253,17 @@ describe('links between the wheel and the side views (stacked layout)', () => {
     await waitFor(() => expect(screen.getByRole('tab', { name: 'Tabella tattica' }).getAttribute('aria-selected')).toBe('true'));
     fireEvent.click(document.querySelector('[data-jump-to="wheel"]') as HTMLElement);
     expect(scrolled).toContain('wheel-main');
+  });
+
+  it('puts the PDF export of the 12 courts next to the court of the phase, with the choice of format', async () => {
+    await open();
+    fireEvent.click(screen.getByRole('tab', { name: 'Campo della fase' }));
+    const panel = document.querySelector('[data-court-export]') as HTMLDetailsElement;
+    expect(panel).toBeTruthy();
+    expect(panel.querySelector('summary')?.textContent).toBe('Esporta i 12 campi in PDF');
+    expect(document.querySelector('#ws-court-panel')?.contains(panel)).toBe(true);
+    fireEvent.click(panel.querySelector('summary')!);
+    expect(panel.querySelector('[data-download="courts-pdf"]')).toBeTruthy();
+    expect(panel.querySelectorAll('input[name="court-format"]')).toHaveLength(4);
   });
 });

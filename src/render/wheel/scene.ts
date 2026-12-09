@@ -7,7 +7,7 @@
 import { group, polar, round } from '../scene';
 import type { Node, Scene } from '../scene';
 import { SLOTS, WHEEL_SLICES, alignmentOf, hexRadiusAt, mod12 } from './geometry';
-import type { Alignment, SliceSpec } from './geometry';
+import type { Alignment, SliceKind, SliceSpec } from './geometry';
 import { PALETTES } from './palette';
 import type { PaletteName, WheelPalette } from './palette';
 import { phaseSequence } from '../../core/clash/phases';
@@ -31,6 +31,8 @@ export interface HexagonOptions {
   startSlice?: number | null;
   /** Text of the structure under the code, by structure: "ATT2" / "ATT3". */
   structureLabel: (structure: SliceSpec['structure']) => string;
+  /** Letter shown for serving and receiving slices (default: the neutral S and R). The code of the slice in the data stays S/R. */
+  kindLabel?: (kind: SliceKind) => string;
   /** Front-row roles of a rotation, written under the structure (optional: the mini wheel has none). */
   rolesLabel?: (setterPosition: SliceSpec['setterPosition']) => string;
   rolesSize?: number;
@@ -78,7 +80,7 @@ export function hexagonNode(options: HexagonOptions): Node {
     // A drawing too small to be read (the mini wheel of the instructions) has no labels.
     if (options.codeSize > 0) {
       parts.push(
-        { kind: 'text', x: round(tx), y: round(ty + options.codeSize * 0.35), text: slice.code, size: options.codeSize, anchor: 'middle', bold: true, fill: palette.ink },
+        { kind: 'text', x: round(tx), y: round(ty + options.codeSize * 0.35), text: `${(options.kindLabel ?? ((k: SliceKind) => k))(slice.kind)}${slice.setterPosition}`, size: options.codeSize, anchor: 'middle', bold: true, fill: palette.ink },
         { kind: 'text', x: round(sx), y: round(sy + options.structureSize * 0.35), text: options.structureLabel(slice.structure), size: options.structureSize, anchor: 'middle', bold: true, fill: palette.muted },
       );
       if (withRoles) {
@@ -102,6 +104,8 @@ export interface WheelSceneOptions {
   selectedPhase?: number | null;
   palette?: PaletteName;
   structureLabel: (structure: SliceSpec['structure']) => string;
+  /** Letter shown for serving and receiving slices (default S and R). */
+  kindLabel?: (kind: SliceKind) => string;
   /** Front-row roles under ATT2/ATT3 on every slice, when given. */
   rolesLabel?: (setterPosition: SliceSpec['setterPosition']) => string;
   /** Accessible title and description. */
@@ -120,7 +124,7 @@ export function buildWheelScene(options: WheelSceneOptions): Scene {
   const cx = WHEEL_SCENE_SIZE.width / 2;
   const cy = WHEEL_SCENE_SIZE.height / 2;
   const selected = options.selectedPhase !== undefined && options.selectedPhase !== null ? alignment.phaseSlots[options.selectedPhase] ?? null : null;
-  const common = { palette, structureLabel: options.structureLabel, ...(options.rolesLabel ? { rolesLabel: options.rolesLabel } : {}), cx, cy };
+  const common = { palette, structureLabel: options.structureLabel, ...(options.kindLabel ? { kindLabel: options.kindLabel } : {}), ...(options.rolesLabel ? { rolesLabel: options.rolesLabel } : {}), cx, cy };
   const outer = hexagonNode({
     ...common, name: 'Outer', team: 'B', radius: OUTER_RADIUS, codeSize: 7, structureSize: 3.4, rolesSize: 2.8, codeAt: 0.86, structureAt: 0.74,
     selectedSlice: selected, startSlice: alignment.startSlot,

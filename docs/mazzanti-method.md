@@ -16,7 +16,7 @@ This page describes what MatchUp does; it is not a description of how the origin
 
 ## The principle (as MatchUp reads it)
 
-Two concentric hexagons, each with twelve slices: for each of the six rotations of a team there is an S slice (team serving, "break point") and an R slice (team receiving, "cambio palla"), the number being the setter position. The outer hexagon is fixed (opposing team); the inner one is turned by 60 degrees at a time. Where the two are lined up, every S faces an R, and the twelve pairs are the twelve phases of the set.
+Two concentric hexagons, each with twelve slices: for each of the six rotations of a team there is an S slice (team serving, "break point"; shown as B, battuta, in Italian) and an R slice (team receiving, "cambio palla"), the number being the setter position. The outer hexagon is fixed (opposing team); the inner one is turned by 60 degrees at a time. Where the two are lined up, every S faces an R, and the twelve pairs are the twelve phases of the set.
 
 ## What is in MatchUp, and where it comes from
 

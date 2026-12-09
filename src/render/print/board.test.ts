@@ -39,13 +39,16 @@ describe('digital wheel and printable board come from one definition', () => {
     expect(slices(buildInnerPage({ t }), 'A')).toEqual(expected);
   });
 
-  it('writes the same labels in the drawing: B/R plus number, and ATT2/ATT3', () => {
+  it('writes the same labels in the drawing: B/R plus number in Italian, S/R plus number in English, and ATT2/ATT3', () => {
     const texts = (scene: Scene) => collect(scene).filter((n) => n.kind === 'text').map((n) => (n as Extract<Node, { kind: 'text' }>).text);
-    for (const scene of [buildOuterPage({ t }), buildInnerPage({ t })]) {
-      const all = texts(scene);
-      for (const slice of WHEEL_SLICES) expect(all).toContain(slice.code);
-      expect(all).toContain('ATT2');
-      expect(all).toContain('ATT3');
+    for (const [lang, serve] of [['it', 'B'], ['en', 'S']] as const) {
+      const tt = translator(lang);
+      for (const scene of [buildOuterPage({ t: tt }), buildInnerPage({ t: tt })]) {
+        const all = texts(scene);
+        for (const slice of WHEEL_SLICES) expect(all).toContain(`${slice.kind === 'S' ? serve : 'R'}${slice.setterPosition}`);
+        expect(all).toContain('ATT2');
+        expect(all).toContain('ATT3');
+      }
     }
   });
 
@@ -110,8 +113,9 @@ describe('SVG export', () => {
     expect(svg.startsWith("<?xml version='1.0'")).toBe(true);
     expect(svg).toContain('width="210mm"');
     expect(svg).toContain('height="297mm"');
+    // The layer keeps the neutral code; the text on it is in the language of the page (B for battuta in Italian).
     expect(svg).toContain('inkscape:label="Outer hexagon S1"');
-    expect(svg).toMatch(/<text [^>]*>S1<\/text>/);
+    expect(svg).toMatch(/<text [^>]*>B1<\/text>/);
     expect(svg).not.toContain('<image');
     expect(svg).not.toContain('<script');
   });

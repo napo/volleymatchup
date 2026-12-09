@@ -30,7 +30,7 @@ describe('courts PDF formats', () => {
 
   it('says the phase like the arrows do, each side with a capital', () => {
     const phase = phasesOf(0, 0, true)[1]!;
-    expect(phaseLine(translator('it'), phase)).toBe('Noi in ricezione su P1 - Avversari al servizio su P6');
+    expect(phaseLine(translator('it'), phase)).toBe('Noi in ricezione su P1 - Avversari in battuta su P6');
   });
 
   it('draws the players of the chosen lineups on the courts', () => {

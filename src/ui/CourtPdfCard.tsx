@@ -16,7 +16,7 @@ const FORMAT_KEYS = {
 } as const;
 
 /** "I campi delle 12 fasi": the courts of the 12 phases of the wheel as a PDF, in the format the coach prefers. */
-export function CourtPdfCard() {
+export function CourtPdfCard({ compact = false }: { compact?: boolean } = {}) {
   const { settings, t } = useApp();
   const roster = useRoster();
   const [format, setFormat] = useState<SheetFormat>('booklet');
@@ -47,9 +47,9 @@ export function CourtPdfCard() {
   const svgs = () => courtPdfScenes(input).forEach((scene, i) => downloadBytes(`matchup-courts-${format}-${settings.language}-${i + 1}.svg`, sceneToSvg(scene, { standalone: true }), 'image/svg+xml'));
 
   return (
-    <section className="card" aria-labelledby="courts-title" data-view="court-pdf">
-      <h2 id="courts-title">{t('courtsTitle')}</h2>
-      <p>{t('courtsIntro')}</p>
+    <Wrapper compact={compact}>
+      {!compact && <h2 id="courts-title">{t('courtsTitle')}</h2>}
+      {!compact && <p>{t('courtsIntro')}</p>}
       <fieldset className="formats">
         <legend>{t('courtsFormat')}</legend>
         {SHEET_FORMATS.map((f) => (
@@ -66,6 +66,13 @@ export function CourtPdfCard() {
       </div>
       {format === 'booklet' && <p className="muted">{t('courtsBookletHow')}</p>}
       {state === 'error' && <p role="alert" className="error">{t('printError')}</p>}
-    </section>
+    </Wrapper>
   );
+}
+
+/** The card in the Print section; inside the court panel of the wheel page it is a plain block (the panel is the card). */
+function Wrapper({ compact, children }: { compact: boolean; children: React.ReactNode }) {
+  return compact
+    ? <div data-view="court-pdf">{children}</div>
+    : <section className="card" aria-labelledby="courts-title" data-view="court-pdf">{children}</section>;
 }

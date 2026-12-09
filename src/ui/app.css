@@ -184,3 +184,7 @@ button.danger { border-color: #a40000; color: #a40000; font-weight: 600; }
 .wheel-side:focus { outline: none; }
 /* Side by side, both views are in sight: the links are only for the stacked layout. */
 @media (min-width: 760px) { .jump-links, .back-to-wheel { display: none; } }
+.court-export { margin-top: .75rem; border: 1px solid var(--line); border-radius: .5rem; background: var(--card); }
+.court-export > summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; padding: .35rem .8rem; font-weight: 700; color: var(--accent); }
+.court-export[open] > summary { border-bottom: 1px solid var(--line); }
+.court-export > [data-view='court-pdf'] { padding: .75rem; display: grid; gap: .6rem; }
