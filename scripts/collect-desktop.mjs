@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 // Collects the desktop packages of one target into desktop-dist/, with the updater files: signatures
-// (.sig) and the macOS update archive, whose name gets the architecture (Apple Silicon and Intel would
-// otherwise collide).
+// (.sig) and the macOS update archive, whose name gets the architecture (a universal app is `universal`; an
+// Apple Silicon and an Intel build would otherwise collide).
 // Usage: node scripts/collect-desktop.mjs <rust target>
 import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { basename, join } from 'node:path';
@@ -14,7 +14,7 @@ const version = JSON.parse(readFileSync('src-tauri/tauri.conf.json', 'utf8')).ve
 const bundle = join('src-tauri/target', target, 'release/bundle');
 const out = 'desktop-dist';
 mkdirSync(out, { recursive: true });
-const arch = target.startsWith('aarch64') ? 'aarch64' : 'x64';
+const arch = target.startsWith('universal') ? 'universal' : target.startsWith('aarch64') ? 'aarch64' : 'x64';
 
 const walk = (dir) =>
   existsSync(dir)

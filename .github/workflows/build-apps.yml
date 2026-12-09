@@ -39,13 +39,12 @@ jobs:
             os: windows-latest
             target: x86_64-pc-windows-msvc
             bundles: nsis,msi
-          - name: macOS-Apple-Silicon
+          # One universal app (Apple Silicon and Intel together) built by a single job: two separate macOS jobs
+          # twice waited for a runner of GitHub's scarce arm64 pool until the 15 minute limit.
+          - name: macOS-universal
             os: macos-latest
-            target: aarch64-apple-darwin
-            bundles: app,dmg
-          - name: macOS-Intel
-            os: macos-latest
-            target: x86_64-apple-darwin
+            target: universal-apple-darwin
+            rust_targets: aarch64-apple-darwin,x86_64-apple-darwin
             bundles: app,dmg
           - name: Linux-x64
             os: ubuntu-22.04
@@ -61,7 +60,7 @@ jobs:
       - uses: dtolnay/rust-toolchain@b725eda525362e7cf34af9a7243cac1e3f01a7ec # stable
         with:
           toolchain: stable
-          targets: ${{ matrix.target }}
+          targets: ${{ matrix.rust_targets || matrix.target }}
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
         with:
           workspaces: src-tauri -> target

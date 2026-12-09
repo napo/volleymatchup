@@ -9,6 +9,7 @@ SPDX-License-Identifier: CC-BY-4.0
 
 ### Added
 
+- macOS: a single universal app (Apple Silicon and Intel) built by one job, replacing the two separate macOS jobs; `latest.json` lists it for both architectures. Not run yet on GitHub.
 - Courts PDF in Print: the courts of the 12 phases as a booklet to print and fold (A4 landscape sheets, one A5 page for each phase, with cover, keys and notes), A4 portrait, A4 landscape or the A5 pages in reading order; editable SVGs too.
 - Stacked layout (phone): links under the wheel slide to the court and to the table, and a link above them goes back to the wheel; the wheel stays first. Hidden when the views are side by side.
 - The language is a drop-down with flag and code (IT, EN) as in VolleyReport, closing on a choice, Escape or a tap elsewhere.

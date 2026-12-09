@@ -59,7 +59,7 @@ IndexedDB (`idb`): squadre, atleti, rose, formazioni, analisi, storico, profili 
 
 ## Distribuzione
 
-Web (GitHub Pages), PWA (service worker con avviso di nuova versione: assente nel riferimento, da scrivere), Windows/macOS (Intel e Apple Silicon)/Linux con updater Tauri firmato, Android con controllo release e download APK (non aggiornamento in-app), iOS predisposto. Workflow: CI (REUSE, versione, typecheck, test, build, licenze), build-apps, deploy-pages. Rilascio solo su conferma del maintainer. Chiavi di firma nuove, da generare piu' avanti.
+Web (GitHub Pages), PWA (service worker con avviso di nuova versione: assente nel riferimento, da scrivere), Windows/macOS (app universale Intel e Apple Silicon)/Linux con updater Tauri firmato, Android con controllo release e download APK (non aggiornamento in-app), iOS predisposto. Workflow: CI (REUSE, versione, typecheck, test, build, licenze), build-apps, deploy-pages. Rilascio solo su conferma del maintainer. Chiavi di firma nuove, da generare piu' avanti.
 
 ## Accessibilita' e i18n
 

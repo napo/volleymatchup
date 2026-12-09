@@ -16,6 +16,8 @@ const version = JSON.parse(readFileSync('src-tauri/tauri.conf.json', 'utf8')).ve
 const RULES = [
   [/-setup\.exe$/, ['windows-x86_64-nsis', 'windows-x86_64']],
   [/\.msi$/, ['windows-x86_64-msi']],
+  // The universal app serves both Apple Silicon and Intel: the updater looks for the architecture it runs on.
+  [/_universal\.app\.tar\.gz$/, ['darwin-aarch64-app', 'darwin-aarch64', 'darwin-x86_64-app', 'darwin-x86_64']],
   [/_aarch64\.app\.tar\.gz$/, ['darwin-aarch64-app', 'darwin-aarch64']],
   [/_x64\.app\.tar\.gz$/, ['darwin-x86_64-app', 'darwin-x86_64']],
   [/\.AppImage$/, ['linux-x86_64-appimage', 'linux-x86_64']],
