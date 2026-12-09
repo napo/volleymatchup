@@ -3,7 +3,7 @@
 
 [package]
 name = "volleymatchup"
-version = "0.2.0"
+version = "0.2.1"
 description = "MatchUp: studio degli incastri e delle rotazioni nella pallavolo"
 authors = ["Maurizio Napolitano"]
 license = "AGPL-3.0-or-later"
