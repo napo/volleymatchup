@@ -360,7 +360,7 @@ export function TacticsView() {
       </section>
       </>)}
 
-      {tab === 'criteria' && <CriteriaPanel candidates={candidates} hasIntents={resolvedAny} filter={filter} />}
+      {tab === 'criteria' && <CriteriaPanel candidates={candidates} hasIntents={resolvedAny} filter={filter} intents={state.intents} />}
 
       {tab === 'detail' && selected && detail && (
         <section className="card" data-view="start-detail">

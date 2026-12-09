@@ -16,7 +16,8 @@ import type { RotationIndex } from '../rotation/types';
 import type { Reliability, StartRow } from '../stats/profile';
 import type { Candidate } from '../tactics/evaluate';
 
-export type Criterion = 'tactics' | 'stats' | 'compromise' | 'robust';
+export type Criterion = 'tactics' | 'stats' | 'compromise' | 'robust' | 'personal';
+/** The criteria that always exist. 'personal' only exists when the coach's profile gives weights for it (Phase 5). */
 export const CRITERIA: readonly Criterion[] = ['tactics', 'stats', 'compromise', 'robust'];
 
 export interface CriteriaWeights { tactics: number; stats: number }
@@ -58,7 +59,7 @@ function weighted(parts: Array<[number | null, number]>): number | null {
   return parts.reduce((a, [v, w]) => a + (v as number) * w, 0) / total;
 }
 
-export function combine(candidates: readonly Candidate[], stats: readonly StartRow[] | null, weights: CriteriaWeights = DEFAULT_CRITERIA_WEIGHTS, hasIntents = true): CombinedRow[] {
+export function combine(candidates: readonly Candidate[], stats: readonly StartRow[] | null, weights: CriteriaWeights = DEFAULT_CRITERIA_WEIGHTS, hasIntents = true, personal: CriteriaWeights | null = null): CombinedRow[] {
   const statBy = new Map((stats ?? []).map((s) => [key(s), s]));
   const base = candidates.map((c) => {
     const s = statBy.get(key(c)) ?? null;
@@ -78,6 +79,8 @@ export function combine(candidates: readonly Candidate[], stats: readonly StartR
       tactics: tN[i]!, stats: sN[i]!,
       compromise: weighted([[tN[i]!, weights.tactics], [sN[i]!, weights.stats]]),
       robust: weighted([[tW[i]!, weights.tactics], [sW[i]!, weights.stats]]),
+      // A criterion the coach gave no weight to is not needed, so a 0 weight does not require its data.
+      personal: personal ? weighted([[tN[i]!, personal.tactics], [sN[i]!, personal.stats]].filter(([, w]) => (w as number) > 0) as Array<[number | null, number]>) : null,
     },
     nonDominated: null,
   }));
@@ -106,7 +109,8 @@ export interface CriterionRank { criterion: Criterion; rank: number | null; of: 
 /** Where a start stands for each criterion (1 = first among those that meet every must). Ties share the rank. */
 export function ranksOf(rows: readonly CombinedRow[], target: { ra0: number; aServesFirst: boolean }): CriterionRank[] {
   const pool = rows.some((r) => r.allowed) ? rows.filter((r) => r.allowed) : [...rows];
-  return CRITERIA.map((criterion) => {
+  const list: readonly Criterion[] = rows.some((r) => r.values.personal !== null) ? [...CRITERIA, 'personal'] : CRITERIA;
+  return list.map((criterion) => {
     const me = rows.find((r) => key(r) === key(target));
     const value = me?.values[criterion] ?? null;
     if (value === null || !me || !pool.includes(me)) return { criterion, rank: null, of: pool.length, value };

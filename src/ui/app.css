@@ -114,3 +114,10 @@ body { overflow-x: hidden; }
 .topbar .tool-link { background: transparent; color: var(--header-ink); border-color: var(--header-line); }
 .topbar .tool-link:hover { background: rgba(255,255,255,.12); }
 .topbar .tool-link[aria-current='page'] { background: rgba(255,255,255,.16); color: var(--header-ink); box-shadow: inset 0 -3px 0 var(--brand-orange); }
+.history-view { display: grid; gap: 1rem; }
+.decisions { list-style: none; padding: 0; margin: 0; display: grid; gap: 1rem; }
+.decisions li { border: 1px solid var(--line); border-radius: .5rem; padding: .75rem; }
+.decisions h3 { margin: 0 0 .5rem; font-size: 1rem; }
+textarea, input[type='text'] { font: inherit; color: inherit; background: var(--card); border: 1px solid var(--line); border-radius: .5rem; padding: .35rem .6rem; min-height: 44px; max-width: 100%; }
+button.danger { border-color: #a40000; color: #a40000; font-weight: 600; }
+:root[data-theme='dark'] button.danger { color: #ff9c94; border-color: #ff9c94; }

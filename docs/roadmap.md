@@ -33,7 +33,7 @@ Fatto: motore OVS portato, stime delle partenze, importazione JSON/stringa/URL/`
 Motore OVS (profili, probabilita', set), importazione `.zrv` e JSON, contratto di condivisione (stringa/URL) e inserimento manuale, schermata di verifica delle corrispondenze, incertezza. Test: importazione, semantica dei dati, invarianza del motore portato rispetto ai test OVS.
 
 ## Fase 5 - Apprendimento
-Storico, preferenze dichiarate e inferite, raccomandazioni personalizzate. Test: persistenza dello storico, spiegabilita'.
+Fatto: profili locali, storico delle scelte (consigliata, scelta e usata separate, esito come nota), abitudini dedotte con conteggi e affidabilita', preferenze dichiarate e correzioni, azzeramento, esportazione JSON, criterio Personale con spiegazione. Test: persistenza dello storico, spiegabilita', esito non usato. Vedi `docs/coach-preferences.md`. La Fase 5 e' completa.
 
 ## Fase 6 - Distribuzione
 Workflow di build e release, PWA con avviso di aggiornamento, updater firmato (chiavi nuove), Android, pagina Informazioni, tutorial. Pubblicazione solo dopo autorizzazione.

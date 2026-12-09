@@ -78,4 +78,13 @@ describe('combine', () => {
     expect(r.find((x) => x.criterion === 'stats')!.rank).toBe(4);
     expect(r.find((x) => x.criterion === 'stats')!.of).toBe(4);
   });
+
+  it('the personal criterion uses the coach weights, and a weight of 0 does not need that axis', () => {
+    const cands = [cand(0, true, 90), cand(1, true, 40)];
+    const own = combine(cands, null, undefined, true, { tactics: 1, stats: 0 });
+    expect(own.map((r) => r.values.personal)).toEqual([1, 0]);
+    const needsData = combine(cands, null, undefined, true, { tactics: 1, stats: 1 });
+    expect(needsData.every((r) => r.values.personal === null)).toBe(true);
+    expect(combine(cands, null, undefined, true).every((r) => r.values.personal === null)).toBe(true);
+  });
 });

@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { useEffect, useMemo, useState } from 'react';
 import { combine, CRITERIA, DEFAULT_CRITERIA_WEIGHTS, ranksOf, sortBy, type CombinedRow, type Criterion } from '../core/combined/combine';
+import { COACH_ENGINE_VERSION, MIN_DECISIONS, sameStart, type DecisionRecord, type StartKey } from '../core/coach/coach';
 import { setterPositionOfRotation } from '../core/rotation/types';
 import { estimateStarts, hasStats, teamStatsFromData } from '../core/stats/profile';
 import type { Candidate, Filter } from '../core/tactics/evaluate';
@@ -10,6 +11,7 @@ import { downloadBytes } from '../platform/download';
 import { STATS_ENGINE_VERSION } from '../core/stats/profile';
 import { loadStats, type StatsByTeam } from '../storage/stats';
 import { useApp } from './app-state';
+import { makeId, useCoach } from './coach-state';
 import { useNav } from './nav';
 import { useRoster } from './roster-state';
 
@@ -17,8 +19,11 @@ const pct = (v: number | null): string => (v === null ? '-' : `${Math.round(v * 
 const key = (r: { ra0: number; aServesFirst: boolean }): string => `${r.ra0}-${r.aServesFirst}`;
 
 /** The starts judged by several criteria at once: the coach's requests, the data, a compromise and the worst case. */
-export function CriteriaPanel({ candidates, hasIntents, filter }: { candidates: Candidate[]; hasIntents: boolean; filter: Filter }) {
+export function CriteriaPanel({ candidates, hasIntents, filter, intents = [] }: { candidates: Candidate[]; hasIntents: boolean; filter: Filter; intents?: unknown[] }) {
   const { t } = useApp();
+  const coach = useCoach();
+  const [reason, setReason] = useState('');
+  const [saved, setSaved] = useState('');
   const roster = useRoster();
   const go = useNav();
   const [stats, setStats] = useState<StatsByTeam>({});
@@ -35,7 +40,7 @@ export function CriteriaPanel({ candidates, hasIntents, filter }: { candidates: 
     () => (hasStats(A) && hasStats(B) ? estimateStarts(A, B, filter.oppStart, filter.firstServe === 'both' ? 'both' : filter.firstServe === 'own') : null),
     [A, B, filter],
   );
-  const rows = useMemo(() => sortBy(combine(candidates, statRows, { tactics: wT, stats: wS }, hasIntents), criterion), [candidates, statRows, wT, wS, hasIntents, criterion]);
+  const rows = useMemo(() => sortBy(combine(candidates, statRows, { tactics: wT, stats: wS }, hasIntents, coach.personal ? coach.personal.weights : null), criterion), [candidates, statRows, wT, wS, hasIntents, criterion, coach.personal]);
   const selected: CombinedRow | undefined = rows.find((r) => key(r) === chosen) ?? rows[0];
   const startText = (r: CombinedRow): string => t('startText', { n: setterPositionOfRotation(r.ra0), who: r.aServesFirst ? t('firstOwn') : t('firstOpp') });
   const needsBoth = criterion === 'compromise' || criterion === 'robust';
@@ -50,16 +55,41 @@ export function CriteriaPanel({ candidates, hasIntents, filter }: { candidates: 
     ]);
     downloadBytes('matchup-criteria.csv', toCsv(header, body), 'text/csv');
   };
+  const save = (chosenRow: CombinedRow): void => {
+    const own = roster.teams.find((x) => x.id === roster.pick.ownTeamId), opp = roster.teams.find((x) => x.id === roster.pick.oppTeamId);
+    const recommended: StartKey | null = rows[0] ? { ra0: rows[0].ra0, aServesFirst: rows[0].aServesFirst } : null;
+    const chosen: StartKey = { ra0: chosenRow.ra0, aServesFirst: chosenRow.aServesFirst };
+    const record: DecisionRecord = {
+      id: makeId(), profileId: coach.profile.id, date: new Date().toISOString(),
+      ownTeamId: roster.pick.ownTeamId, ownTeamName: own?.name ?? '', oppTeamId: roster.pick.oppTeamId, oppTeamName: opp?.name ?? '',
+      ownLineupId: roster.pick.ownLineupId, oppLineupId: roster.pick.oppLineupId,
+      intents: JSON.parse(JSON.stringify(intents)) as unknown[],
+      statsAvailable: { own: hasStats(A), opp: hasStats(B) },
+      criterion, weights: { tactics: wT, stats: wS },
+      proposals: rows.map((r) => ({ ra0: r.ra0, aServesFirst: r.aServesFirst, tactical: r.tactical, statWin: r.statWin, shown: r.values[criterion], allowed: r.allowed })),
+      recommended, chosen,
+      discarded: rows.filter((r) => !sameStart(r, chosen)).slice(0, 3).map((r) => ({ ra0: r.ra0, aServesFirst: r.aServesFirst })),
+      reason: reason.trim(), used: null, outcome: 'unknown',
+      engineVersion: { coach: COACH_ENGINE_VERSION, stats: STATS_ENGINE_VERSION },
+    };
+    coach.addDecision(record);
+    setReason('');
+    setSaved(t('coach.save.done', { name: coach.profile.name }));
+  };
   const lines = (r: CombinedRow): string[] => {
     const out: string[] = [];
     const ranks = ranksOf(rows, r);
-    const best = CRITERIA.filter((c) => ranks.find((x) => x.criterion === c)?.rank === 1 && r.values[c] !== null);
+    const best = [...CRITERIA, 'personal' as const].filter((c) => ranks.find((x) => x.criterion === c)?.rank === 1 && r.values[c] !== null);
     if (!r.allowed) out.push(t('cr.mustFail', { n: r.mandatoryFailures }));
+    if (criterion === 'personal' && coach.personal) {
+      const w = coach.personal.weights, total = w.tactics + w.stats;
+      out.push(t('cr.personalWhy', { wt: Math.round((100 * w.tactics) / total), ws: Math.round((100 * w.stats) / total), st: t(`coach.src.${coach.personal.source.tactics}`), ss: t(`coach.src.${coach.personal.source.stats}`), n: coach.personal.basedOn }));
+    }
     for (const x of ranks) {
       out.push(x.rank === null ? t('cr.rankNone', { name: t(`cr.c.${x.criterion}`) }) : t('cr.rank', { name: t(`cr.c.${x.criterion}`), rank: x.rank, of: x.of }));
     }
     if (best.length) out.push(t('cr.bestFor', { list: best.map((c) => t(`cr.c.${c}`)).join(', ') }));
-    for (const c of CRITERIA) {
+    for (const c of [...CRITERIA, 'personal' as const]) {
       const mine = ranks.find((x) => x.criterion === c);
       if (!mine || mine.rank === null || mine.rank === 1) continue;
       const top = sortBy(rows, c)[0]!;
@@ -76,7 +106,7 @@ export function CriteriaPanel({ candidates, hasIntents, filter }: { candidates: 
       <h2>{t('cr.title')}</h2>
       <p className="muted">{t('cr.intro')}</p>
       <div role="group" aria-label={t('cr.pick')} className="buttons">
-        {CRITERIA.map((c) => <button key={c} type="button" aria-pressed={criterion === c} onClick={() => setCriterion(c)}>{t(`cr.c.${c}`)}</button>)}
+        {[...CRITERIA, ...(coach.profile.personalise ? (['personal'] as const) : [])].map((c) => <button key={c} type="button" aria-pressed={criterion === c} onClick={() => setCriterion(c)}>{t(`cr.c.${c}`)}</button>)}
       </div>
       <p className="muted">{t(`cr.help.${criterion}`)}</p>
       {needsBoth && (
@@ -91,7 +121,7 @@ export function CriteriaPanel({ candidates, hasIntents, filter }: { candidates: 
       )}
       {!haveStats && <p>{t('cr.noStats')} <button type="button" onClick={() => go('stats')}>{t('navStats')}</button></p>}
       {!hasIntents && <p>{t('cr.noIntents')}</p>}
-      {unavailable ? <p role="status">{t('cr.unavailable')}</p> : (
+      {unavailable ? <p role="status">{criterion === 'personal' ? t('cr.personalNone', { n: MIN_DECISIONS }) : t('cr.unavailable')}</p> : (
         <div className="table-wrap">
           <table className="starts" data-table="criteria">
             <thead><tr>
@@ -123,6 +153,18 @@ export function CriteriaPanel({ candidates, hasIntents, filter }: { candidates: 
           <h3>{t('cr.why', { start: startText(selected) })}</h3>
           <ul>{lines(selected).map((l, n) => <li key={n}>{l}</li>)}</ul>
           <p className="muted">{t('cr.final')}</p>
+          <div data-view="coach-save">
+            <h3>{t('coach.save.title')}</h3>
+            <p className="muted">{t('coach.save.help')}</p>
+            {rows[0] && <p>{t('coach.save.recommended', { start: startText(rows[0]) })}{key(rows[0]) !== key(selected) ? ` ${t('coach.save.differs')}` : ''}</p>}
+            <label>{t('coach.save.reason')}
+              <textarea value={reason} maxLength={500} rows={2} onChange={(e) => setReason(e.target.value)} />
+            </label>
+            <div className="buttons">
+              <button type="button" onClick={() => save(selected)} data-action="save-decision">{t('coach.save.button')}</button>
+            </div>
+            {saved && <p role="status">{saved}</p>}
+          </div>
         </div>
       )}
     </section>

@@ -14,6 +14,8 @@ import { FaqView } from './FaqView';
 import { StatsView } from './StatsView';
 import { TacticsView } from './TacticsView';
 import { PrintView } from './PrintView';
+import { CoachProvider } from './coach-state';
+import { HistoryView } from './HistoryView';
 import { RosterProvider } from './roster-state';
 import { TeamsView } from './TeamsView';
 import { WheelView } from './WheelView';
@@ -23,7 +25,7 @@ import './app.css';
 function Shell() {
   const { settings, update, t } = useApp();
   const [section, setSection] = useState<Section>('wheel');
-  const tabs: ReadonlyArray<[Section, string]> = [['wheel', t('navWheel')], ['teams', t('navTeams')], ['lineups', t('navLineups')], ['tactics', t('navTactics')], ['stats', t('navStats')], ['print', t('navPrint')], ['info', t('navInfo')]];
+  const tabs: ReadonlyArray<[Section, string]> = [['wheel', t('navWheel')], ['teams', t('navTeams')], ['lineups', t('navLineups')], ['tactics', t('navTactics')], ['stats', t('navStats')], ['history', t('navHistory')], ['print', t('navPrint')], ['info', t('navInfo')]];
   return (
     <NavContext.Provider value={setSection}>
       <header className="topbar">
@@ -54,6 +56,7 @@ function Shell() {
         {section === 'lineups' && <LineupsView />}
         {section === 'tactics' && <TacticsView />}
         {section === 'stats' && <StatsView />}
+        {section === 'history' && <HistoryView />}
         {section === 'print' && <PrintView />}
         {section === 'info' && <InfoView />}
         {section === 'faq' && <FaqView />}
@@ -63,5 +66,5 @@ function Shell() {
 }
 
 export function App() {
-  return <AppStateProvider><RosterProvider><Shell /></RosterProvider></AppStateProvider>;
+  return <AppStateProvider><RosterProvider><CoachProvider><Shell /></CoachProvider></RosterProvider></AppStateProvider>;
 }

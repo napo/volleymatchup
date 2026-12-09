@@ -9,6 +9,8 @@ SPDX-License-Identifier: CC-BY-4.0
 
 ### Added
 
+- History of choices and coach profiles (section History): record a choice from the Criteria tab with the recommended, the chosen and, later, the start really used, the reason and the engine version; local profiles; habits inferred from past choices (counts and reliability, the result is never used), declared weights and corrections, reset, export as JSON, delete.
+- "Personal" criterion: orders the starts with the weights of the requests and of the data from the coach's profile, with an explanation of where each weight comes from.
 - The wheel turns with a short animation when the inner hexagon changes rotation (skipped with the "reduce motion" setting).
 - Interface colours inspired by the logo (navy, teal, orange) in the light and dark themes, on the court and on the wheel lines; the meaning colours are unchanged.
 - Tactical requests can be written as "always in front of" (coverage `always`) and with hints for serve-rotation requests.
