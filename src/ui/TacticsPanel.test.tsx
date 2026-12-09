@@ -92,7 +92,7 @@ describe('the tactics on the main page', () => {
     await loadDemo();
     const dialog = await openEditor();
     fireEvent.change(within(dialog).getByLabelText('Che cosa vuoi?'), { target: { value: 'matchup' } });
-    const mine = within(dialog).getByLabelText('Atleta nostra') as HTMLSelectElement;
+    const mine = within(dialog).getByLabelText('Atleta') as HTMLSelectElement;
     fireEvent.change(mine, { target: { value: [...mine.options].find((o) => /Scarano/.test(o.textContent ?? ''))!.value } });
     const boxes = within(dialog).getAllByRole('checkbox').filter((b) => b.closest('fieldset')?.querySelector('legend')?.textContent === 'Avversarie (una o più)');
     expect(boxes.length).toBeGreaterThanOrEqual(5);

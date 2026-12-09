@@ -131,7 +131,7 @@ describe('tactics section', () => {
     await go('Tattica');
     tab('Richieste');
     fireEvent.change(screen.getByLabelText('Che cosa vuoi?'), { target: { value: 'matchup' } });
-    const mine = screen.getByLabelText('Atleta nostra') as HTMLSelectElement;
+    const mine = screen.getByLabelText('Atleta') as HTMLSelectElement;
     fireEvent.change(mine, { target: { value: [...mine.options].find((o) => /Scarano/.test(o.textContent ?? ''))!.value } });
     fireEvent.click(screen.getByRole('checkbox', { name: /Pausini/ }));
     fireEvent.click(screen.getByRole('button', { name: 'Aggiungi la richiesta' }));
@@ -162,7 +162,7 @@ describe('tactics section', () => {
     tab('Richieste');
     fireEvent.change(screen.getByLabelText('Che cosa vuoi?'), { target: { value: 'matchup' } });
     expect(document.querySelector('[data-hint="matchup"]')!.textContent).toMatch(/davanti alla loro n\. 5 o alla loro n\. 9/);
-    const mine = screen.getByLabelText('Atleta nostra') as HTMLSelectElement;
+    const mine = screen.getByLabelText('Atleta') as HTMLSelectElement;
     fireEvent.change(mine, { target: { value: [...mine.options].find((o) => /Scarano/.test(o.textContent ?? ''))!.value } });
     fireEvent.click(screen.getByRole('checkbox', { name: /Pausini/ }));
     fireEvent.change(screen.getByLabelText('Quanto spesso'), { target: { value: 'always' } });
