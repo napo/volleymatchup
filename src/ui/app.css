@@ -121,3 +121,17 @@ body { overflow-x: hidden; }
 textarea, input[type='text'] { font: inherit; color: inherit; background: var(--card); border: 1px solid var(--line); border-radius: .5rem; padding: .35rem .6rem; min-height: 44px; max-width: 100%; }
 button.danger { border-color: #a40000; color: #a40000; font-weight: 600; }
 :root[data-theme='dark'] button.danger { color: #ff9c94; border-color: #ff9c94; }
+.history-view label.check { display: flex; flex-direction: row; align-items: center; gap: .5rem; }
+.history-view label.check input { width: 1.2rem; height: 1.2rem; }
+[data-view='coach-save'] label { display: grid; gap: .25rem; margin: .5rem 0; }
+[data-view='coach-save'] textarea { width: 100%; }
+@media (max-width: 600px) {
+  .topbar { gap: .25rem .5rem; padding: .4rem .6rem; }
+  .topbar nav { order: 3; flex: 1 0 100%; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: thin; padding-bottom: .2rem; }
+  .topbar nav button { flex: 0 0 auto; white-space: nowrap; }
+  .topbar h1 { flex-basis: auto; }
+  .header-tools { margin-left: auto; flex-wrap: nowrap; gap: .25rem; }
+  .header-tools .tool-link[data-tool='docs'] { display: none; }
+  main { padding: .5rem; }
+  .card { padding: .75rem; }
+}

@@ -25,6 +25,7 @@ export function HistoryView() {
   const [notice, setNotice] = useState('');
 
   const startText = (s: StartKey): string => t('startText', { n: setterPositionOfRotation(s.ra0), who: s.aServesFirst ? t('firstOwn') : t('firstOpp') });
+  const criterionLabel = (c: string): string => (['tactics', 'stats', 'compromise', 'robust', 'personal'].includes(c) ? t(`cr.c.${c}` as MessageKey) : c);
   const pct = (v: number | null): string => (v === null ? '-' : `${Math.round(v * 100)}%`);
   const when = (iso: string): string => { const d = new Date(iso); return Number.isNaN(d.getTime()) ? iso : d.toLocaleString(settings.language); };
   const habitOf = (id: (typeof HABITS)[number]['id']): Habit => c.inferred[id];
@@ -127,7 +128,7 @@ export function HistoryView() {
                   <dt>{t('coach.f.reason')}</dt><dd>{d.reason || '-'}</dd>
                 </dl>
                 <p className="muted">
-                  {t('coach.criterionUsed', { c: d.criterion })}. {t('coach.intentsCount', { n: d.intents.length })}. {t('coach.statsAtTime', { own: d.statsAvailable.own ? t('yes') : t('no'), opp: d.statsAvailable.opp ? t('yes') : t('no') })}. {t('coach.engine', { coach: d.engineVersion.coach || '-', stats: d.engineVersion.stats || '-' })}.
+                  {t('coach.criterionUsed', { c: criterionLabel(d.criterion) })}. {t('coach.intentsCount', { n: d.intents.length })}. {t('coach.statsAtTime', { own: d.statsAvailable.own ? t('yes') : t('no'), opp: d.statsAvailable.opp ? t('yes') : t('no') })}. {t('coach.engine', { coach: d.engineVersion.coach || '-', stats: d.engineVersion.stats || '-' })}.
                 </p>
                 <div className="controls">
                   <label>{t('coach.f.used')}
