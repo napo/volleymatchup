@@ -9,7 +9,7 @@ SPDX-License-Identifier: CC-BY-4.0
 
 ### Changed
 
-- Requests can name a role (P, O, S1, S2, C1, C2) when there is no list of athletes: they are measured without a team or a lineup and keep working when a lineup is chosen later. With a lineup the athletes are named with jersey, name and role ("#7 Rossi (S1)"). The request type is "Atleta rispetto ad avversario" ("Player against opponent").
+- Requests can name a role (P, O, S1, S2, C1, C2) when there is no list of athletes: they are measured without a team or a lineup and keep working when a lineup is chosen later. With a lineup the athletes are named with jersey, name and role ("#7 Rossi (S1)"). The request types read "Atleta in prima linea rispetto a" ("Front-row player against") and "Atleta in battuta" ("Player serving"); the team of the server is "La mia" / "Quella avversaria", and the rotation is "Sulla rotazione avversaria" (for our server) or "Sulla nostra rotazione" (for theirs).
 
 ## 0.1.0 - 2026-12-09
 

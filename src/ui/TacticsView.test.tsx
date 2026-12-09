@@ -173,7 +173,7 @@ describe('tactics section', () => {
     expect(document.querySelector('[data-hint="serve"]')!.textContent).toMatch(/il loro palleggiatore è in P3/);
     const server = screen.getByLabelText('Battitore') as HTMLSelectElement;
     fireEvent.change(server, { target: { value: [...server.options].find((o) => /Fogliati/.test(o.textContent ?? ''))!.value } });
-    expect(screen.getByText('Quando il loro palleggiatore è in (nessuna scelta: qualsiasi)')).toBeTruthy();
+    expect(screen.getByText('Sulla rotazione avversaria (nessuna scelta: qualsiasi)')).toBeTruthy();
     fireEvent.click(screen.getByLabelText('P3', { selector: 'fieldset input' }));
     fireEvent.click(screen.getByRole('button', { name: 'Aggiungi la richiesta' }));
     await waitFor(() => expect(screen.getAllByText(/batte .* P3/).length).toBeGreaterThan(0));
