@@ -32,6 +32,10 @@ body { margin: 0; background: var(--bg); color: var(--ink); font-family: system-
 .brand-logo.on-light { display: none; }
 nav { display: flex; flex-wrap: nowrap; gap: .25rem; flex: 1 1 0; min-width: 0; overflow: hidden; }
 .topbar nav a, .topbar nav button { flex: 0 0 auto; white-space: nowrap; }
+/* A link entry (the documentation) looks exactly like the other entries of the menu: same size, weight and hover. */
+.nav-link { display: inline-flex; align-items: center; box-sizing: border-box; min-height: 44px; padding: .35rem .8rem; border: 1px solid transparent; border-radius: .5rem; font: inherit; font-weight: 600; color: var(--header-ink); background: transparent; text-decoration: none; cursor: pointer; }
+.topbar .nav-link:hover { background: rgba(255,255,255,.12); }
+.topbar .menu-pop .nav-link { color: var(--ink); }
 .nav-measure { position: absolute; left: 0; top: 0; height: 0; overflow: hidden; visibility: hidden; pointer-events: none; display: flex; gap: .25rem; white-space: nowrap; }
 .nav-measure button, .nav-measure a { flex: 0 0 auto; }
 button, select { font: inherit; color: inherit; min-height: 44px; min-width: 44px; padding: .35rem .8rem; border: 1px solid var(--line); border-radius: .5rem; background: var(--card); }

@@ -87,7 +87,7 @@ export function Header({ section, onSelect }: { section: Section; onSelect: (sec
   const current = (e: Entry): 'page' | undefined => (e.section && e.section === section ? 'page' : undefined);
   const choose = (e: Entry): void => { setOpen(false); if (e.section) onSelect(e.section); };
   const item = (e: Entry, role?: 'menuitem') => e.href
-    ? <a key={e.id} href={e.href} target="_blank" rel="noopener noreferrer" className="tool-link" data-tool={e.id} role={role} onClick={() => setOpen(false)}>{e.label}</a>
+    ? <a key={e.id} href={e.href} target="_blank" rel="noopener noreferrer" className="nav-link" data-tool={e.id} role={role} onClick={() => setOpen(false)}>{e.label}</a>
     : <button key={e.id} type="button" role={role} aria-current={current(e)} onClick={() => choose(e)} data-nav={e.id}>{e.label}</button>;
 
   return (
@@ -102,7 +102,7 @@ export function Header({ section, onSelect }: { section: Section; onSelect: (sec
       {/* Same buttons, never shown: their widths say how many fit. */}
       <div className="nav-measure" ref={measure} aria-hidden="true">
         {entries.map((e) => e.href
-          ? <a key={e.id} className="tool-link" tabIndex={-1}>{e.label}</a>
+          ? <a key={e.id} className="nav-link" tabIndex={-1}>{e.label}</a>
           : <button key={e.id} type="button" tabIndex={-1}>{e.label}</button>)}
       </div>
       <div className="header-tools">
