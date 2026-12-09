@@ -120,7 +120,7 @@ describe('header', () => {
       fireEvent.click(more);
       expect(more.getAttribute('aria-expanded')).toBe('true');
       const labels = screen.getAllByRole('menuitem').map((e) => e.textContent);
-      expect(labels).toEqual(['Statistiche', 'Storico', 'Stampa', 'Informazioni', 'Documentazione', 'FAQ']);
+      expect(labels).toEqual(['Statistiche', 'Storico', 'Fai da te', 'Informazioni', 'Documentazione', 'FAQ']);
       const docs = screen.getByRole('menuitem', { name: 'Documentazione' }) as HTMLAnchorElement;
       expect(docs.rel).toContain('noopener');
       fireEvent.click(screen.getByRole('menuitem', { name: 'FAQ' }));

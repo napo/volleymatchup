@@ -17,7 +17,7 @@ const open = async () => {
   render(<App />);
   fireEvent.click(await screen.findByRole('button', { name: 'Squadre' }));
   fireEvent.click(screen.getByRole('button', { name: 'Carica squadre dimostrative' }));
-  fireEvent.click(screen.getByRole('button', { name: 'Stampa' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Fai da te' }));
   return screen.findByRole('group', { name: 'Formato' });
 };
 

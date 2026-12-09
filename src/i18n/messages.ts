@@ -9,7 +9,7 @@ export const it = {
   appName: 'MatchUp',
   // Navigation
   navWheel: 'Rotellina',
-  navPrint: 'Stampa',
+  navPrint: 'Fai da te',
   navInfo: 'Informazioni',
   navLabel: 'Sezioni',
   // Wheel
@@ -517,7 +517,7 @@ export const it = {
   'faq.q.zrv': 'Come importo i dati da Referto Volley?',
   'faq.a.zrv': 'In Statistiche, scegli la squadra e poi un archivio .zrv (oppure incolla un JSON o una stringa di condivisione). Prima di usarli vedi cosa è stato letto e quali scambi sono stati esclusi, e confermi tu. I punti medi per turno non sono probabilità e non vengono usati.',
   'faq.q.print': 'Come costruisco la lavagna di carta?',
-  'faq.a.print': 'Nella scheda Stampa generi un PDF A4 di due pagine con gli esagoni da ritagliare e le istruzioni di montaggio, in colore, per daltonici o in bianco e nero. Stampa al 100% e usa il righello di controllo.',
+  'faq.a.print': 'Nella scheda Fai da te generi un PDF A4 di due pagine con gli esagoni da ritagliare e le istruzioni di montaggio, in colore, per daltonici o in bianco e nero. Stampa al 100% e usa il righello di controllo.',
   'faq.q.cost': 'Quanto costa?',
   'faq.a.cost': 'È software libero (AGPL-3.0-or-later) e gratuito. Se ti è utile puoi fare una donazione volontaria.',
   'faq.q.help': 'Come segnalo un errore o chiedo una funzione?',
@@ -741,7 +741,7 @@ export type MessageKey = keyof typeof it;
 export const en: Messages = {
   appName: 'MatchUp',
   navWheel: 'Wheel',
-  navPrint: 'Print',
+  navPrint: 'Build it',
   navInfo: 'About',
   navLabel: 'Sections',
   wheelTitle: 'Matchup wheel',
@@ -1242,7 +1242,7 @@ export const en: Messages = {
   'faq.q.zrv': 'How do I import data from Referto Volley?',
   'faq.a.zrv': 'In Statistics, choose the team and then a .zrv archive (or paste a JSON or a share string). Before using it you see what was read and which rallies were left out, and you confirm. Mean points per turn are not probabilities and are not used.',
   'faq.q.print': 'How do I build the paper board?',
-  'faq.a.print': 'In the Print tab you make a two-page A4 PDF with the hexagons to cut out and the assembly instructions, in colour, colour-blind or black and white. Print at 100% and use the check ruler.',
+  'faq.a.print': 'In the Build it tab you make a two-page A4 PDF with the hexagons to cut out and the assembly instructions, in colour, colour-blind or black and white. Print at 100% and use the check ruler.',
   'faq.q.cost': 'How much does it cost?',
   'faq.a.cost': 'It is free software (AGPL-3.0-or-later) and free of charge. If it helps you, you can make a voluntary donation.',
   'faq.q.help': 'How do I report a bug or ask for a feature?',
