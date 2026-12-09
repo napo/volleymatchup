@@ -15,6 +15,7 @@ The version 0.1.1 was prepared but never published: its changes are part of this
 
 ### Changed
 
+- The app icon (Windows, macOS, Linux, Android) is the logo of the site: the hexagon with the wheel and the word MatchUp on blue, without the court. The icons in `src-tauri/icons` are generated from `src-tauri/app-icon.png` (`npm run tauri -- icon src-tauri/app-icon.png`).
 - Import of the data is in evidence in "Statistics": the card "Import data" is above the data of the team, with a frame, and it is shown even before a team is chosen (with the formats and what to do first).
 - The documentation page is gone (entry in the header and link in the FAQ). The FAQ has a question "Where do I download the apps?" with the files of the latest release by platform (Windows, macOS, Linux, Android), read from GitHub only when the question is opened. The donation shows the PayPal logo (the Tabler drawing, MIT, copied from VolleyReportXLS).
 - "History" has two tabs: "History of the choices and profile" (the default) and "Preferences".
