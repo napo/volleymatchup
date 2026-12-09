@@ -42,6 +42,6 @@ Native apps (Tauri 2) are prepared in `src-tauri/` and described in [docs/builds
 
 ## Credits and licence
 
-The idea of the matchup board is by Davide Mazzanti, illustrated by Giulio Bregoli in 2017 ([article](https://dal15al25.gazzetta.it/2017/09/27/la-lavagnetta-magica-di-mazzanti/), [video](https://www.youtube.com/watch?v=2zjC1N8WP1A)). MatchUp is an independent project: they did not take part in its development and have not endorsed it. See [docs/credits.md](docs/credits.md).
+The idea of the matchup board is by Davide Mazzanti, illustrated by Giulio Bregoli in 2017 ([article](https://dal15al25.gazzetta.it/2017/09/27/la-lavagnetta-magica-di-mazzanti/), [video](https://www.youtube.com/watch?v=2zjC1N8WP1A)). See [docs/credits.md](docs/credits.md).
 
 Code: GNU AGPL v3 or later (AGPL-3.0-or-later). Documentation and original graphics: CC BY 4.0. Copyright 2026 Maurizio Napolitano. REUSE compliant.

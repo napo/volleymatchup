@@ -121,7 +121,6 @@ describe('wheel and tactical table share one state', () => {
     fireEvent.click(document.querySelector('[data-nav="info"]')!);
     const credit = await screen.findByText(/Davide Mazzanti/);
     expect(credit.textContent).toMatch(/Giulio Bregoli/);
-    expect(credit.textContent).toMatch(/non hanno partecipato/);
     const hrefs = [...document.querySelectorAll('a')].map((a) => a.getAttribute('href'));
     expect(hrefs).toContain('https://dal15al25.gazzetta.it/2017/09/27/la-lavagnetta-magica-di-mazzanti/');
     expect(hrefs).toContain('https://www.youtube.com/watch?v=2zjC1N8WP1A');

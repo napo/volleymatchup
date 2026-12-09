@@ -12,7 +12,7 @@ The idea of the matchup board ("lavagnetta") is by Davide Mazzanti. It was descr
 - Article: https://dal15al25.gazzetta.it/2017/09/27/la-lavagnetta-magica-di-mazzanti/
 - Video: https://www.youtube.com/watch?v=2zjC1N8WP1A
 
-MatchUp is independent: Davide Mazzanti and Giulio Bregoli did not take part in its development and have not endorsed it. This page describes what MatchUp does; it is not a description of how the original board is used by its author.
+This page describes what MatchUp does; it is not a description of how the original board is used by its author.
 
 ## The principle (as MatchUp reads it)
 
