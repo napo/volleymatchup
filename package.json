@@ -1,7 +1,7 @@
 {
   "name": "volleymatchup",
   "private": true,
-  "version": "0.1.1",
+  "version": "0.2.0",
   "type": "module",
   "description": "MatchUp: studio degli incastri e delle rotazioni nella pallavolo. Local-first, senza account.",
   "author": "Maurizio Napolitano <maurizio.napolitano@gmail.com>",

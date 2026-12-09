@@ -5,7 +5,9 @@ SPDX-License-Identifier: CC-BY-4.0
 
 # Changelog
 
-## Unreleased
+## 0.2.0 - 2026-12-09
+
+The version 0.1.1 was prepared but never published: its changes are part of this one.
 
 ### Added
 
@@ -20,9 +22,7 @@ SPDX-License-Identifier: CC-BY-4.0
 - The PDF of the courts opens from a button "PDF" in the style of the page, in a window in the middle; Escape or a click outside closes it.
 - Deleting a request is the word ELIMINA (DELETE in English), not a letter.
 
-## 0.1.1 - 2026-12-09
-
-### Changed
+### Also
 
 - Courts PDF: the export is a PDF icon to the right of "Mostra le descrizioni" in the phase court. Every page has the header (MatchUp - the art of matchups in volleyball - from an idea by Davide Mazzanti) and the footer (logo, date, address, free software, AGPL licence, "a work by napo"); the booklet starts with a cover with the logo, the address and the sentence of the idea. The logo is drawn as vectors (`npm run logo:gen`).
 - A request is read by rotation of ours: Px with the phase where we receive and the one where we serve. A request of the serve is read only where we serve, with the rotation of the opponents.
