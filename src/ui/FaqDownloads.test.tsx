@@ -61,4 +61,13 @@ describe('downloads of the latest release', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Informazioni' }));
     expect(document.querySelector('[data-view="info"] .paypal-button img[alt="PayPal"]')).toBeTruthy();
   });
+
+  it('says in the FAQ that the software was written with the support of artificial intelligence', async () => {
+    render(<App />);
+    fireEvent.click(await screen.findByRole('button', { name: 'FAQ' }));
+    const item = document.querySelector('[data-faq="ai"]') as HTMLElement;
+    expect(item.textContent).toContain("Il software è scritto con l'intelligenza artificiale?");
+    expect(item.textContent).toContain('con il supporto di strumenti di intelligenza artificiale');
+    expect(item.textContent).toContain('non si collega a nessun servizio');
+  });
 });

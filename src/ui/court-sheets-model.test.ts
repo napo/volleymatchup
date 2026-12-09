@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { phasesOf } from '../core/clash/phases';
 import { demoSetup } from '../core/team/demo';
 import { translator } from '../i18n/messages';
-import { courtPdfScenes, phaseLine, SHEET_FORMATS, type SheetFormat } from './court-sheets-model';
+import { courtPdfScenes, localDate, phaseLine, SHEET_FORMATS, type SheetFormat } from './court-sheets-model';
 import { sidesOf } from './roster-state';
 
 const { teams, lineups } = demoSetup();
@@ -43,7 +43,7 @@ describe('courts PDF formats', () => {
     for (const f of ['portrait', 'landscape'] as const) {
       for (const page of build(f)) {
         expect(texts(page)).toContain(header);
-        expect(texts(page).some((x) => x.startsWith('Creato con MatchUp il 09/12/2026 - un lavoro di napo'))).toBe(true);
+        expect(texts(page).some((x) => x.startsWith('Creato con MatchUp il 09/12/2026 - software sviluppato da napo'))).toBe(true);
         expect(texts(page).some((x) => x.includes('https://matchup.volleyserve.it'))).toBe(true);
         expect(texts(page).some((x) => x.includes('Software libero'))).toBe(true);
       }
@@ -64,6 +64,13 @@ describe('courts PDF formats', () => {
   it('writes the header and the footer in English when the language is English', () => {
     const all = JSON.stringify(build('portrait', 'en'));
     expect(all).toContain('MatchUp - the art of matchups in volleyball - from an idea by Davide Mazzanti');
-    expect(all).toContain('Created with MatchUp on 09/12/2026 - a work by napo');
+    expect(all).toContain('Created with MatchUp on 09/12/2026 - software developed by napo');
+  });
+
+  it('writes the date in the format of the language chosen: DD/MM/YYYY in Italian, with two digits', () => {
+    const day = new Date(2026, 0, 5);
+    expect(localDate('it', day)).toBe('05/01/2026');
+    expect(localDate('en-GB', day)).toBe('05/01/2026');
+    expect(localDate('it', new Date(2026, 11, 9))).toBe('09/12/2026');
   });
 });

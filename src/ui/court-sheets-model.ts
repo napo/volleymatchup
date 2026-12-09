@@ -46,9 +46,14 @@ export interface CourtSheetInput {
   date?: string;
 }
 
+/** Today's date in the format of the language chosen, with two digits for day and month: 09/12/2026 in Italian. */
+export function localDate(language: string | undefined, when: Date = new Date()): string {
+  return when.toLocaleDateString(language, { day: '2-digit', month: '2-digit', year: 'numeric' });
+}
+
 /** What every page carries: the header, the footer (where the file comes from) and the cover sentence. */
 export function brandStrings(t: Translate, date?: string): BrandStrings {
-  return { header: t('brand.header'), created: t('brand.created', { date: date ?? new Date().toLocaleDateString() }), url: APP_URL, free: t('brand.free'), license: t('brand.license'), credit: t('print.credit') };
+  return { header: t('brand.header'), created: t('brand.created', { date: date ?? localDate(undefined) }), url: APP_URL, free: t('brand.free'), license: t('brand.license'), credit: t('print.credit') };
 }
 
 /** One row for each phase of the wheel, with the courts of SHEET_MOMENTS. The courts are the ones of the screen (buildCourt). */

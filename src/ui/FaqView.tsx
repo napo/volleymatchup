@@ -7,7 +7,7 @@ import { DownloadLinks } from './DownloadLinks';
 import { PaypalButton } from './PaypalButton';
 import { useNav } from './nav';
 
-const QUESTIONS = ['what', 'offline', 'data', 'att', 'letters', 'decide', 'stats', 'zrv', 'print', 'download', 'cost', 'help'] as const;
+const QUESTIONS = ['what', 'offline', 'data', 'att', 'letters', 'decide', 'stats', 'zrv', 'print', 'download', 'ai', 'cost', 'help'] as const;
 
 /** Frequent questions: one closed answer each, native disclosure (works with keyboard and screen readers). */
 export function FaqView() {

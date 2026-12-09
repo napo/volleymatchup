@@ -5,6 +5,14 @@ SPDX-License-Identifier: CC-BY-4.0
 
 # Changelog
 
+## Unreleased
+
+### Changed
+
+- The date on the PDF follows the language chosen, with two digits for day and month (09/12/2026 in Italian).
+- The footer of the PDF says "software sviluppato da napo" ("software developed by napo").
+- The FAQ says that the software was written with the support of artificial intelligence (and that the app itself uses none).
+
 ## 0.2.0 - 2026-12-09
 
 The version 0.1.1 was prepared but never published: its changes are part of this one.

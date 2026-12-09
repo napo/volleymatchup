@@ -5,7 +5,7 @@ import { phasesOf } from '../core/clash/phases';
 import { downloadBytes } from '../platform/download';
 import { sceneToSvg } from '../render/svg';
 import { useApp } from './app-state';
-import { courtPdfScenes, SHEET_FORMATS, type SheetFormat } from './court-sheets-model';
+import { courtPdfScenes, localDate, SHEET_FORMATS, type SheetFormat } from './court-sheets-model';
 import { sidesOf, useRoster } from './roster-state';
 
 const FORMAT_KEYS = {
@@ -25,7 +25,7 @@ export function CourtPdfCard() {
   const input = useMemo(() => ({
     phases: phasesOf(settings.wheel.ra0, settings.wheel.rb0, settings.wheel.aServesFirst),
     t,
-    date: new Date().toLocaleDateString(settings.language),
+    date: localDate(settings.language),
     format,
     start: settings.wheel,
     ownName: own.team?.name ?? null,

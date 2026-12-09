@@ -12,7 +12,7 @@ import type { Node } from '../scene';
 export interface BrandStrings {
   /** "MatchUp - the art of matchups in volleyball - from an idea by Davide Mazzanti": top of every page but the cover. */
   header: string;
-  /** "Created with MatchUp on 09/12/2026 - a work by napo". */
+  /** "Created with MatchUp on 09/12/2026 - software developed by napo". */
   created: string;
   /** Address of the web app, with the protocol. */
   url: string;
