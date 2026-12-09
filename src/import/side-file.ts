@@ -1,0 +1,26 @@
+// SPDX-FileCopyrightText: 2026 Maurizio Napolitano <maurizio.napolitano@gmail.com>
+// SPDX-License-Identifier: AGPL-3.0-or-later
+//
+// A file with two teams (Data Volley, Tiebreak Tech, Italian scoresheet) as the Statistics screen sees it: the user picks
+// which team is read, the app counts its rallies per rotation and shows the players for the roster check. Whatever the
+// format, only rallies are counted (docs/data-exchange.md).
+
+import type { MatchupRotationsData } from '../core/stats/exchange';
+import type { ArchivePlayer } from '../exchange/zrv';
+import type { TeamSide } from './datavolley/common';
+import { dvwPlayers, dvwRotations, type DvwFile } from './datavolley/rotations';
+
+export interface SideFile {
+  names: Record<TeamSide, string>;
+  /** Counts the rallies of one team. `setter` (jersey number) is asked only by files that do not say who the setter is. */
+  read: (side: TeamSide, setter?: string) => MatchupRotationsData;
+  players: (side: TeamSide) => ArchivePlayer[];
+  /** Candidates for the setter of a team, when the file does not say: the app asks the user. */
+  setterChoices?: (side: TeamSide) => ArchivePlayer[];
+}
+
+export const fromDvw = (file: DvwFile): SideFile => ({
+  names: file.names,
+  read: (side) => dvwRotations(file, side),
+  players: (side) => dvwPlayers(file, side),
+});

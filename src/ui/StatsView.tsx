@@ -8,7 +8,9 @@ import { setWinUncertainty, type UncertaintyResult } from '../core/stats/uncerta
 import { encodeShareString, readPasted } from '../exchange/share';
 import { compareRosters, readZrv, readZrvPlayers, ZrvError, type ArchivePlayer, type ZrvSide } from '../exchange/zrv';
 import type { TeamSide } from '../import/datavolley/common';
-import { DvwError, dvwPlayers, dvwRotations, readDvw, type DvwFile } from '../import/datavolley/rotations';
+import { DvwError, readDvw } from '../import/datavolley/rotations';
+import { fromDvw, type SideFile } from '../import/side-file';
+import { REFERTO_VOLLEY_URL } from '../config';
 import type { TiebreakGameInfo } from '../import/tiebreak/rotations';
 import { loadStats, saveStats, type StatsByTeam } from '../storage/stats';
 import { useApp } from './app-state';
@@ -57,7 +59,10 @@ export function StatsView() {
   const [zrvSide, setZrvSide] = useState<ZrvSide>('own');
   const [fileError, setFileError] = useState('');
   const [zrvBytes, setZrvBytes] = useState<Uint8Array | null>(null);
-  const [dvw, setDvw] = useState<DvwFile | null>(null);
+  const [dvw, setDvw] = useState<SideFile | null>(null);
+  const [setter, setSetter] = useState('');
+  const [reading, setReading] = useState(false);
+  const [fallback, setFallback] = useState(false);
   const [dvwSide, setDvwSide] = useState<TeamSide>('home');
   const [tb, setTb] = useState<{ bytes: Uint8Array; games: TiebreakGameInfo[]; gameId: number } | null>(null);
   const [archivePlayers, setArchivePlayers] = useState<ArchivePlayer[] | null>(null);
@@ -82,12 +87,17 @@ export function StatsView() {
     catch (e) { setPreview(null); setArchivePlayers(null); setFileError(t(`st.zrvErr.${e instanceof ZrvError ? e.code : 'damaged'}`)); }
   };
   /** Data Volley file: the file holds two teams, the user says which one is read. */
-  const readDvwSide = (file: DvwFile, from: TeamSide) => {
-    try { setPreview(dvwRotations(file, from)); setIssues([]); setFileError(''); setArchivePlayers(dvwPlayers(file, from)); }
-    catch (e) { setPreview(null); setArchivePlayers(null); setFileError(t(`st.dvwErr.${e instanceof DvwError ? e.code : 'damaged'}`)); }
+  const readDvwSide = (file: SideFile, from: TeamSide, chosenSetter?: string) => {
+    try { setPreview(file.read(from, chosenSetter)); setIssues([]); setFileError(''); setArchivePlayers(file.players(from)); }
+    catch (e) {
+      setPreview(null);
+      // A scoresheet does not say who the setter is: asking for it is not an error.
+      if (e instanceof DvwError && e.code === 'noSetter') { setFileError(''); setArchivePlayers(file.players(from)); return; }
+      setArchivePlayers(null); setFileError(t(`st.dvwErr.${e instanceof DvwError ? e.code : 'damaged'}`));
+    }
   };
   /** The side that looks like the chosen team is proposed; the user can change it. */
-  const proposeSide = (file: DvwFile): TeamSide => {
+  const proposeSide = (file: SideFile): TeamSide => {
     const same = (n: string) => !!team && n.trim().toLowerCase() === team.name.trim().toLowerCase();
     return same(file.names.away) && !same(file.names.home) ? 'away' : 'home';
   };
@@ -95,7 +105,7 @@ export function StatsView() {
   const readTiebreakGame = async (bytes: Uint8Array, gameId: number) => {
     try {
       const { readTiebreak } = await import('../import/tiebreak/rotations');
-      const file = await readTiebreak(bytes, gameId);
+      const file = fromDvw(await readTiebreak(bytes, gameId));
       const from = proposeSide(file);
       setDvw(file); setDvwSide(from); readDvwSide(file, from);
     } catch (err) { setDvw(null); setPreview(null); setArchivePlayers(null); setFileError(t(`st.dvwErr.${err instanceof DvwError ? err.code : 'damaged'}`)); }
@@ -213,19 +223,31 @@ export function StatsView() {
               <div className="buttons">
                 <button type="button" className="primary" disabled={!pasted.trim()} onClick={() => void read(pasted)}>{t('st.read')}</button>
                 <label className="file">{t('st.chooseFile')}
-                  <input type="file" accept=".json,application/json,.txt,.zrv,.dvw,.db,.sqlite" onChange={async (e) => {
+                  <input type="file" accept=".json,application/json,.txt,.zrv,.dvw,.db,.sqlite,.pdf" onChange={async (e) => {
                     const f = e.target.files?.[0];
-                    setFileError(''); setZrvBytes(null); setDvw(null); setTb(null);
+                    setFileError(''); setZrvBytes(null); setDvw(null); setTb(null); setSetter(''); setFallback(false);
                     if (!f) return;
                     if (/\.(db|sqlite)$/i.test(f.name)) {
                       if (f.size > 120 * 1024 * 1024) { setFileError(t('st.zrvErr.tooLarge')); return; }
                       await openTiebreak(new Uint8Array(await f.arrayBuffer()));
                       return;
                     }
+                    if (/\.pdf$/i.test(f.name)) {
+                      if (f.size > 20 * 1024 * 1024) { setFileError(t('st.zrvErr.tooLarge')); return; }
+                      setReading(true);
+                      try {
+                        const { readRefertoPdf, refertoFile } = await import('../import/referto/rotations');
+                        const file = refertoFile(await readRefertoPdf(f));
+                        const from = proposeSide(file);
+                        setDvw(file); setDvwSide(from); readDvwSide(file, from);
+                      } catch (err) { setPreview(null); setArchivePlayers(null); setFallback(true); setFileError(t(`st.dvwErr.${err instanceof DvwError ? err.code : 'refertoFailed'}`)); }
+                      finally { setReading(false); }
+                      return;
+                    }
                     if (/\.dvw$/i.test(f.name)) {
                       if (f.size > 20 * 1024 * 1024) { setFileError(t('st.zrvErr.tooLarge')); return; }
                       try {
-                        const file = readDvw(new Uint8Array(await f.arrayBuffer()));
+                        const file = fromDvw(readDvw(new Uint8Array(await f.arrayBuffer())));
                         const from = proposeSide(file);
                         setDvw(file); setDvwSide(from); readDvwSide(file, from);
                       } catch (err) { setPreview(null); setArchivePlayers(null); setFileError(t(`st.dvwErr.${err instanceof DvwError ? err.code : 'damaged'}`)); }
@@ -258,13 +280,28 @@ export function StatsView() {
               )}
               {dvw && (
                 <label>{t('st.dvwSide')}
-                  <select value={dvwSide} onChange={(e) => { const v = e.target.value as TeamSide; setDvwSide(v); readDvwSide(dvw, v); }}>
+                  <select value={dvwSide} onChange={(e) => { const v = e.target.value as TeamSide; setDvwSide(v); setSetter(''); readDvwSide(dvw, v); }}>
                     <option value="home">{dvw.names.home}</option>
                     <option value="away">{dvw.names.away}</option>
                   </select>
                 </label>
               )}
-              {fileError && <p role="alert">{fileError}</p>}
+              {dvw?.setterChoices && (
+                <div>
+                  <label>{t('st.setterPick')}
+                    <select value={setter} onChange={(e) => { setSetter(e.target.value); readDvwSide(dvw, dvwSide, e.target.value); }}>
+                      <option value="">{t('st.setterChoose')}</option>
+                      {dvw.setterChoices(dvwSide).map((p) => <option key={p.number} value={p.number}>{`#${p.number}${p.name ? ` ${p.name}` : ''}`}</option>)}
+                    </select>
+                  </label>
+                  <p className="muted">{t('st.setterHelp')}</p>
+                </div>
+              )}
+              {reading && <p role="status">{t('st.refertoReading')}</p>}
+              {fileError && (
+                <p role="alert">{fileError}{fallback && <> <a href={REFERTO_VOLLEY_URL} target="_blank" rel="noreferrer">{t('st.refertoFallback')}</a></>}</p>
+              )}
+              <p className="muted">{t('st.refertoNote')}</p>
               {issues.length > 0 && (
                 <div role="alert">
                   <p><strong>{t('st.cannotRead')}</strong></p>

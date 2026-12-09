@@ -1,0 +1,8 @@
+{
+  "repository": "https://github.com/napo/analisirefertogara",
+  "tag": "v0.44",
+  "files": 13,
+  "stub": [
+    "tbt-ocr.js"
+  ]
+}

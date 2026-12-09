@@ -14,7 +14,7 @@ import type { TeamSide } from './common';
 import { parseDataVolleyFile } from './parser';
 import type { ParsedDataVolleyMatch } from './types';
 
-export type DvwErrorCode = 'notDvw' | 'notTiebreak' | 'noRallies' | 'damaged';
+export type DvwErrorCode = 'notDvw' | 'notTiebreak' | 'refertoFailed' | 'noSetter' | 'noRallies' | 'damaged';
 export class DvwError extends Error {
   constructor(public code: DvwErrorCode) { super(code); }
 }

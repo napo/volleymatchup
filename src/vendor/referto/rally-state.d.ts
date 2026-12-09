@@ -1,0 +1,27 @@
+// SPDX-FileCopyrightText: 2026 Maurizio Napolitano <maurizio.napolitano@gmail.com>
+// SPDX-License-Identifier: AGPL-3.0-or-later
+//
+// Types of rally-state.js (written here, not copied). Only what MatchUp reads.
+import type { RefertoMatch, RefertoTeam } from './parser-api';
+
+export interface RefertoSideState {
+  /** Rotation of the team: the position (1-6) of its setter, null when it is not known or not reliable. */
+  P: number | null;
+  reliable: boolean;
+  setter: { number: string | null; status: string };
+}
+
+export interface RefertoRallyState {
+  set: number;
+  /** 1-based number of the rally in the set. */
+  rally: number;
+  winner: RefertoTeam;
+  servingTeam: RefertoTeam;
+  reliable: boolean;
+  teams: Record<RefertoTeam, RefertoSideState>;
+}
+
+/** Rally by rally state of one set: who is on court and where, as Referto Volley computes it. */
+export function setStates(match: RefertoMatch, setIndex: number): { set: number; complete: boolean; states: RefertoRallyState[] };
+/** Possible setters of a roster, as normalized jersey numbers. */
+export function setterNumbers(roster: RefertoMatch['roster']): string[];

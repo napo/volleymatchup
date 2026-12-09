@@ -57,3 +57,23 @@ path = ["src/import/datavolley/fixtures/**"]
 precedence = "aggregate"
 SPDX-FileCopyrightText = "2026 Maurizio Napolitano <maurizio.napolitano@gmail.com>"
 SPDX-License-Identifier = "AGPL-3.0-or-later"
+
+# Scoresheet parser copied from analisirefertogara (same author, AGPL-3.0-or-later): see docs/credits.md.
+[[annotations]]
+path = ["src/vendor/referto/**", "src/import/referto/fixtures/**"]
+precedence = "aggregate"
+SPDX-FileCopyrightText = "2026 Maurizio Napolitano <maurizio.napolitano@gmail.com>"
+SPDX-License-Identifier = "AGPL-3.0-or-later"
+
+# Standard fonts of pdf.js (as shipped by analisirefertogara), read by the scoresheet import: not MatchUp's own work.
+[[annotations]]
+path = ["public/standard_fonts/Foxit*.pfb", "public/standard_fonts/LICENSE_FOXIT"]
+precedence = "aggregate"
+SPDX-FileCopyrightText = "2014 PDFium Authors"
+SPDX-License-Identifier = "BSD-3-Clause"
+
+[[annotations]]
+path = ["public/standard_fonts/Liberation*.ttf", "public/standard_fonts/LICENSE_LIBERATION"]
+precedence = "aggregate"
+SPDX-FileCopyrightText = "Red Hat, Inc. and others (Liberation fonts)"
+SPDX-License-Identifier = "LicenseRef-Liberation-Fonts-1"

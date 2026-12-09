@@ -10,7 +10,20 @@ import { loadStats } from '../storage/stats';
 import { readFileSync } from 'node:fs';
 import { zip } from '../exchange/test-zip';
 import { buildDb } from '../import/tiebreak/synthetic-db';
+import { DvwError } from '../import/datavolley/rotations';
 import { App } from './App';
+
+// Reading a real PDF needs pdf.js and a Web Worker, which jsdom does not have: the PDF reader is replaced by the output of the
+// real parser for the demo scoresheet (the counting and the screen are the real ones).
+vi.mock('../import/referto/rotations', async (importOriginal) => {
+  const original = await importOriginal<typeof import('../import/referto/rotations')>();
+  const { readFileSync: read } = await import('node:fs');
+  const demo = JSON.parse(read(`${process.cwd()}/src/import/referto/fixtures/demo-melodic-spikers-hollywood-blockers.json`, 'utf8'));
+  return {
+    ...original,
+    readRefertoPdf: async (f: File) => { if (f.name.startsWith('bad')) throw new DvwError('refertoFailed'); return demo; },
+  };
+});
 
 // In the tests the SQLite engine is read from node_modules instead of being served by the bundler.
 vi.mock('sql.js/dist/sql-wasm.wasm?url', () => ({ default: `${process.cwd()}/node_modules/sql.js/dist/sql-wasm.wasm` }));
@@ -159,6 +172,31 @@ describe('statistics section', () => {
     Object.defineProperty(bad, 'arrayBuffer', { value: async () => new Uint8Array([1, 2, 3]).buffer });
     fireEvent.change(document.querySelector('input[type="file"]') as HTMLInputElement, { target: { files: [bad] } });
     await waitFor(() => expect(screen.getByRole('alert').textContent).toMatch(/non è un database Tiebreak/));
+    expect(await loadStats()).toEqual({});
+  });
+
+  it('opens an Italian scoresheet PDF, asks who the setter is, counts the rallies and sends a file it cannot read to refertogara', async () => {
+    await withDemo();
+    const input = () => document.querySelector('input[type="file"]') as HTMLInputElement;
+    expect(screen.getByText(/vale per l'Italia/)).toBeTruthy();
+    fireEvent.change(input(), { target: { files: [new File([new Uint8Array([1])], 'referto.pdf')] } });
+    // Our team is Hollywood Blockers, the second team of the scoresheet; the scoresheet does not say who the setter is.
+    const setter = (await screen.findByLabelText('Palleggiatore della squadra letta')) as HTMLSelectElement;
+    expect((screen.getByLabelText('Quale squadra del file') as HTMLSelectElement).value).toBe('away');
+    expect(document.querySelector('[data-view="import-preview"]')).toBeNull();
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(Array.from(setter.options).map((o) => o.value)).not.toContain('3'); // the libero of that team
+    fireEvent.change(setter, { target: { value: '14' } });
+    await waitFor(() => expect(document.querySelector('[data-view="import-preview"]')).toBeTruthy());
+    expect(screen.getByText(/Importato da Referto di gara/)).toBeTruthy();
+    expect(screen.getByText(/209 scambi, 5 set, 1 gare/)).toBeTruthy();
+    // Changing the team asks again: the setter of the other team is another player.
+    fireEvent.change(screen.getByLabelText('Quale squadra del file'), { target: { value: 'home' } });
+    await waitFor(() => expect(document.querySelector('[data-view="import-preview"]')).toBeNull());
+    expect((screen.getByLabelText('Palleggiatore della squadra letta') as HTMLSelectElement).value).toBe('');
+    fireEvent.change(input(), { target: { files: [new File([new Uint8Array([1])], 'bad.pdf')] } });
+    await waitFor(() => expect(screen.getByRole('alert').textContent).toMatch(/Non riesco a leggere questo referto/));
+    expect(screen.getByRole('link', { name: 'Prova con refertogara.volleyserve.it' }).getAttribute('href')).toBe('https://refertogara.volleyserve.it');
     expect(await loadStats()).toEqual({});
   });
 
