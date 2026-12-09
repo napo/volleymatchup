@@ -23,7 +23,8 @@
     "release:version": "node scripts/bump-version.mjs",
     "tauri": "tauri",
     "desktop:dev": "tauri dev",
-    "desktop:build": "tauri build"
+    "desktop:build": "tauri build",
+    "android:build": "tauri android build"
   },
   "dependencies": {
     "@tauri-apps/api": "~2.11.0",

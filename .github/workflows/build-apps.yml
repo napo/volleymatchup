@@ -1,0 +1,224 @@
+# SPDX-FileCopyrightText: 2026 Maurizio Napolitano <maurizio.napolitano@gmail.com>
+# SPDX-License-Identifier: AGPL-3.0-or-later
+
+name: Build applicazioni
+
+# Installers for Windows, macOS, Linux and Android, built when a version tag (vX.Y.Z) is pushed;
+# the release job then publishes them, with the updater manifest, as a GitHub Release.
+# Can also be started by hand (Actions → Build applicazioni → Run workflow) to test the builds:
+# without a tag nothing is published, the packages stay as workflow artifacts.
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: apps-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  version:
+    name: Versione
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - name: Il tag corrisponde alla versione di package.json, tauri.conf.json e Cargo
+        run: node scripts/check-version.mjs ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || '' }}
+
+  desktop:
+    name: Desktop · ${{ matrix.name }}
+    needs: version
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Windows-x64
+            os: windows-latest
+            target: x86_64-pc-windows-msvc
+            bundles: nsis,msi
+          - name: macOS-Apple-Silicon
+            os: macos-latest
+            target: aarch64-apple-darwin
+            bundles: app,dmg
+          - name: macOS-Intel
+            os: macos-latest
+            target: x86_64-apple-darwin
+            bundles: app,dmg
+          - name: Linux-x64
+            os: ubuntu-22.04
+            target: x86_64-unknown-linux-gnu
+            bundles: deb,rpm,appimage
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+        with:
+          node-version: 22
+          cache: npm
+      - uses: dtolnay/rust-toolchain@b725eda525362e7cf34af9a7243cac1e3f01a7ec # stable
+        with:
+          toolchain: stable
+          targets: ${{ matrix.target }}
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        with:
+          workspaces: src-tauri -> target
+          key: ${{ matrix.target }}
+      - name: Dipendenze Linux
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf
+      - run: npm ci
+      - run: npm test
+      - name: Build installer
+        shell: bash
+        run: |
+          # Updater files (signatures) only when the signing key is available
+          extra=()
+          if [ -z "$TAURI_SIGNING_PRIVATE_KEY" ]; then extra=(--config '{"bundle":{"createUpdaterArtifacts":false}}'); fi
+          npm run desktop:build -- --target ${{ matrix.target }} --bundles ${{ matrix.bundles }} "${extra[@]}" --ci -- --locked
+        env:
+          # Ad hoc signature: a usable macOS app without Apple notarisation
+          APPLE_SIGNING_IDENTITY: '-'
+          # Signature of the automatic updates (key kept in ~/.tauri-keys, see docs/builds.md)
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+      - name: Raccogli pacchetti e file di aggiornamento
+        shell: bash
+        run: node scripts/collect-desktop.mjs ${{ matrix.target }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: MatchUp-${{ matrix.name }}
+          if-no-files-found: error
+          path: desktop-dist/*
+
+  android:
+    name: Android · APK
+    needs: version
+    runs-on: ubuntu-22.04
+    env:
+      NDK_VERSION: '27.2.12479018'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd # v4
+        with:
+          packages: platform-tools
+      - uses: dtolnay/rust-toolchain@b725eda525362e7cf34af9a7243cac1e3f01a7ec # stable
+        with:
+          toolchain: stable
+          targets: aarch64-linux-android,armv7-linux-androideabi,x86_64-linux-android
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        with:
+          workspaces: src-tauri -> target
+          key: android
+      - name: SDK e NDK
+        run: |
+          sdkmanager "platforms;android-36" "build-tools;36.0.0" "ndk;$NDK_VERSION"
+          echo "NDK_HOME=$ANDROID_HOME/ndk/$NDK_VERSION" >> "$GITHUB_ENV"
+      - run: npm ci
+      - run: npm run tauri -- android init --ci --skip-targets-install
+      # init writes Tauri's default icons into src-tauri/gen: put the logo in their place.
+      - name: Icone dal logo
+        run: npm run tauri -- icon src-tauri/app-icon.png
+      - name: Firma release (facoltativa)
+        run: python3 scripts/android-signing.py
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+      - name: APK debug, installabile senza firma
+        run: npm run android:build -- --debug --apk --target aarch64 armv7 x86_64 --ci -- --locked
+      - name: APK release (se firmato)
+        continue-on-error: true
+        run: npm run android:build -- --apk --target aarch64 armv7 x86_64 --ci -- --locked
+        env:
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+      - name: Nomi dei pacchetti come le altre build
+        env:
+          SIGNED: ${{ secrets.ANDROID_KEYSTORE_BASE64 != '' }}
+        run: |
+          version=$(node -p "require('./src-tauri/tauri.conf.json').version")
+          base="MatchUp_${version}_android-universal"
+          out=src-tauri/gen/android/app/build/outputs/apk
+          mkdir -p android-dist
+          release_apk=$(find "$out" -path '*/release/*' -name '*.apk' | head -n 1)
+          debug_apk=$(find "$out" -path '*/debug/*' -name '*.apk' | head -n 1)
+          if [ "$SIGNED" = "true" ] && [ -n "$release_apk" ]; then
+            cp "$release_apk" "android-dist/${base}.apk"
+          else
+            cp "$debug_apk" "android-dist/${base}-debug.apk"
+          fi
+          ls -lah android-dist
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: MatchUp-Android
+          if-no-files-found: error
+          path: android-dist/*
+      - name: Rimuovi chiave temporanea
+        if: always()
+        run: rm -f src-tauri/gen/android/release.jks
+
+  release:
+    name: Release su GitHub
+    if: always() && startsWith(github.ref, 'refs/tags/v') && needs.desktop.result == 'success' && needs.android.result == 'success'
+    needs: [desktop, android]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          path: release-assets
+          pattern: MatchUp-*
+          merge-multiple: true
+      - name: Raccogli i file della release
+        run: |
+          mkdir -p release-files
+          find release-assets/ -type f \( -name "*.exe" -o -name "*.msi" -o -name "*.dmg" -o -name "*.deb" -o -name "*.rpm" \
+            -o -name "*.AppImage" -o -name "*.apk" -o -name "*.app.tar.gz" -o -name "*.sig" \) -exec cp {} release-files/ \;
+          ls -lah release-files/
+      # The updater manifest needs signed packages: until the signing key is set up (docs/builds.md) it is skipped.
+      - name: Manifest degli aggiornamenti automatici (latest.json)
+        run: |
+          if ls release-files/*.sig >/dev/null 2>&1; then
+            node scripts/updater-manifest.mjs release-files "${GITHUB_REF_NAME}"
+          else
+            echo "Nessuna firma degli aggiornamenti: latest.json non generato."
+          fi
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Lavagna MatchUp standard (PDF e SVG), generata dal disegno della rotellina
+        run: |
+          npm run wheel:pdf -- release-files
+          ls -lah release-files/
+      - name: Note di rilascio curate (se presenti)
+        id: release-notes
+        shell: bash
+        run: |
+          notes="docs/releases/${GITHUB_REF_NAME}.md"
+          if [ -f "$notes" ]; then
+            echo "path=$notes" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: softprops/action-gh-release@8a0cd651e5b2365bd640854a3fa5dfc70e4875f3 # v3
+        with:
+          files: release-files/*
+          body_path: ${{ steps.release-notes.outputs.path }}
+          generate_release_notes: true
+          draft: false
+          prerelease: false

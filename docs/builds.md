@@ -17,19 +17,38 @@ Modelled on VolleyReportXLS (`docs/builds.md`, `.github/workflows/`). Status: on
 
 One source, `package.json`. `npm run release:version -- <patch|minor|major|X.Y.Z>` writes it to `package-lock.json`, `src-tauri/tauri.conf.json`, `src-tauri/Cargo.toml` and `Cargo.lock`. `npm run check:version [-- vX.Y.Z]` fails if any differs (also in CI). Semantic Versioning.
 
-## What exists now
+## Workflows
 
-- `ci.yml`: REUSE lint, version check, licences of the dependencies, typecheck, tests, build, standard board PDF/SVG as an artifact.
-- `src-tauri/`: Tauri 2 skeleton (opener, dialog and fs plugins for external links and "save as"). `cargo check` passes (Rust 1.98, with the committed `Cargo.lock`); a full `tauri build` and the bundles have not been run. No updater yet.
+- `ci.yml` (every push to `main` and every pull request): REUSE lint, version check, licences of the dependencies, typecheck, tests, build, standard board PDF/SVG as an artifact.
+- `build-apps.yml` (a `v*` tag, or by hand from Actions, then nothing is published and the packages stay as artifacts): Windows (NSIS, MSI), macOS Apple Silicon and Intel (app, dmg, ad hoc signature), Linux (AppImage, deb, rpm), Android (universal APK, debug unless the signing secrets exist). On a tag it also publishes a GitHub Release with the packages, the standard board (PDF and SVG, in Italian and English, generated from the wheel drawing by `npm run wheel:pdf`) and the notes in `docs/releases/vX.Y.Z.md` if present, plus GitHub's own summary.
+- `deploy-pages.yml` (a `v*` tag, or by hand): builds the web version with base `/volleymatchup/` and publishes it on GitHub Pages at https://napo.github.io/volleymatchup/.
 
-## Planned (Phase 6)
+None of the three native builds has been run yet: the first run will show what needs fixing. iOS is not built (not a blocking requirement of the first release).
 
-- `build-apps.yml`: Windows (NSIS, MSI), macOS (Intel and Apple Silicon), Linux (AppImage, deb, rpm), Android (APK), iOS unsigned (not blocking). On a `v*` tag: GitHub Release with the PDF and SVG board and `latest.json`.
-- `deploy-pages.yml`: web on GitHub Pages.
-- Tauri updater on desktop with signature check. **Keys**: new keys for this project, generated when the time comes; the private key stays on the maintainer's machine and in GitHub secrets (`TAURI_SIGNING_PRIVATE_KEY`, `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`). Never reuse the keys of other projects. The public key goes in `tauri.conf.json` together with the updater endpoint.
+## To publish the site
+
+In the GitHub repository: Settings, Pages, Source: "GitHub Actions". Nothing else. For a custom domain later, add `public/CNAME` and build with base `/` (remove `VITE_BASE_PATH` in the workflow).
+
+## Release procedure
+
+Only with the maintainer's go-ahead. Before tagging, run `build-apps.yml` by hand and check that every job is green.
+
+```bash
+npm run release:version -- <patch|minor|major|X.Y.Z>
+git add -A && git commit -m "Release vX.Y.Z"
+git tag -a vX.Y.Z -m "MatchUp vX.Y.Z"
+git push origin main --follow-tags
+```
+
+The workflows check that the tag matches the version in `package.json`, `tauri.conf.json` and `Cargo.toml`.
+
+## Secrets (all optional for now)
+
+- `TAURI_SIGNING_PRIVATE_KEY`, `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`: signature of the automatic updates. Without them no `.sig` files and no `latest.json` are produced, and the release goes out without the updater manifest.
+- `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`: signed Android APK. Without them the release carries the debug APK, installable but not signed for the store.
+
+## Still to do (Phase 6)
+
+- Tauri updater on desktop with signature check. **Keys**: new keys for this project, generated when the time comes; the private key stays on the maintainer's machine and in GitHub secrets. Never reuse the keys of other projects. The public key goes in `tauri.conf.json` together with the updater endpoint and `createUpdaterArtifacts`.
 - Android: check of new releases and download of the APK (the Tauri updater does not support mobile; it will not be presented as an in-app update).
-- PWA: service worker with a "new version available" notice (VolleyReportXLS has none: to be written).
-
-## Release rule
-
-A release (tag, push, GitHub Release) is made only after the maintainer's explicit go-ahead.
+- PWA: service worker with a versioned cache and a "new version available" notice.
