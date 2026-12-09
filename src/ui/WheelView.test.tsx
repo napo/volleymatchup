@@ -15,6 +15,11 @@ afterEach(async () => {
   indexedDB.deleteDatabase(DB_NAME);
 });
 
+const chooseLanguage = async (name: string) => {
+  fireEvent.click(await screen.findByRole('button', { name: /^(Lingua|Language):/ }));
+  fireEvent.click(await screen.findByRole('menuitemradio', { name }));
+};
+
 async function open() {
   render(<App />);
   const group = await screen.findByRole('group', { name: /Rotellina matchup/ });
@@ -134,7 +139,7 @@ describe('wheel and tactical table share one state', () => {
   it('switches to English', async () => {
     await open();
     fireEvent.click(document.querySelector('summary')!);
-    fireEvent.click(screen.getByRole('button', { name: 'English' }));
+    await chooseLanguage('English');
     await waitFor(() => expect(wheelCounter('Phase 1 of 12')).toBeTruthy());
   });
 });
@@ -220,7 +225,7 @@ describe('phase sentence', () => {
     expect([...sentence().querySelectorAll('.hl')].map((e) => e.textContent)).toEqual(['servizio', 'P1', 'ricezione', 'P1']);
     fireEvent.click(document.querySelector('[data-court-nav-button="next"]') as HTMLElement);
     await waitFor(() => expect(sentence().textContent).toBe('noi in ricezione su P1 - avversari al servizio su P6'));
-    fireEvent.click(screen.getByRole('button', { name: 'English' }));
+    await chooseLanguage('English');
     await waitFor(() => expect(sentence().textContent).toBe('we are receiving in P1 - opponents are serving in P6'));
   });
 });

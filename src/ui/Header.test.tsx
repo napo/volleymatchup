@@ -11,6 +11,11 @@ import { App } from './App';
 beforeEach(() => { Object.defineProperty(navigator, 'language', { value: 'it-IT', configurable: true }); });
 afterEach(async () => { cleanup(); await closeDatabase(); indexedDB.deleteDatabase(DB_NAME); });
 
+const chooseLanguage = async (name: string) => {
+  fireEvent.click(await screen.findByRole('button', { name: /^(Lingua|Language):/ }));
+  fireEvent.click(await screen.findByRole('menuitemradio', { name }));
+};
+
 describe('header', () => {
   it('has the documentation link (opens outside, safely), FAQ, accessibility and language', async () => {
     render(<App />);
@@ -19,8 +24,14 @@ describe('header', () => {
     expect(docs.getAttribute('rel')).toContain('noopener');
     expect(screen.getByRole('button', { name: 'FAQ' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Accessibilità e aspetto' })).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Italiano' }).getAttribute('aria-pressed')).toBe('true');
-    expect(screen.getByRole('button', { name: 'English' }).getAttribute('aria-pressed')).toBe('false');
+    const current = screen.getByRole('button', { name: 'Lingua: Italiano' });
+    expect(current.textContent).toContain('IT');
+    expect(current.getAttribute('aria-expanded')).toBe('false');
+    fireEvent.click(current);
+    expect(screen.getByRole('menuitemradio', { name: 'Italiano' }).getAttribute('aria-checked')).toBe('true');
+    expect(screen.getByRole('menuitemradio', { name: 'English' }).getAttribute('aria-checked')).toBe('false');
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(screen.queryByRole('menu')).toBeNull();
   });
 
   it('opens the FAQ with closed answers, and says that data stays on the device and that the app does not decide', async () => {
@@ -73,7 +84,7 @@ describe('header', () => {
 
   it('switches the language of the header', async () => {
     render(<App />);
-    fireEvent.click(await screen.findByRole('button', { name: 'English' }));
+    await chooseLanguage('English');
     expect(await screen.findByRole('link', { name: 'Documentation' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Accessibility and appearance' })).toBeTruthy();
   });
