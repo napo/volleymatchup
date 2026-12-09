@@ -33,6 +33,16 @@ describe('header', () => {
     expect(screen.getByRole('button', { name: 'FAQ' }).getAttribute('aria-current')).toBe('page');
   });
 
+  it('says in the FAQ that the project comes from a conversation with Mazzanti and links the Gazzetta article and the Bregoli video interview', async () => {
+    render(<App />);
+    fireEvent.click(await screen.findByRole('button', { name: 'FAQ' }));
+    expect(screen.getByText(/Nasce da un confronto con Davide Mazzanti/)).toBeTruthy();
+    const article = screen.getByRole('link', { name: /Articolo sulla Gazzetta/ }) as HTMLAnchorElement;
+    const video = screen.getByRole('link', { name: 'Video intervista a Giulio Bregoli' }) as HTMLAnchorElement;
+    expect(article.href).toContain('dal15al25.gazzetta.it');
+    expect(video.href).toContain('youtube.com');
+  });
+
   it('changes theme, text size, motion and palette from the accessibility menu, keeps them, and closes with Escape', async () => {
     render(<App />);
     const open = await screen.findByRole('button', { name: 'Accessibilità e aspetto' });

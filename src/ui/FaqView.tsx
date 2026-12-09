@@ -1,6 +1,6 @@
 // SPDX-FileCopyrightText: 2026 Maurizio Napolitano <maurizio.napolitano@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import { DOCS_URL, ISSUES_URL, PAYPAL_DONATION_URL, SOURCE_REPOSITORY } from '../config';
+import { DOCS_URL, ISSUES_URL, MAZZANTI_ARTICLE_URL, MAZZANTI_VIDEO_URL, PAYPAL_DONATION_URL, SOURCE_REPOSITORY } from '../config';
 import { useApp } from './app-state';
 import { useNav } from './nav';
 
@@ -19,6 +19,10 @@ export function FaqView() {
         <details key={q} className="faq-item">
           <summary>{t(`faq.q.${q}`)}</summary>
           <p>{t(`faq.a.${q}`)}</p>
+          {q === 'what' && <ul>
+            <li>{link(MAZZANTI_ARTICLE_URL, t('faq.linkArticle'))}</li>
+            <li>{link(MAZZANTI_VIDEO_URL, t('faq.linkVideo'))}</li>
+          </ul>}
           {q === 'stats' && <p><button type="button" onClick={() => go('stats')}>{t('navStats')}</button></p>}
           {q === 'print' && <p><button type="button" onClick={() => go('print')}>{t('navPrint')}</button></p>}
           {q === 'cost' && <p>{link(PAYPAL_DONATION_URL, t('infoDonate'))} - {link(SOURCE_REPOSITORY, t('faq.source'))}</p>}
