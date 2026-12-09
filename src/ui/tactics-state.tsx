@@ -3,6 +3,8 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { ROTATING_ROLES } from '../core/roles';
+import type { Role } from '../core/roles';
+import { ROLE_PREFIX, roleId } from '../core/tactics/evaluate';
 import type { TacticsContext } from '../core/tactics/evaluate';
 import { emptyTactics } from '../core/tactics/types';
 import type { TacticsState } from '../core/tactics/types';
@@ -56,15 +58,27 @@ export function useTacticsEnv(): TacticsEnv {
   const roster = useRoster();
   const { own, opp } = sidesOf(roster, null, 1);
   return useMemo(() => {
+    const lineupOf = (side: 'own' | 'opp') => (side === 'own' ? own.lineup : opp.lineup);
+    /** The role an athlete plays in the lineup of the side, when there is one. */
+    const roleIn = (side: 'own' | 'opp', id: string): Role | null => {
+      const map = lineupOf(side)?.assignment;
+      return map ? (ROTATING_ROLES.find((r) => map[r] === id) ?? null) : null;
+    };
+    /** "#7 Rossi (S1)": the jersey, the name and the role; or only the role ("S1") for a request made by role. */
     const nameOf = (side: 'own' | 'opp', id: string): string => {
+      if (id.startsWith(ROLE_PREFIX)) return t(`role.${id.slice(ROLE_PREFIX.length) as Role}`);
       const team = side === 'own' ? own.team : opp.team;
       const p = team?.players.find((x) => x.id === id);
-      return p ? `#${p.jersey}${p.label ? ` ${p.label}` : ''}` : id || '?';
+      if (!p) return id || '?';
+      const role = roleIn(side, id);
+      return `#${p.jersey}${p.label ? ` ${p.label}` : ''}${role ? ` (${t(`role.${role}`)})` : ''}`;
     };
+    /** What to choose from: the athletes of the lineup when there is one, and always the six roles (they need no lineup). */
     const playersOf = (side: 'own' | 'opp'): Array<{ id: string; text: string }> => {
-      const lineup = side === 'own' ? own.lineup : opp.lineup;
-      if (!lineup) return [];
-      return ROTATING_ROLES.flatMap((r) => (lineup.assignment[r] ? [{ id: lineup.assignment[r]!, text: `${nameOf(side, lineup.assignment[r]!)} (${t(`role.${r}`)})` }] : []));
+      const lineup = lineupOf(side);
+      const athletes = lineup ? ROTATING_ROLES.flatMap((r) => (lineup.assignment[r] ? [{ id: lineup.assignment[r]!, text: nameOf(side, lineup.assignment[r]!) }] : [])) : [];
+      const roles = ROTATING_ROLES.map((r) => ({ id: roleId(r), text: `${t(`role.${r}`)} - ${t(`roleName.${r}`)}` }));
+      return [...athletes, ...roles];
     };
     return { ctx: { own: own.lineup?.assignment ?? null, opp: opp.lineup?.assignment ?? null }, nameOf, playersOf, hasOwnLineup: !!own.lineup, hasOppLineup: !!opp.lineup };
   }, [own.team, own.lineup, opp.team, opp.lineup, t]);

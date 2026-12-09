@@ -135,7 +135,7 @@ describe('tactics section', () => {
     fireEvent.change(mine, { target: { value: [...mine.options].find((o) => /Scarano/.test(o.textContent ?? ''))!.value } });
     fireEvent.click(screen.getByRole('checkbox', { name: /Pausini/ }));
     fireEvent.click(screen.getByRole('button', { name: 'Aggiungi la richiesta' }));
-    await waitFor(() => expect(screen.getAllByText(/la nostra #12 Scarano davanti a #11 Pausini/).length).toBeGreaterThan(0));
+    await waitFor(() => expect(screen.getAllByText(/la nostra #12 Scarano \(\w+\) davanti a #11 Pausini \(\w+\)/).length).toBeGreaterThan(0));
     tab('Confronto');
     // measurable on the lineups: every start has a score, and not every start gives the same one
     expect(rows().every((r) => /\d/.test(r.querySelectorAll('td')[0]!.textContent ?? ''))).toBe(true);
@@ -167,7 +167,7 @@ describe('tactics section', () => {
     fireEvent.click(screen.getByRole('checkbox', { name: /Pausini/ }));
     fireEvent.change(screen.getByLabelText('Quanto spesso'), { target: { value: 'always' } });
     fireEvent.click(screen.getByRole('button', { name: 'Aggiungi la richiesta' }));
-    await waitFor(() => expect(screen.getAllByText(/Favorisci: la nostra #12 Scarano davanti a #11 Pausini \(sempre\)/).length).toBeGreaterThan(0));
+    await waitFor(() => expect(screen.getAllByText(/Favorisci: la nostra #12 Scarano \(\w+\) davanti a #11 Pausini \(\w+\) \(sempre\)/).length).toBeGreaterThan(0));
     // the serve one, against their setter in P3
     fireEvent.change(screen.getByLabelText('Che cosa vuoi?'), { target: { value: 'serve' } });
     expect(document.querySelector('[data-hint="serve"]')!.textContent).toMatch(/il loro palleggiatore è in P3/);

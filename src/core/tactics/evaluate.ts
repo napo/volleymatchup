@@ -58,8 +58,17 @@ export interface StartEvaluation {
   violatedMandatory: string[];
 }
 
-function roleOf(map: RoleMap, playerId: string): { role: Role } | { reason: UnresolvedReason } {
-  if (!map) return { reason: 'noPlayerGiven' };
+/** A request can name a ROLE instead of an athlete ("role:middle1"): it needs no lineup and keeps working when the lineup changes. */
+export const ROLE_PREFIX = 'role:';
+export const roleId = (role: Role): string => `${ROLE_PREFIX}${role}`;
+
+/** The role an id stands for: a role id directly, an athlete through the lineup of the side (`missing` says why when there is none). */
+function roleOf(map: RoleMap, playerId: string, missing: UnresolvedReason): { role: Role } | { reason: UnresolvedReason } {
+  if (playerId.startsWith(ROLE_PREFIX)) {
+    const role = ROTATING_ROLES.find((r) => r === playerId.slice(ROLE_PREFIX.length));
+    return role ? { role } : { reason: 'noPlayerGiven' };
+  }
+  if (!map) return { reason: missing };
   const role = ROTATING_ROLES.find((r) => map[r] === playerId);
   if (role) return { role };
   return map.libero === playerId ? { reason: 'playerIsLibero' } : { reason: 'playerNotInLineup' };
@@ -85,14 +94,12 @@ export function measureIntent(intent: Intent, start: MatchupStart, phases: reado
   }
 
   if (intent.kind === 'matchup') {
-    if (!ctx.own) return unresolved(id, 'ownLineupMissing');
-    if (!ctx.opp) return unresolved(id, 'oppLineupMissing');
     if (intent.theirPlayerIds.length === 0) return unresolved(id, 'noPlayerGiven');
-    const mine = roleOf(ctx.own, intent.myPlayerId);
+    const mine = roleOf(ctx.own, intent.myPlayerId, 'ownLineupMissing');
     if ('reason' in mine) return unresolved(id, mine.reason);
     const theirs: Role[] = [];
     for (const playerId of intent.theirPlayerIds) {
-      const r = roleOf(ctx.opp, playerId);
+      const r = roleOf(ctx.opp, playerId, 'oppLineupMissing');
       if ('reason' in r) return unresolved(id, r.reason);
       theirs.push(r.role);
     }
@@ -101,8 +108,7 @@ export function measureIntent(intent: Intent, start: MatchupStart, phases: reado
     holds = (p) => (intent.mine === null || p.A.structure === intent.mine) && (intent.theirs === null || p.B.structure === intent.theirs);
   } else {
     const map = intent.side === 'own' ? ctx.own : ctx.opp;
-    if (!map) return unresolved(id, intent.side === 'own' ? 'ownLineupMissing' : 'oppLineupMissing');
-    const r = roleOf(map, intent.playerId);
+    const r = roleOf(map, intent.playerId, intent.side === 'own' ? 'ownLineupMissing' : 'oppLineupMissing');
     if ('reason' in r) return unresolved(id, r.reason);
     holds = (p) => {
       const serving = intent.side === 'own' ? p.aServes : !p.aServes;
@@ -144,12 +150,12 @@ export function evaluateStart(start: MatchupStart, intents: readonly Intent[], c
  * in the order of `theirPlayerIds`. Null when it cannot be measured (lineup missing, athlete not in the lineup).
  */
 export function matchupBreakdown(intent: Intent, phases: readonly Phase[], ctx: TacticsContext): Array<{ playerId: string; holds: number[] }> | null {
-  if (intent.kind !== 'matchup' || !ctx.own || !ctx.opp) return null;
-  const mine = roleOf(ctx.own, intent.myPlayerId);
+  if (intent.kind !== 'matchup') return null;
+  const mine = roleOf(ctx.own, intent.myPlayerId, 'ownLineupMissing');
   if ('reason' in mine) return null;
   const out: Array<{ playerId: string; holds: number[] }> = [];
   for (const playerId of intent.theirPlayerIds) {
-    const r = roleOf(ctx.opp, playerId);
+    const r = roleOf(ctx.opp, playerId, 'oppLineupMissing');
     if ('reason' in r) return null;
     out.push({ playerId, holds: phases.filter((p) => netPairs(p.A.setterPosition, p.B.setterPosition).some((pair) => pair.a.role === mine.role && pair.b.role === r.role)).map((p) => p.index) });
   }

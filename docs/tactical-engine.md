@@ -20,7 +20,7 @@ Plain data records. Every request has a preference (**want** or **avoid**), a pr
 | `serve` | a player serves, optionally against given rotations of the other team | yes (the server's team) |
 | `start` | my setter starts in given positions, and/or who serves first | no |
 
-A request about a player that is the libero, is not in the lineup, or has no lineup, is **not measurable**: the reason is shown (never dropped) and it takes no part in the index or in the comparison.
+A request can name a **role** instead of an athlete (id `role:middle1`, written C1, and so on for P, O, S1, S2, C2): it needs no team or lineup, so without a list of athletes the coach still writes "my C1 in front of their C1 or C2". With a lineup the athletes are listed with jersey, name and role. A request about a player that is the libero, is not in the lineup, or has no lineup, is **not measurable**: the reason is shown (never dropped) and it takes no part in the index or in the comparison.
 
 ## Measure
 

@@ -6,7 +6,7 @@ import { netPairs } from '../court/netpairs';
 import { ROTATING_ROLES, roleAtPosition } from '../roles';
 import type { Role } from '../roles';
 import { ROTATION_INDEXES } from '../rotation/types';
-import { buildCandidates, checkCompatibility, evaluateStart, explainCandidate, matchupBreakdown, measureIntent, phaseSituations, readRequests } from './evaluate';
+import { roleId, buildCandidates, checkCompatibility, evaluateStart, explainCandidate, matchupBreakdown, measureIntent, phaseSituations, readRequests } from './evaluate';
 import type { TacticsContext } from './evaluate';
 import type { Intent } from './types';
 
@@ -116,6 +116,19 @@ describe('measuring the intentions on the 72 starts', () => {
       const a = measureIntent(mk({ kind: 'structure', mine: 'ATT3', theirs: null, preference: 'avoid' }), s, phasesFor(s), ctx);
       expect((w.fraction ?? 0) + (a.fraction ?? 0)).toBeCloseTo(1);
     }
+  });
+  it('a request by role needs no lineup, and means the same as the athlete who plays that role', () => {
+    const s = { ra0: 1 as const, rb0: 3 as const, aServesFirst: true };
+    const none = { own: null, opp: null };
+    const byRole = mk({ kind: 'matchup', myPlayerId: roleId('outside1'), theirPlayerIds: [roleId('opposite'), roleId('middle2')] });
+    const byAthlete = mk({ kind: 'matchup', myPlayerId: 'm-outside1', theirPlayerIds: ['t-opposite', 't-middle2'] });
+    const a = measureIntent(byRole, s, phasesFor(s), none);
+    expect(a.resolved).toBe(true);
+    expect(a).toMatchObject({ holds: measureIntent(byAthlete, s, phasesFor(s), ctx).holds });
+    expect(matchupBreakdown(byRole, phasesFor(s), none)).toHaveLength(2);
+    // the libero and an unknown role are not roles of the net
+    expect(measureIntent(mk({ kind: 'matchup', myPlayerId: 'role:libero', theirPlayerIds: [roleId('opposite')] }), s, phasesFor(s), none).resolved).toBe(false);
+    expect(measureIntent(mk({ kind: 'serve', side: 'own', playerId: roleId('setter'), otherRotations: [] }), s, phasesFor(s), none)).toMatchObject({ resolved: true, count: 1 });
   });
 });
 
