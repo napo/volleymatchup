@@ -1,0 +1,178 @@
+// @vitest-environment jsdom
+// SPDX-FileCopyrightText: 2026 Maurizio Napolitano <maurizio.napolitano@gmail.com>
+// SPDX-License-Identifier: AGPL-3.0-or-later
+import 'fake-indexeddb/auto';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { phasesOf } from '../core/clash/phases';
+import { DB_NAME, closeDatabase } from '../storage/db';
+import { App } from './App';
+
+beforeEach(() => { Object.defineProperty(navigator, 'language', { value: 'it-IT', configurable: true }); });
+afterEach(async () => {
+  cleanup();
+  await closeDatabase();
+  indexedDB.deleteDatabase(DB_NAME);
+});
+
+async function open() {
+  render(<App />);
+  const group = await screen.findByRole('group', { name: /Rotellina matchup/ });
+  fireEvent.click(screen.getByRole('tab', { name: 'Tabella tattica' }));
+  return group;
+}
+const selectedCell = (container: HTMLElement) => container.querySelector('td.is-selected');
+const selectedSlots = (container: HTMLElement) => [...container.querySelectorAll('.wheel-stage [data-mark="selected"]')];
+
+describe('wheel and tactical table share one state', () => {
+  it('opens on the wheel, with the wheel as the default view and phase 1 selected', async () => {
+    await open();
+    expect(screen.getByRole('heading', { name: 'Rotellina matchup' })).toBeTruthy();
+    expect(screen.getByText('Fase 1 di 12')).toBeTruthy();
+    expect(document.querySelector('[data-view="tactical-table"]')).toBeTruthy();
+    expect(document.querySelector('.wheel-stage svg')).toBeTruthy();
+  });
+
+  it('shows the 6 rows x 4 columns of the example: P1 against P1, our team serving', async () => {
+    await open();
+    const rows = [...document.querySelectorAll('table.tactical tbody tr')];
+    expect(rows).toHaveLength(6);
+    const text = rows.map((row) => [...row.querySelectorAll('td')].map((td) => td.getAttribute('data-structure')));
+    expect(text).toEqual([
+      ['ATT3', 'ATT3', 'ATT3', 'ATT3'], ['ATT3', 'ATT3', 'ATT3', 'ATT3'], ['ATT3', 'ATT3', 'ATT3', 'ATT2'],
+      ['ATT2', 'ATT2', 'ATT2', 'ATT2'], ['ATT2', 'ATT2', 'ATT2', 'ATT2'], ['ATT2', 'ATT2', 'ATT2', 'ATT3'],
+    ]);
+  });
+
+  it('selecting a phase in the table updates the phase and the outlined slice of the wheel', async () => {
+    await open();
+    const phases = phasesOf(0, 0, true);
+    const target = phases[5]!; // own rotation P5 receiving, say
+    const cell = document.querySelector(`td[data-phase="${target.index}"][data-team="A"] button`)!;
+    fireEvent.click(cell);
+    await waitFor(() => expect(screen.getByText(`Fase ${target.index + 1} di 12`)).toBeTruthy());
+    expect(selectedCell(document.body)?.getAttribute('data-phase')).toBe(String(target.index));
+    // The outlined slices of the wheel are the pair of that phase: our code and theirs.
+    const labels = selectedSlots(document.body).map((el) => el.getAttribute('data-slice'));
+    expect(labels).toEqual(expect.arrayContaining([target.A.code, target.B.code]));
+  });
+
+  it('selecting a slice on the wheel highlights the matching cells of the table', async () => {
+    await open();
+    const phases = phasesOf(0, 0, true);
+    const target = phases[3]!;
+    const slice = document.querySelector(`.wheel-stage g[data-team="B"][data-slice="${target.B.code}"]`)!;
+    fireEvent.click(slice.querySelector('polygon')!);
+    await waitFor(() => expect(screen.getByText(`Fase ${target.index + 1} di 12`)).toBeTruthy());
+    expect(selectedCell(document.body)?.getAttribute('data-phase')).toBe(String(target.index));
+  });
+
+  it('keeps the selected phase and the table in step when the first serve changes', async () => {
+    await open();
+    fireEvent.click(document.querySelector('[data-first-serve="B"]')!);
+    await waitFor(() => expect(document.querySelector('[data-first-serve="B"]')?.getAttribute('aria-pressed')).toBe('true'));
+    const first = document.querySelector('[data-phase-summary]')!;
+    expect(within(first as HTMLElement).getByText(/Noi in ricezione/)).toBeTruthy();
+    // The table is recomputed from the same 12 phases: own P1 serves against another rotation now.
+    const expected = phasesOf(0, 0, false);
+    const row = document.querySelector('tr[data-own-rotation="1"]')!;
+    const bp = expected.find((p) => p.ra === 0 && p.aServes)!;
+    expect(row.querySelector('td[data-team="B"]')?.getAttribute('data-structure')).toBe(bp.B.structure);
+  });
+
+  it('turns the inner hexagon with the keyboard and the buttons, and resets', async () => {
+    const stage = await open();
+    const startA = () => (document.querySelector('[data-start-select="A"]') as HTMLSelectElement).value;
+    expect(startA()).toBe('0');
+    fireEvent.keyDown(document.querySelector('.wheel-stage')!, { key: 'ArrowRight' });
+    await waitFor(() => expect(startA()).toBe('5'));
+    fireEvent.click(document.querySelector('[data-turn="back"]')!);
+    await waitFor(() => expect(startA()).toBe('0'));
+    fireEvent.click(document.querySelector('[data-turn="forward"]')!);
+    await waitFor(() => expect(startA()).toBe('5'));
+    fireEvent.click(document.querySelector('[data-reset="true"]')!);
+    await waitFor(() => expect(startA()).toBe('0'));
+    expect(stage).toBeTruthy();
+  });
+
+  it('does not give ATT2 or ATT3 a positive or negative value by itself, and keeps the coach rating separate', async () => {
+    await open();
+    const ratingSelects = document.querySelectorAll('.clashes select');
+    expect(ratingSelects).toHaveLength(4);
+    for (const select of ratingSelects) expect((select as HTMLSelectElement).value).toBe('none');
+    fireEvent.change(ratingSelects[2]!, { target: { value: 'good' } });
+    await waitFor(() => expect((document.querySelectorAll('.clashes select')[2] as HTMLSelectElement).value).toBe('good'));
+  });
+
+  it('remembers the choices when the app is opened again', async () => {
+    await open();
+    await waitFor(() => expect(document.documentElement.dataset.ready).toBe('true'));
+    fireEvent.change(document.querySelector('[data-start-select="B"]')!, { target: { value: '3' } });
+    await waitFor(() => expect((document.querySelector('[data-start-select="B"]') as HTMLSelectElement).value).toBe('3'));
+    cleanup();
+    await closeDatabase();
+    await open();
+    // The app shows at once with the defaults, then applies what was stored.
+    await waitFor(() => expect((document.querySelector('[data-start-select="B"]') as HTMLSelectElement).value).toBe('3'));
+  });
+
+  it('writes the credit to Mazzanti and Bregoli in the About page, with the article and video links', async () => {
+    await open();
+    fireEvent.click(document.querySelector('[data-nav="info"]')!);
+    const credit = await screen.findByText(/Davide Mazzanti/);
+    expect(credit.textContent).toMatch(/Giulio Bregoli/);
+    expect(credit.textContent).toMatch(/non hanno partecipato/);
+    const hrefs = [...document.querySelectorAll('a')].map((a) => a.getAttribute('href'));
+    expect(hrefs).toContain('https://dal15al25.gazzetta.it/2017/09/27/la-lavagnetta-magica-di-mazzanti/');
+    expect(hrefs).toContain('https://www.youtube.com/watch?v=2zjC1N8WP1A');
+  });
+
+  it('switches to English', async () => {
+    await open();
+    fireEvent.click(document.querySelector('summary')!);
+    fireEvent.change(screen.getAllByRole('combobox').find((s) => (s as HTMLSelectElement).value === 'it')!, { target: { value: 'en' } });
+    await waitFor(() => expect(screen.getByText('Phase 1 of 12')).toBeTruthy());
+  });
+});
+
+describe('the inner hexagon turns instead of jumping', () => {
+  type Call = { frames: Array<{ transform: string }>; options: { duration: number } };
+  const calls: Call[] = [];
+  beforeEach(() => {
+    calls.length = 0;
+    (Element.prototype as unknown as { animate: unknown }).animate = function (frames: Call['frames'], options: Call['options']) { calls.push({ frames, options }); return {}; };
+  });
+  afterEach(() => { delete (Element.prototype as unknown as { animate?: unknown }).animate; });
+
+  const angle = (c: Call): number => Number(/rotate\((-?[\d.]+)deg\)/.exec(c.frames[0]!.transform)![1]);
+
+  it('does not animate when the wheel opens, animates a turn by one position and ends at rest', async () => {
+    await open();
+    expect(calls).toHaveLength(0);
+    fireEvent.click(document.querySelector('[data-turn="forward"]')!);
+    await waitFor(() => expect(calls).toHaveLength(1));
+    expect(calls[0]!.frames[1]!.transform).toBe('rotate(0deg)');
+    expect(Math.abs(angle(calls[0]!))).toBe(60);
+    expect(calls[0]!.options.duration).toBeGreaterThan(100);
+    fireEvent.click(document.querySelector('[data-turn="back"]')!);
+    await waitFor(() => expect(calls).toHaveLength(2));
+    expect(angle(calls[1]!)).toBe(-angle(calls[0]!)); // the other way round
+  });
+
+  it('animates the one that turns: the start of the opponent does not turn the inner hexagon', async () => {
+    await open();
+    fireEvent.change(document.querySelector('[data-start-select="B"]')!, { target: { value: '3' } });
+    await waitFor(() => expect(document.querySelector('[data-start-select="B"]')).toBeTruthy());
+    // changing the opponent start moves the alignment too (the outer one is fixed): a turn is shown for the inner group
+    expect(calls.every((c) => Math.abs(angle(c)) <= 180)).toBe(true);
+  });
+
+  it('does not animate with "No animations"', async () => {
+    await open();
+    fireEvent.click(screen.getByRole('button', { name: 'Accessibilità e aspetto' }));
+    fireEvent.click(screen.getByLabelText('Niente animazioni'));
+    fireEvent.click(document.querySelector('[data-turn="forward"]')!);
+    await new Promise((r) => setTimeout(r, 50));
+    expect(calls).toHaveLength(0);
+  });
+});

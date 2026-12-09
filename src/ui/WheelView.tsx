@@ -1,0 +1,203 @@
+// SPDX-FileCopyrightText: 2026 Maurizio Napolitano <maurizio.napolitano@gmail.com>
+// SPDX-License-Identifier: AGPL-3.0-or-later
+import { useLayoutEffect, useMemo, useRef, useState } from 'react';
+import type { KeyboardEvent, PointerEvent as ReactPointerEvent } from 'react';
+import { phasesOf } from '../core/clash/phases';
+import type { MatchupStart } from '../core/clash/phases';
+import { ROTATION_INDEXES, setterPositionOfRotation } from '../core/rotation/types';
+import type { RotationIndex } from '../core/rotation/types';
+import { sceneToSvg } from '../render/svg';
+import { alignmentOf, turnInner } from '../render/wheel/geometry';
+import { INNER_RADIUS, WHEEL_SCENE_SIZE, buildWheelScene } from '../render/wheel/scene';
+
+/** Duration of the turn of the inner hexagon, in ms. */
+export const TURN_MS = 380;
+import { useApp } from './app-state';
+import { PhaseCourt } from './PhaseCourt';
+import { TacticalTable } from './TacticalTable';
+
+const DEFAULT_START: MatchupStart = { ra0: 0, rb0: 0, aServesFirst: true };
+/** Below this turn a press on the wheel is a tap, not a drag. */
+const DRAG_THRESHOLD = 12;
+
+interface Drag { pointerId: number; startAngle: number; base: MatchupStart; steps: number; moved: boolean }
+
+/** Angle of a point around the centre, clockwise from the top, in degrees. */
+const angleOf = (x: number, y: number): number => (Math.atan2(x, -y) * 180) / Math.PI;
+
+export function WheelView() {
+  const { settings, update, t } = useApp();
+  const [selectedPhase, setSelectedPhase] = useState(0);
+  const [live, setLive] = useState<MatchupStart | null>(null);
+  const drag = useRef<Drag | null>(null);
+  const suppressClick = useRef(false);
+  const stage = useRef<HTMLDivElement>(null);
+
+  const start = live ?? settings.wheel;
+  const phases = useMemo(() => phasesOf(start.ra0, start.rb0, start.aServesFirst), [start.ra0, start.rb0, start.aServesFirst]);
+  const alignment = useMemo(() => alignmentOf(start), [start]);
+  const phase = phases[selectedPhase] ?? phases[0]!;
+
+  const svg = useMemo(() => sceneToSvg(buildWheelScene({
+    start,
+    selectedPhase,
+    palette: settings.palette,
+    structureLabel: (structure) => t(structure === 'ATT2' ? 'att2' : 'att3'),
+    title: t('wheelTitle'),
+    description: t('wheelDescription'),
+    phaseNumbers: true,
+  }), { physicalSize: false }), [start, selectedPhase, settings.palette, t]);
+
+  // The inner hexagon turns to its new place instead of jumping (not with "no animations", nor where the browser cannot animate).
+  const lastOffset = useRef<number | null>(null);
+  useLayoutEffect(() => {
+    const previous = lastOffset.current;
+    lastOffset.current = alignment.offset;
+    if (previous === null || previous === alignment.offset || settings.still) return;
+    const inner = stage.current?.querySelector<SVGGElement>('[data-wheel-part="inner"]');
+    if (!inner || typeof inner.animate !== 'function') return;
+    let from = (previous - alignment.offset) * 30;
+    from = ((((from + 180) % 360) + 360) % 360) - 180;
+    inner.style.transformOrigin = `${WHEEL_SCENE_SIZE.width / 2}px ${WHEEL_SCENE_SIZE.height / 2}px`;
+    inner.animate([{ transform: `rotate(${from}deg)` }, { transform: 'rotate(0deg)' }], { duration: TURN_MS, easing: 'cubic-bezier(.2,.7,.2,1)' });
+  }, [alignment.offset, settings.still]);
+
+  const setStart = (next: MatchupStart) => { update({ wheel: next }); setSelectedPhase(0); };
+  const turn = (steps: number) => setStart(turnInner(settings.wheel, steps));
+  const reset = () => setStart(DEFAULT_START);
+
+  /** Point of the pointer in the coordinates of the drawing, relative to the centre of the wheel. */
+  const toWheel = (event: { clientX: number; clientY: number }): { x: number; y: number } => {
+    const rect = stage.current!.getBoundingClientRect();
+    const scale = WHEEL_SCENE_SIZE.width / rect.width;
+    return { x: (event.clientX - rect.left) * scale - WHEEL_SCENE_SIZE.width / 2, y: (event.clientY - rect.top) * scale - WHEEL_SCENE_SIZE.height / 2 };
+  };
+
+  const onPointerDown = (event: ReactPointerEvent<HTMLDivElement>) => {
+    const point = toWheel(event);
+    if (Math.hypot(point.x, point.y) > INNER_RADIUS) return; // only the inner hexagon is turned
+    drag.current = { pointerId: event.pointerId, startAngle: angleOf(point.x, point.y), base: settings.wheel, steps: 0, moved: false };
+    stage.current!.setPointerCapture?.(event.pointerId);
+  };
+  const onPointerMove = (event: ReactPointerEvent<HTMLDivElement>) => {
+    const current = drag.current;
+    if (!current || current.pointerId !== event.pointerId) return;
+    const point = toWheel(event);
+    let delta = angleOf(point.x, point.y) - current.startAngle;
+    delta = ((((delta + 180) % 360) + 360) % 360) - 180;
+    if (Math.abs(delta) > DRAG_THRESHOLD) current.moved = true;
+    const steps = Math.round(delta / 60);
+    if (current.moved && steps !== current.steps) {
+      current.steps = steps;
+      setLive(turnInner(current.base, steps)); // follows the finger one step at a time
+    }
+  };
+  const endDrag = (commit: boolean) => {
+    const current = drag.current;
+    drag.current = null;
+    if (!current) return;
+    if (current.moved) {
+      suppressClick.current = true;
+      window.setTimeout(() => { suppressClick.current = false; }, 0);
+      if (commit && current.steps !== 0) setStart(turnInner(current.base, current.steps));
+    }
+    setLive(null);
+  };
+
+  const onClick = (event: React.MouseEvent<HTMLDivElement>) => {
+    if (suppressClick.current) return;
+    const group = (event.target as Element).closest?.('[data-slot]');
+    const slot = group ? Number(group.getAttribute('data-slot')) : NaN;
+    const index = alignment.phaseSlots.indexOf(slot);
+    if (index >= 0) setSelectedPhase(index);
+  };
+
+  const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    switch (event.key) {
+      case 'ArrowRight': case 'ArrowUp': event.preventDefault(); turn(1); break;
+      case 'ArrowLeft': case 'ArrowDown': event.preventDefault(); turn(-1); break;
+      case 'Home': event.preventDefault(); reset(); break;
+      case 'PageDown': event.preventDefault(); setSelectedPhase((selectedPhase + 1) % 12); break;
+      case 'PageUp': event.preventDefault(); setSelectedPhase((selectedPhase + 11) % 12); break;
+      default:
+    }
+  };
+
+  const [side, setSide] = useState<'court' | 'table'>('court');
+  const rotationOptions = (team: 'ra0' | 'rb0') => ROTATION_INDEXES.map((r) => <option key={`${team}${r}`} value={r}>{t('rotation', { n: setterPositionOfRotation(r) })}</option>);
+  const kindText = phase.aServes ? t('phaseOwnServes') : t('phaseOwnReceives');
+
+  return (
+    <div className="wheel-view">
+      <section className="card" aria-labelledby="wheel-title" data-view="wheel">
+        <h2 id="wheel-title">{t('wheelTitle')}</h2>
+        <div className="controls">
+          <label>{t('startOwn')}
+            <select value={settings.wheel.ra0} onChange={(e) => setStart({ ...settings.wheel, ra0: Number(e.target.value) as RotationIndex })} data-start-select="A">{rotationOptions('ra0')}</select>
+          </label>
+          <label>{t('startOpponent')}
+            <select value={settings.wheel.rb0} onChange={(e) => setStart({ ...settings.wheel, rb0: Number(e.target.value) as RotationIndex })} data-start-select="B">{rotationOptions('rb0')}</select>
+          </label>
+          <div role="group" aria-label={t('firstServe')} className="segmented">
+            <button type="button" aria-pressed={settings.wheel.aServesFirst} onClick={() => setStart({ ...settings.wheel, aServesFirst: true })} data-first-serve="A">{t('firstServeOwn')}</button>
+            <button type="button" aria-pressed={!settings.wheel.aServesFirst} onClick={() => setStart({ ...settings.wheel, aServesFirst: false })} data-first-serve="B">{t('firstServeOpponent')}</button>
+          </div>
+        </div>
+
+        <div
+          className="wheel-stage"
+          ref={stage}
+          tabIndex={0}
+          role="group"
+          aria-label={`${t('wheelTitle')}. ${t('wheelHelp')}`}
+          onPointerDown={onPointerDown}
+          onPointerMove={onPointerMove}
+          onPointerUp={() => endDrag(true)}
+          onPointerCancel={() => endDrag(false)}
+          onClick={onClick}
+          onKeyDown={onKeyDown}
+          // The string comes from our own renderer, which escapes every text it is given.
+          dangerouslySetInnerHTML={{ __html: svg }}
+        />
+
+        <div className="buttons">
+          <button type="button" onClick={() => turn(-1)} data-turn="back" aria-label={t('turnBack')}>{'↺'}<span className="visually-hidden">{t('turnBack')}</span></button>
+          <button type="button" onClick={() => turn(1)} data-turn="forward" aria-label={t('turnForward')}>{'↻'}<span className="visually-hidden">{t('turnForward')}</span></button>
+          <button type="button" onClick={reset} data-reset="true">{t('reset')}</button>
+        </div>
+        <p className="muted">{t('wheelHelp')}</p>
+
+        <div className="phase-nav">
+          <button type="button" onClick={() => setSelectedPhase((selectedPhase + 11) % 12)} aria-label={t('phasePrev')} data-phase-nav="previous">{'←'}</button>
+          <div aria-live="polite" data-phase-summary="true">
+            <p><strong>{t('phaseCounter', { n: selectedPhase + 1, total: 12 })}</strong></p>
+            <p>{t('phaseTitle', { own: `${t('ownTeam')} ${phase.A.code}`, opponent: `${t('opponentTeam')} ${phase.B.code}` })}</p>
+            <p>{kindText}</p>
+            <p data-structures={`${phase.A.structure}-${phase.B.structure}`}>{`${phase.A.structure} / ${phase.B.structure}: ${t(`clash_${phase.clash}` as never)}`}</p>
+          </div>
+          <button type="button" onClick={() => setSelectedPhase((selectedPhase + 1) % 12)} aria-label={t('phaseNext')} data-phase-nav="next">{'→'}</button>
+        </div>
+      </section>
+
+      <div className="wheel-side">
+        <div role="tablist" aria-label={t('wheelSideTabs')} className="subtabs">
+          <button type="button" role="tab" id="ws-court" aria-selected={side === 'court'} aria-pressed={side === 'court'} aria-controls="ws-court-panel" data-tab="court" onClick={() => setSide('court')}>{t('phaseCourtTitle')}</button>
+          <button type="button" role="tab" id="ws-table" aria-selected={side === 'table'} aria-pressed={side === 'table'} aria-controls="ws-table-panel" data-tab="tactical-table" onClick={() => setSide('table')}>{t('tableTitle')}</button>
+        </div>
+        <div role="tabpanel" id="ws-court-panel" aria-labelledby="ws-court" hidden={side !== 'court'}>
+          <PhaseCourt ownSetter={phase.A.setterPosition} oppSetter={phase.B.setterPosition} ownServes={phase.aServes} />
+        </div>
+        <div role="tabpanel" id="ws-table-panel" aria-labelledby="ws-table" hidden={side !== 'table'}>
+          <TacticalTable
+            phases={phases}
+            selectedPhase={selectedPhase}
+            onSelectPhase={setSelectedPhase}
+            ratings={settings.ratings}
+            onRate={(clash, rating) => update({ ratings: { ...settings.ratings, [clash]: rating } })}
+            t={t}
+          />
+        </div>
+      </div>
+    </div>
+  );
+}

@@ -1,0 +1,29 @@
+// SPDX-FileCopyrightText: 2026 Maurizio Napolitano <maurizio.napolitano@gmail.com>
+// SPDX-License-Identifier: AGPL-3.0-or-later
+import { APP_ID, APP_VERSION, LICENSE_NAME, LICENSE_URL, MAZZANTI_ARTICLE_URL, MAZZANTI_VIDEO_URL, OPENVOLLEYSCOUT_URL, PAYPAL_DONATION_URL, RELEASES_URL, SOURCE_REPOSITORY } from '../config';
+import { useApp } from './app-state';
+
+export function InfoView() {
+  const { t } = useApp();
+  const link = (href: string, text: string) => <a href={href} target="_blank" rel="noopener noreferrer">{text}</a>;
+  return (
+    <section className="card" aria-labelledby="info-title" data-view="info">
+      <h2 id="info-title">{t('infoTitle')}</h2>
+      <dl>
+        <dt>{t('infoVersion')}</dt><dd data-app-version="true">{APP_VERSION} ({APP_ID})</dd>
+        <dt>{t('infoLicense')}</dt><dd>{link(LICENSE_URL, LICENSE_NAME)}</dd>
+        <dt>{t('infoSource')}</dt><dd>{link(SOURCE_REPOSITORY, SOURCE_REPOSITORY)} - {link(RELEASES_URL, 'Releases')}</dd>
+      </dl>
+      <p>{t('infoLocal')}</p>
+      <p className="muted">{t('infoUpdates')}</p>
+      <h3>{t('infoCreditsTitle')}</h3>
+      <p data-credit="mazzanti">{t('infoCreditsMazzanti')}</p>
+      <ul>
+        <li>{link(MAZZANTI_ARTICLE_URL, t('infoCreditsArticle'))}</li>
+        <li>{link(MAZZANTI_VIDEO_URL, t('infoCreditsVideo'))}</li>
+      </ul>
+      <p>{t('infoCreditsOvs')} {link(OPENVOLLEYSCOUT_URL, 'OpenVolleyScout')}</p>
+      <p>{link(PAYPAL_DONATION_URL, t('infoDonate'))}</p>
+    </section>
+  );
+}

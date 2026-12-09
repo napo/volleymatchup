@@ -1,0 +1,153 @@
+// SPDX-FileCopyrightText: 2026 Maurizio Napolitano <maurizio.napolitano@gmail.com>
+// SPDX-License-Identifier: AGPL-3.0-or-later
+import { PDFDict, PDFDocument, PDFName } from 'pdf-lib';
+import { describe, expect, it } from 'vitest';
+import { scenesToPdf } from '../../pdf/pdf';
+import { translator } from '../../i18n/messages';
+import type { Node, Scene } from '../scene';
+import { sceneToSvg } from '../svg';
+import { WHEEL_SLICES } from '../wheel/geometry';
+import { buildWheelScene } from '../wheel/scene';
+import { A4, SCALE_BAR_MM, buildBoardScenes, buildInnerPage, buildOuterPage } from './board';
+
+const t = translator('it');
+const label = (s: 'ATT2' | 'ATT3') => t(s === 'ATT2' ? 'att2' : 'att3');
+
+function walk(nodes: readonly Node[], visit: (node: Node) => void): void {
+  for (const node of nodes) { visit(node); if (node.kind === 'group') walk(node.children, visit); }
+}
+const collect = (scene: Scene): Node[] => { const all: Node[] = []; walk(scene.children, (n) => all.push(n)); return all; };
+
+/** Slice groups of one hexagon: code, rotation, structure, by team. */
+function slices(scene: Scene, team: 'A' | 'B') {
+  return collect(scene)
+    .filter((n) => n.kind === 'group' && !n.name.startsWith('Mini') && n.attrs?.['data-slice'] !== undefined && n.attrs['data-team'] === team)
+    .map((n) => (n as Extract<Node, { kind: 'group' }>).attrs!)
+    .map((a) => ({ code: String(a['data-slice']), rotation: Number(a['data-rotation']), structure: String(a['data-structure']) }))
+    .sort((x, y) => x.code.localeCompare(y.code));
+}
+
+describe('digital wheel and printable board come from one definition', () => {
+  const wheel = buildWheelScene({ start: { ra0: 0, rb0: 0, aServesFirst: true }, structureLabel: label });
+  const expected = WHEEL_SLICES.map((s) => ({ code: s.code, rotation: s.setterPosition, structure: s.structure })).sort((x, y) => x.code.localeCompare(y.code));
+
+  it('has the same 12 slices (code, setter position, ATT2/ATT3) on screen, on page 1 (outer) and on page 2 (inner)', () => {
+    expect(slices(wheel, 'B')).toEqual(expected);
+    expect(slices(wheel, 'A')).toEqual(expected);
+    expect(slices(buildOuterPage({ t }), 'B')).toEqual(expected);
+    expect(slices(buildInnerPage({ t }), 'A')).toEqual(expected);
+  });
+
+  it('writes the same labels in the drawing: B/R plus number, and ATT2/ATT3', () => {
+    const texts = (scene: Scene) => collect(scene).filter((n) => n.kind === 'text').map((n) => (n as Extract<Node, { kind: 'text' }>).text);
+    for (const scene of [buildOuterPage({ t }), buildInnerPage({ t })]) {
+      const all = texts(scene);
+      for (const slice of WHEEL_SLICES) expect(all).toContain(slice.code);
+      expect(all).toContain('ATT2');
+      expect(all).toContain('ATT3');
+    }
+  });
+
+  it('draws the same slice geometry for the printed hexagon and the wheel (outer: identical polygons)', () => {
+    const polys = (scene: Scene, team: 'A' | 'B') => collect(scene)
+      .filter((n) => n.kind === 'group' && !n.name.startsWith('Mini') && n.attrs?.['data-team'] === team && n.attrs['data-slice'] !== undefined)
+      .map((g) => (g as Extract<Node, { kind: 'group' }>).children.find((c) => c.kind === 'poly') as Extract<Node, { kind: 'poly' }>)
+      .map((p) => p.points.map(([x, y]) => [Math.round((x - p.points[0]![0]) * 100) / 100, Math.round((y - p.points[0]![1]) * 100) / 100]));
+    expect(polys(buildOuterPage({ t }), 'B')).toEqual(polys(wheel, 'B'));
+  });
+});
+
+describe('printable board', () => {
+  it('is two A4 pages with a 50 mm scale bar and a hole mark at the centre of each hexagon', () => {
+    const [p1, p2] = buildBoardScenes({ t });
+    for (const page of [p1, p2]) { expect(page.width).toBe(A4.width); expect(page.height).toBe(A4.height); }
+    const bars = collect(p1).filter((n) => n.kind === 'line' && n.attrs?.['data-scale-mm'] !== undefined) as Array<Extract<Node, { kind: 'line' }>>;
+    expect(bars).toHaveLength(1);
+    expect(Math.abs(bars[0]!.x2 - bars[0]!.x1)).toBe(SCALE_BAR_MM);
+    for (const page of [p1, p2]) expect(collect(page).some((n) => n.kind === 'group' && n.name === 'Centre to punch')).toBe(true);
+  });
+
+  it('has the eight assembly steps and both fastener drawings on page 2', () => {
+    const names = collect(buildInnerPage({ t })).filter((n) => n.kind === 'group').map((n) => (n as Extract<Node, { kind: 'group' }>).name);
+    for (let i = 1; i <= 8; i += 1) expect(names).toContain(`Step ${i}`);
+    expect(names).toContain('Fastener closed');
+    expect(names).toContain('Fastener open');
+  });
+
+  it('states the ATT2/ATT3 meaning and the credit to Mazzanti and Bregoli without implying their approval', () => {
+    const [p1] = buildBoardScenes({ t });
+    const all = collect(p1).filter((n) => n.kind === 'text').map((n) => (n as Extract<Node, { kind: 'text' }>).text).join(' ');
+    expect(all).toContain('ATT2 = palleggiatore in prima linea');
+    expect(all).toContain('ATT3 = palleggiatore in seconda linea');
+    expect(all).toContain('Mazzanti');
+    expect(all).toContain('Bregoli');
+    expect(all).toMatch(/progetto indipendente, non affiliato/);
+  });
+
+  it('uses only greys and black in the black and white version', () => {
+    for (const scene of buildBoardScenes({ t, blackAndWhite: true })) {
+      const colors = new Set<string>();
+      walk(scene.children, (n) => {
+        for (const value of [(n as { fill?: string }).fill, (n as { stroke?: string }).stroke]) if (value) colors.add(value.toUpperCase());
+      });
+      for (const color of colors) {
+        const hex = color.replace('#', '');
+        expect(hex.slice(0, 2) === hex.slice(2, 4) && hex.slice(2, 4) === hex.slice(4, 6), `${color} is not grey`).toBe(true);
+      }
+    }
+  });
+
+  it('is available in English with the same structure', () => {
+    const en = buildBoardScenes({ t: translator('en') });
+    expect(slices(en[0], 'B')).toEqual(slices(buildOuterPage({ t }), 'B'));
+  });
+});
+
+describe('SVG export', () => {
+  const svg = sceneToSvg(buildOuterPage({ t }), { standalone: true });
+
+  it('is editable: real text, named layers, physical size, no raster image', () => {
+    expect(svg.startsWith("<?xml version='1.0'")).toBe(true);
+    expect(svg).toContain('width="210mm"');
+    expect(svg).toContain('height="297mm"');
+    expect(svg).toContain('inkscape:label="Outer hexagon S1"');
+    expect(svg).toMatch(/<text [^>]*>S1<\/text>/);
+    expect(svg).not.toContain('<image');
+    expect(svg).not.toContain('<script');
+  });
+
+  it('is well-formed XML', () => {
+    // Every opening tag is closed: a quick structural check without an XML parser.
+    const opens = (svg.match(/<g /g) ?? []).length;
+    const closes = (svg.match(/<\/g>/g) ?? []).length;
+    expect(opens).toBe(closes);
+  });
+
+  it('escapes text', () => {
+    const out = sceneToSvg({ width: 10, height: 10, children: [{ kind: 'text', x: 1, y: 1, text: 'a<b&"c"', size: 2 }] });
+    expect(out).toContain('a&lt;b&amp;&quot;c&quot;');
+  });
+});
+
+describe('PDF export', () => {
+  it('makes a vector PDF of two A4 pages, with no images', async () => {
+    const bytes = await scenesToPdf(buildBoardScenes({ t }), { title: 'test' });
+    const doc = await PDFDocument.load(bytes);
+    expect(doc.getPageCount()).toBe(2);
+    for (const page of doc.getPages()) {
+      const { width, height } = page.getSize();
+      expect(width).toBeCloseTo(595.28, 1);
+      expect(height).toBeCloseTo(841.89, 1);
+      const xobjects = page.node.Resources()?.lookup(PDFName.of('XObject'));
+      // pdf-lib may leave an empty XObject dictionary: what matters is that it holds no image.
+      expect(xobjects instanceof PDFDict ? xobjects.keys().length : 0).toBe(0);
+    }
+    expect(new TextDecoder('latin1').decode(bytes)).not.toContain('/Subtype /Image');
+  });
+
+  it('is deterministic: the same board gives the same bytes', async () => {
+    const a = await scenesToPdf(buildBoardScenes({ t }), { title: 'x' });
+    const b = await scenesToPdf(buildBoardScenes({ t }), { title: 'x' });
+    expect(Buffer.from(a).equals(Buffer.from(b))).toBe(true);
+  });
+});

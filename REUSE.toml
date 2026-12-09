@@ -1,0 +1,52 @@
+# SPDX-FileCopyrightText: 2026 Maurizio Napolitano <maurizio.napolitano@gmail.com>
+# SPDX-License-Identifier: AGPL-3.0-or-later
+
+# Licences of the files that cannot carry an SPDX header (data, lock files, images, binaries)
+# or that are generated. See https://reuse.software.
+version = 1
+SPDX-PackageName = "MatchUp"
+SPDX-PackageDownloadLocation = "https://github.com/napo/volleymatchup"
+
+# Configuration and lock files: part of the software.
+[[annotations]]
+path = [
+  "package.json",
+  "package-lock.json",
+  "tsconfig.json",
+  ".gitignore",
+  "src-tauri/Cargo.lock",
+  "src-tauri/tauri.conf.json",
+  "src-tauri/capabilities/*.json",
+]
+precedence = "aggregate"
+SPDX-FileCopyrightText = "2026 Maurizio Napolitano <maurizio.napolitano@gmail.com>"
+SPDX-License-Identifier = "AGPL-3.0-or-later"
+
+# Original graphic material of the author: the paper board that MatchUp's printable board is
+# based on (PDF and SVG). Proposed licence: CC BY 4.0, as for the other projects of the author.
+[[annotations]]
+path = ["raw_data/**"]
+precedence = "aggregate"
+SPDX-FileCopyrightText = "2026 Maurizio Napolitano <maurizio.napolitano@gmail.com>"
+SPDX-License-Identifier = "CC-BY-4.0"
+
+# Logo, favicon and app icons of MatchUp (original graphics of the author, CC BY 4.0), and the icons generated from them.
+[[annotations]]
+path = ["public/*.svg", "public/*.png", "src-tauri/app-icon.png", "src-tauri/icons/**"]
+precedence = "aggregate"
+SPDX-FileCopyrightText = "2026 Maurizio Napolitano <maurizio.napolitano@gmail.com>"
+SPDX-License-Identifier = "CC-BY-4.0"
+
+# Web app manifest (JSON cannot carry a header): part of the software.
+[[annotations]]
+path = ["public/manifest.webmanifest"]
+precedence = "aggregate"
+SPDX-FileCopyrightText = "2026 Maurizio Napolitano <maurizio.napolitano@gmail.com>"
+SPDX-License-Identifier = "AGPL-3.0-or-later"
+
+# Schemas of the data exchange contract (JSON cannot carry a header).
+[[annotations]]
+path = ["docs/schemas/**"]
+precedence = "aggregate"
+SPDX-FileCopyrightText = "2026 Maurizio Napolitano <maurizio.napolitano@gmail.com>"
+SPDX-License-Identifier = "CC-BY-4.0"

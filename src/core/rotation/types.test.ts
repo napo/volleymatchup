@@ -1,0 +1,45 @@
+// SPDX-FileCopyrightText: 2026 Maurizio Napolitano <maurizio.napolitano@gmail.com>
+// SPDX-License-Identifier: AGPL-3.0-or-later
+import { describe, expect, it } from 'vitest';
+import {
+  ROTATION_INDEXES, ROTATION_SETTER_POSITIONS, attackStructureOf, attackStructureOfRotation, facingNetPosition, netPositionOfRole,
+  nextRotation, rotationIndexFromSetterPosition, setterPositionOfRotation, shiftRotation,
+} from './types';
+import type { CourtPos, RotationIndex } from './types';
+
+describe('rotation model', () => {
+  it('advances P1 -> P6 -> P5 -> P4 -> P3 -> P2 -> P1', () => {
+    const seen: number[] = [];
+    let r: RotationIndex = 0;
+    for (let i = 0; i < 7; i += 1) { seen.push(setterPositionOfRotation(r)); r = nextRotation(r); }
+    expect(seen).toEqual([1, 6, 5, 4, 3, 2, 1]);
+  });
+
+  it('maps setter positions to indexes and back', () => {
+    for (const r of ROTATION_INDEXES) expect(rotationIndexFromSetterPosition(setterPositionOfRotation(r))).toBe(r);
+    expect(rotationIndexFromSetterPosition(7)).toBeNull();
+    expect(ROTATION_SETTER_POSITIONS).toEqual([1, 6, 5, 4, 3, 2]);
+  });
+
+  it('shifts rotations in both directions', () => {
+    expect(shiftRotation(0, -1)).toBe(5);
+    expect(shiftRotation(5, 1)).toBe(0);
+    expect(shiftRotation(2, 12)).toBe(2);
+  });
+
+  it('classifies ATT2 / ATT3 in the 5-1 from the setter position', () => {
+    const expected: Record<CourtPos, 'ATT2' | 'ATT3'> = { 1: 'ATT3', 6: 'ATT3', 5: 'ATT3', 4: 'ATT2', 3: 'ATT2', 2: 'ATT2' };
+    for (const position of [1, 2, 3, 4, 5, 6] as CourtPos[]) expect(attackStructureOf(position)).toBe(expected[position]);
+    expect(ROTATION_INDEXES.map(attackStructureOfRotation)).toEqual(['ATT3', 'ATT3', 'ATT3', 'ATT2', 'ATT2', 'ATT2']);
+  });
+
+  it('puts players at the net by role and pairs 4 with 2, 3 with 3', () => {
+    expect(netPositionOfRole('outside')).toBe(4);
+    expect(netPositionOfRole('middle')).toBe(3);
+    expect(netPositionOfRole('opposite')).toBe(2);
+    expect(netPositionOfRole('setter')).toBe(2);
+    expect(netPositionOfRole('libero')).toBeNull();
+    expect(netPositionOfRole(null)).toBeNull();
+    expect([4, 3, 2].map((p) => facingNetPosition(p as 4 | 3 | 2))).toEqual([2, 3, 4]);
+  });
+});

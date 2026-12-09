@@ -1,0 +1,30 @@
+<!--
+SPDX-FileCopyrightText: 2026 Maurizio Napolitano <maurizio.napolitano@gmail.com>
+SPDX-License-Identifier: CC-BY-4.0
+-->
+
+# Changelog
+
+## Unreleased
+
+### Added
+
+- The wheel turns with a short animation when the inner hexagon changes rotation (skipped with the "reduce motion" setting).
+- Interface colours inspired by the logo (navy, teal, orange) in the light and dark themes, on the court and on the wheel lines; the meaning colours are unchanged.
+- Tactical requests can be written as "always in front of" (coverage `always`) and with hints for serve-rotation requests.
+- Matchup wheel with the outer hexagon (opposing team) and the inner one (your team) that you can turn, with S/R slices, the setter position and ATT2/ATT3, and all 12 phases of the set visible at once.
+- Tactical table with the six rotations in serve (BP) and in receive (CP), shared with the wheel.
+- Printable board: two-page A4 vector PDF with assembly instructions, colour, colour-blind and black and white versions, plus editable SVG.
+- Teams and rosters, lineups (duplicate, libero optional), and a court drawn from the same scene as the wheel: vertical or horizontal, both teams, setter ring, six views (rotation, reception, attack, serve, block, defence).
+- The court sits beside the wheel and follows the selected phase: who serves, who receives and both rotations ("My team in P4", "Opponent in P1"); the matchups are tags on the net.
+- Demo squads from the OpenVolleyScout demo match: Hollywood Blockers (ours) against Melodic Spikers, with their first-set lineups, chosen at once when loaded.
+- Tactics section: say what you want (a player against a player, a setter at the net, ATT2/ATT3, who serves, the start), with priority, must and scope; compare the 72 starts, see the non-dominated ones, the conflicts between requests and an explanation of each start. Tactical only, no statistics; the final choice stays yours.
+- Standard reception and defence schemes, custom schemes you draw by dragging and save in the local archive, positional-fault check for reception (FIVB 2025-2028).
+- Net matchups after the exchange of roles (4 against 2, 3 against 3, 2 against 4), derived from roles, with the opponent faced by a selected player highlighted. Works with roles only, without a team.
+- Statistics section (optional): import `.json`, a share string or URL (`matchup-rotations` v1) or a Referto Volley `.zrv` archive, or type the rally counts; check what was read before using it; the 12 starts estimated with the OpenVolleyScout engine (set win estimate, worst/best case over the opponent starts, reliability and sample). Without data it says so and the rest works.
+- Criteria tab in Tactics: the starts by my requests, by the data, best compromise (weights you set) or most robust (worst case over the opponent starts), with both axes in their own columns, non-dominated starts, and an explanation of where a start is best and where another does better.
+- Phase weighting by expected visits (optional, needs the data of both teams); uncertainty of the set win estimate (10th-90th percentile and share of simulations where a start beats the first of the table); players check of a `.zrv` archive; CSV of the criteria table.
+- MatchUp logo (light and dark), favicon, PWA manifest and icons, Tauri app icons; the application colour is now the logo navy (light theme) and teal (dark theme).
+- Header like VolleyReport: Documentation link, FAQ (11 questions, closed answers), accessibility menu (theme, text size, wheel colours, no animations; also follows the system) and language; wraps on phones.
+- Tactics screen in four tabs (Teams, Requests, Comparison, Chosen start).
+- Italian and English, light, dark and high contrast themes, text size, offline use.

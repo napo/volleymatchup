@@ -1,0 +1,39 @@
+# SPDX-FileCopyrightText: 2026 Maurizio Napolitano <maurizio.napolitano@gmail.com>
+# SPDX-License-Identifier: AGPL-3.0-or-later
+
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      # Action pins as in VolleyReportXLS (same SHAs), checked there.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - name: Licence of every file (REUSE)
+        uses: fsfe/reuse-action@676e2d560c9a403aa252096d99fcab3e1132b0f5 # v6
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Same version in every file
+        run: node scripts/check-version.mjs
+      - name: Licences of the dependencies
+        run: npm run check:licenses
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build
+      - name: Standard printable board (PDF and SVG), as for a release
+        run: npm run wheel:pdf -- dist-assets
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: matchup-board
+          path: dist-assets/

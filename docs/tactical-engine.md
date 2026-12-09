@@ -1,0 +1,80 @@
+<!--
+SPDX-FileCopyrightText: 2026 Maurizio Napolitano <maurizio.napolitano@gmail.com>
+SPDX-License-Identifier: CC-BY-4.0
+-->
+
+# Tactical engine (Phase 3)
+
+Section **Tactics** ("Quale tattica vuoi adottare?"). It compares the 72 theoretical starts with what the coach asks for. It uses **geometry only**: the 12 phases, the lineups and the net matchups. It uses no statistics (Phase 4) and it never decides: the final choice is the coach's.
+
+Code: `src/core/tactics/` (pure TypeScript), `src/storage/tactics.ts`, `src/ui/TacticsView.tsx`.
+
+## Requests (intents)
+
+Plain data records. Every request has a preference (**want** or **avoid**), a priority (1 high, 2 medium, 3 low), a **must** flag, a **scope** (the whole cycle of 12 phases, or only the first N phases) and a free note.
+
+| Kind | What it says | Needs a lineup |
+|---|---|---|
+| `matchup` | my player against their player at the net (after the exchange of roles) | yes, both |
+| `setterAtNet` | my or their setter blocks, optionally facing a named hitter | only to name the hitter |
+| `structure` | my and/or their ATT2/ATT3 | no |
+| `serve` | a player serves, optionally against given rotations of the other team | yes (the server's team) |
+| `start` | my setter starts in given positions, and/or who serves first | no |
+
+A request about a player that is the libero, is not in the lineup, or has no lineup, is **not measurable**: the reason is shown (never dropped) and it takes no part in the index or in the comparison.
+
+## Measure
+
+For a start, a request is measured on the phases of its scope. In each phase the situation either holds or not; all phases weigh the same (without data the real frequency of a phase is unknown; Phase 4 will weight them by the expected visits).
+
+- `count` = phases where it holds; `scoped` = phases looked at.
+- **want**: met when `count > 0`; fraction = `count / scoped`.
+- **avoid**: met when `count = 0`; fraction = `1 - count / scoped`.
+- A `start` request is one yes/no for the start itself.
+
+Net matchups come from the roles: the front row stands at 4 (outside hitter), 3 (middle), 2 (opposite or setter); 4 faces 2, 3 faces 3, 2 faces 4. The server is the player of position 1. See `docs/matchup-model.md`.
+
+**Tactical index** (0 to 100) = weighted mean of the fractions of the measurable requests, with the weights of the priorities (default 3, 2, 1, editable). It says how much of what was asked is met. **It is not a probability of winning.** The weights never change whether a request is met.
+
+## Alternatives
+
+An alternative is a starting rotation of mine plus who serves first (12 of them). The opponent start is either **known** (one opponent start considered) or **unknown** (all six considered): then the table shows the mean, the worst and the best index, so the coach also sees the robust choice. Together they cover the 72 starts.
+
+- A start that does not meet a **must** stays in the table, at the bottom and marked, with how many opponent starts fail. Nothing is dropped silently.
+- **Non-dominated** (Pareto): no other alternative that meets the musts is at least as good on every request and better on one. Compared on the mean fractions.
+- A request that gives the same value to every alternative is reported as **neutral**: it cannot decide anything. For example "my ATT3" over the whole cycle is always 6 phases of 12, whatever the start; only a scope of the first phases tells the starts apart.
+
+## Compatibility
+
+Over all the starts allowed by the filters the engine reports: requests no start can meet, pairs no start can meet together, and musts that cannot all be met together. Contradictions are shown, not resolved.
+
+## Explanation
+
+For the chosen start: the players in the six positions, how many requests it meets, for which it is the best, where another start does better (and by how many points), which requests are neutral or not measurable, which must it misses, whether it is non-dominated, and the phases where each situation happens. Learned coach preferences ("you often preferred...") come in Phase 5.
+
+## Free notes
+
+Notes are stored and shown, never interpreted. If an automatic reading of sentences is ever added, it will be shown for confirmation and never applied silently.
+
+## Not in this phase
+
+"My best server against their weakest reception" and "avoid their best serving turn in my weakest rotation" need statistics: in Phase 4 the weakest and the best come from the data; for now the coach names the rotations by hand. The tactical-only criterion is one of the criteria of Phase 4 (tactics, statistics, compromise, robust, history).
+
+## Combined criteria (Phase 4)
+
+`src/core/combined/combine.ts`, shown in the Tactics screen, tab "Criteria". The tactical index (from the coach's requests) and the estimated set win probability (from the data, see [statistical-engine.md](statistical-engine.md)) are kept in **separate columns**; the four criteria the coach can sort by are:
+
+1. by my requests (the tactical index);
+2. by the data (the set win estimate);
+3. best compromise: weighted mean of the two axes, each rescaled to 0..100 across the starts under comparison (0 = worst of those, 100 = best);
+4. most robust: the same weighted mean on the **worst case** over the possible opponent starts (equal to the compromise when the opponent start is known).
+
+Rules:
+
+- The weights of the compromise are the coach's (0 to 5 each, default 1 and 1). With the weight of one axis at 0 the compromise follows the other axis exactly.
+- The rescaling says the position among the starts compared, not a probability. If an axis does not tell the starts apart, it counts 0.5 for all.
+- A start that misses a mandatory request stays at the bottom for every criterion, even if its numbers are the best.
+- Missing axis, missing criterion: with no data for both teams the data and the criteria that use them are "not available"; with no measurable request the same for the tactical ones. Nothing is filled in.
+- Non-dominated: no other start (among those that meet every must) is at least as good on both raw axes and better on one. Only when both axes exist.
+- The explanation of a start gives its rank for each criterion, the criteria it is best for, where another start does better, a warning when the sample is thin, and that the final choice is the coach's.
+- Not done: a criterion based on the coach's past choices (Phase 5).

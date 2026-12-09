@@ -1,0 +1,130 @@
+// SPDX-FileCopyrightText: 2026 Maurizio Napolitano <maurizio.napolitano@gmail.com>
+// SPDX-License-Identifier: AGPL-3.0-or-later
+import { useEffect, useMemo, useState } from 'react';
+import { combine, CRITERIA, DEFAULT_CRITERIA_WEIGHTS, ranksOf, sortBy, type CombinedRow, type Criterion } from '../core/combined/combine';
+import { setterPositionOfRotation } from '../core/rotation/types';
+import { estimateStarts, hasStats, teamStatsFromData } from '../core/stats/profile';
+import type { Candidate, Filter } from '../core/tactics/evaluate';
+import { toCsv } from '../exchange/csv';
+import { downloadBytes } from '../platform/download';
+import { STATS_ENGINE_VERSION } from '../core/stats/profile';
+import { loadStats, type StatsByTeam } from '../storage/stats';
+import { useApp } from './app-state';
+import { useNav } from './nav';
+import { useRoster } from './roster-state';
+
+const pct = (v: number | null): string => (v === null ? '-' : `${Math.round(v * 100)}%`);
+const key = (r: { ra0: number; aServesFirst: boolean }): string => `${r.ra0}-${r.aServesFirst}`;
+
+/** The starts judged by several criteria at once: the coach's requests, the data, a compromise and the worst case. */
+export function CriteriaPanel({ candidates, hasIntents, filter }: { candidates: Candidate[]; hasIntents: boolean; filter: Filter }) {
+  const { t } = useApp();
+  const roster = useRoster();
+  const go = useNav();
+  const [stats, setStats] = useState<StatsByTeam>({});
+  const [criterion, setCriterion] = useState<Criterion>('compromise');
+  const [wT, setWT] = useState(DEFAULT_CRITERIA_WEIGHTS.tactics);
+  const [wS, setWS] = useState(DEFAULT_CRITERIA_WEIGHTS.stats);
+  const [chosen, setChosen] = useState<string | null>(null);
+  useEffect(() => { let c = false; void loadStats().then((s) => { if (!c) setStats(s); }); return () => { c = true; }; }, []);
+
+  const A = stats[roster.pick.ownTeamId] ? teamStatsFromData(stats[roster.pick.ownTeamId]!.data) : null;
+  const B = stats[roster.pick.oppTeamId] ? teamStatsFromData(stats[roster.pick.oppTeamId]!.data) : null;
+  const haveStats = hasStats(A) && hasStats(B);
+  const statRows = useMemo(
+    () => (hasStats(A) && hasStats(B) ? estimateStarts(A, B, filter.oppStart, filter.firstServe === 'both' ? 'both' : filter.firstServe === 'own') : null),
+    [A, B, filter],
+  );
+  const rows = useMemo(() => sortBy(combine(candidates, statRows, { tactics: wT, stats: wS }, hasIntents), criterion), [candidates, statRows, wT, wS, hasIntents, criterion]);
+  const selected: CombinedRow | undefined = rows.find((r) => key(r) === chosen) ?? rows[0];
+  const startText = (r: CombinedRow): string => t('startText', { n: setterPositionOfRotation(r.ra0), who: r.aServesFirst ? t('firstOwn') : t('firstOpp') });
+  const needsBoth = criterion === 'compromise' || criterion === 'robust';
+  const unavailable = rows.length > 0 && rows.every((r) => r.values[criterion] === null);
+
+  const exportCsv = (): void => {
+    const header = ['start_setter_position', 'first_serve', 'tactical_index', 'set_win_estimate', 'reliability', 'min_rallies', 'compromise_0_100', 'worst_case_0_100', 'musts_missed_against_opponent_starts', 'non_dominated', 'sort_criterion', 'weight_requests', 'weight_data', 'engine_version'];
+    const body = rows.map((r) => [
+      setterPositionOfRotation(r.ra0), r.aServesFirst ? 'own' : 'opponent', r.tactical, r.statWin === null ? null : Math.round(r.statWin * 10000) / 10000, r.reliability, r.minRallies,
+      r.values.compromise === null ? null : Math.round(r.values.compromise * 100), r.values.robust === null ? null : Math.round(r.values.robust * 100),
+      r.mandatoryFailures, r.nonDominated, criterion, wT, wS, STATS_ENGINE_VERSION,
+    ]);
+    downloadBytes('matchup-criteria.csv', toCsv(header, body), 'text/csv');
+  };
+  const lines = (r: CombinedRow): string[] => {
+    const out: string[] = [];
+    const ranks = ranksOf(rows, r);
+    const best = CRITERIA.filter((c) => ranks.find((x) => x.criterion === c)?.rank === 1 && r.values[c] !== null);
+    if (!r.allowed) out.push(t('cr.mustFail', { n: r.mandatoryFailures }));
+    for (const x of ranks) {
+      out.push(x.rank === null ? t('cr.rankNone', { name: t(`cr.c.${x.criterion}`) }) : t('cr.rank', { name: t(`cr.c.${x.criterion}`), rank: x.rank, of: x.of }));
+    }
+    if (best.length) out.push(t('cr.bestFor', { list: best.map((c) => t(`cr.c.${c}`)).join(', ') }));
+    for (const c of CRITERIA) {
+      const mine = ranks.find((x) => x.criterion === c);
+      if (!mine || mine.rank === null || mine.rank === 1) continue;
+      const top = sortBy(rows, c)[0]!;
+      if (top.allowed && (top.values[c] ?? -1) > (mine.value ?? 0)) out.push(t('cr.betterElsewhere', { name: t(`cr.c.${c}`), start: startText(top) }));
+    }
+    if (r.reliability === 'low') out.push(t('cr.lowSample', { n: r.minRallies ?? 0 }));
+    if (r.nonDominated === false) out.push(t('cr.dominated'));
+    if (r.nonDominated === true) out.push(t('cr.nonDominated'));
+    return out;
+  };
+
+  return (
+    <section className="card" data-view="criteria">
+      <h2>{t('cr.title')}</h2>
+      <p className="muted">{t('cr.intro')}</p>
+      <div role="group" aria-label={t('cr.pick')} className="buttons">
+        {CRITERIA.map((c) => <button key={c} type="button" aria-pressed={criterion === c} onClick={() => setCriterion(c)}>{t(`cr.c.${c}`)}</button>)}
+      </div>
+      <p className="muted">{t(`cr.help.${criterion}`)}</p>
+      {needsBoth && (
+        <div className="controls">
+          <label>{t('cr.wTactics')}
+            <select value={wT} onChange={(e) => setWT(Number(e.target.value))}>{[0, 1, 2, 3, 4, 5].map((n) => <option key={n} value={n}>{n}</option>)}</select>
+          </label>
+          <label>{t('cr.wStats')}
+            <select value={wS} onChange={(e) => setWS(Number(e.target.value))}>{[0, 1, 2, 3, 4, 5].map((n) => <option key={n} value={n}>{n}</option>)}</select>
+          </label>
+        </div>
+      )}
+      {!haveStats && <p>{t('cr.noStats')} <button type="button" onClick={() => go('stats')}>{t('navStats')}</button></p>}
+      {!hasIntents && <p>{t('cr.noIntents')}</p>}
+      {unavailable ? <p role="status">{t('cr.unavailable')}</p> : (
+        <div className="table-wrap">
+          <table className="starts" data-table="criteria">
+            <thead><tr>
+              <th scope="col">{t('colStart')}</th>
+              <th scope="col">{t('cr.col.tactics')}</th><th scope="col">{t('cr.col.stats')}</th><th scope="col">{t('st.reliability')}</th>
+              <th scope="col">{t('cr.c.compromise')}</th><th scope="col">{t('cr.c.robust')}</th><th scope="col">{t('cr.col.must')}</th><th scope="col">{t('cr.col.nd')}</th>
+            </tr></thead>
+            <tbody>
+              {rows.map((r) => (
+                <tr key={key(r)} data-start={key(r)} className={`${selected && key(r) === key(selected) ? 'is-selected ' : ''}${r.allowed ? '' : 'not-allowed'}`}>
+                  <th scope="row"><button type="button" aria-pressed={selected ? key(r) === key(selected) : false} onClick={() => setChosen(key(r))}>{startText(r)}</button></th>
+                  <td>{r.tactical === null ? t('notMeasurable') : r.tactical}</td>
+                  <td>{pct(r.statWin)}</td>
+                  <td>{r.reliability ? t(`st.rel.${r.reliability}`) : '-'}</td>
+                  <td>{r.values.compromise === null ? '-' : Math.round(r.values.compromise * 100)}</td>
+                  <td>{r.values.robust === null ? '-' : Math.round(r.values.robust * 100)}</td>
+                  <td>{r.allowed ? t('mustNoneAsked') : t('cr.missed', { n: r.mandatoryFailures })}</td>
+                  <td>{r.nonDominated === null ? '-' : r.nonDominated ? t('yes') : t('no')}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+      <p className="muted">{t('cr.scaleNote')}</p>
+      <div className="buttons"><button type="button" onClick={exportCsv} data-download="criteria-csv">{t('cr.csv')}</button></div>
+      {selected && !unavailable && (
+        <div data-view="criteria-detail">
+          <h3>{t('cr.why', { start: startText(selected) })}</h3>
+          <ul>{lines(selected).map((l, n) => <li key={n}>{l}</li>)}</ul>
+          <p className="muted">{t('cr.final')}</p>
+        </div>
+      )}
+    </section>
+  );
+}

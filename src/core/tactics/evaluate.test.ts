@@ -1,0 +1,259 @@
+// SPDX-FileCopyrightText: 2026 Maurizio Napolitano <maurizio.napolitano@gmail.com>
+// SPDX-License-Identifier: AGPL-3.0-or-later
+import { describe, expect, it } from 'vitest';
+import { allStarts, countClashes, phasesOf } from '../clash/phases';
+import { netPairs } from '../court/netpairs';
+import { ROTATING_ROLES, roleAtPosition } from '../roles';
+import type { Role } from '../roles';
+import { ROTATION_INDEXES } from '../rotation/types';
+import { buildCandidates, checkCompatibility, evaluateStart, explainCandidate, measureIntent } from './evaluate';
+import type { TacticsContext } from './evaluate';
+import type { Intent } from './types';
+
+const roleIds = (prefix: string): Partial<Record<Role, string>> => Object.fromEntries([...ROTATING_ROLES, 'libero'].map((r) => [r, `${prefix}-${r}`]));
+const ctx: TacticsContext = { own: roleIds('m'), opp: roleIds('t') };
+const base = { preference: 'want' as const, priority: 2 as const, mandatory: false, scope: { kind: 'all' as const }, note: '' };
+let n = 0;
+const mk = <T extends Partial<Intent>>(x: T): Intent => ({ id: `i${n += 1}`, ...base, ...x }) as Intent;
+const phasesFor = (s: { ra0: 0 | 1 | 2 | 3 | 4 | 5; rb0: 0 | 1 | 2 | 3 | 4 | 5; aServesFirst: boolean }) => phasesOf(s.ra0, s.rb0, s.aServesFirst);
+
+describe('measuring the intentions on the 72 starts', () => {
+  it('a structure intention counts exactly the phases of that structural configuration', () => {
+    const i = mk({ kind: 'structure', mine: 'ATT3', theirs: 'ATT2' });
+    for (const s of allStarts()) {
+      expect(measureIntent(i, s, phasesFor(s), ctx).count).toBe(countClashes(phasesFor(s)).ATT3_ATT2);
+    }
+  });
+  it('a matchup intention counts the phases where the two players meet at the net: every phase has three pairs, so all combinations add up to 36', () => {
+    for (const s of allStarts().filter((_, k) => k % 7 === 0)) {
+      let total = 0;
+      for (const a of ROTATING_ROLES) for (const b of ROTATING_ROLES) total += measureIntent(mk({ kind: 'matchup', myPlayerId: `m-${a}`, theirPlayerId: `t-${b}` }), s, phasesFor(s), ctx).count;
+      expect(total).toBe(36);
+    }
+  });
+  it('matches a hand count of the net pairs', () => {
+    const s = { ra0: 0 as const, rb0: 0 as const, aServesFirst: true };
+    const hand = phasesFor(s).filter((p) => netPairs(p.A.setterPosition, p.B.setterPosition).some((x) => x.a.role === 'outside1' && x.b.role === 'opposite')).length;
+    expect(measureIntent(mk({ kind: 'matchup', myPlayerId: 'm-outside1', theirPlayerId: 't-opposite' }), s, phasesFor(s), ctx).count).toBe(hand);
+  });
+  it('their setter at the net happens exactly in their ATT2 phases, mine in my ATT2 phases', () => {
+    for (const s of allStarts()) {
+      const ph = phasesFor(s);
+      expect(measureIntent(mk({ kind: 'setterAtNet', side: 'opp', facingPlayerId: null }), s, ph, ctx).count).toBe(ph.filter((p) => p.B.structure === 'ATT2').length);
+      expect(measureIntent(mk({ kind: 'setterAtNet', side: 'own', facingPlayerId: null }), s, ph, ctx).count).toBe(ph.filter((p) => p.A.structure === 'ATT2').length);
+    }
+  });
+  it('their setter at the net faces my outside hitter: the setter blocks in 2, in front of the outside hitter in 4', () => {
+    // A setter at the net is always in 2 and faces the outside hitter in 4 of the other team.
+    for (const s of allStarts().filter((_, k) => k % 5 === 0)) {
+      const ph = phasesFor(s);
+      const outside = measureIntent(mk({ kind: 'setterAtNet', side: 'opp', facingPlayerId: 'm-outside1' }), s, ph, ctx).count + measureIntent(mk({ kind: 'setterAtNet', side: 'opp', facingPlayerId: 'm-outside2' }), s, ph, ctx).count;
+      expect(outside).toBe(ph.filter((p) => p.B.structure === 'ATT2').length);
+    }
+  });
+  it('every service phase has one server: the six players serve a total of 6 times per cycle', () => {
+    for (const s of allStarts().filter((_, k) => k % 5 === 0)) {
+      const ph = phasesFor(s);
+      const own = ROTATING_ROLES.reduce((acc, r) => acc + measureIntent(mk({ kind: 'serve', side: 'own', playerId: `m-${r}`, otherRotations: [] }), s, ph, ctx).count, 0);
+      const opp = ROTATING_ROLES.reduce((acc, r) => acc + measureIntent(mk({ kind: 'serve', side: 'opp', playerId: `t-${r}`, otherRotations: [] }), s, ph, ctx).count, 0);
+      expect([own, opp]).toEqual([6, 6]);
+    }
+  });
+  it('my server against a given rotation of theirs: only the phases where they are in that rotation count', () => {
+    const s = { ra0: 0 as const, rb0: 0 as const, aServesFirst: true };
+    const ph = phasesFor(s);
+    const all = measureIntent(mk({ kind: 'serve', side: 'own', playerId: 'm-setter', otherRotations: [] }), s, ph, ctx);
+    const some = measureIntent(mk({ kind: 'serve', side: 'own', playerId: 'm-setter', otherRotations: [4] }), s, ph, ctx);
+    expect(some.count).toBeLessThanOrEqual(all.count);
+    for (const idx of some.holds) expect(ph[idx]!.B.setterPosition).toBe(4);
+  });
+  it('a scope on the first phases only looks at them', () => {
+    const s = { ra0: 0 as const, rb0: 0 as const, aServesFirst: true };
+    const r = measureIntent(mk({ kind: 'structure', mine: 'ATT3', theirs: null, scope: { kind: 'first', phases: 4 } }), s, phasesFor(s), ctx);
+    expect(r.scoped).toBe(4);
+    expect(Math.max(...r.holds, 0)).toBeLessThan(4);
+  });
+  it('a start intention holds for the right setter position and first serve', () => {
+    const i = mk({ kind: 'start', myPositions: [1], firstServe: 'own' });
+    for (const s of allStarts()) expect(measureIntent(i, s, phasesFor(s), ctx).met).toBe(s.ra0 === 0 && s.aServesFirst);
+  });
+  it('avoid is the opposite of want: the fractions add up to 1', () => {
+    for (const s of allStarts().filter((_, k) => k % 9 === 0)) {
+      const w = measureIntent(mk({ kind: 'structure', mine: 'ATT3', theirs: null }), s, phasesFor(s), ctx);
+      const a = measureIntent(mk({ kind: 'structure', mine: 'ATT3', theirs: null, preference: 'avoid' }), s, phasesFor(s), ctx);
+      expect((w.fraction ?? 0) + (a.fraction ?? 0)).toBeCloseTo(1);
+    }
+  });
+});
+
+describe('missing data', () => {
+  const s = { ra0: 0 as const, rb0: 0 as const, aServesFirst: true };
+  it('says why an intention cannot be measured, and it takes no part in the index', () => {
+    const noOpp = measureIntent(mk({ kind: 'matchup', myPlayerId: 'm-outside1', theirPlayerId: 't-opposite' }), s, phasesFor(s), { own: ctx.own, opp: null });
+    expect(noOpp).toMatchObject({ resolved: false, reason: 'oppLineupMissing', met: null, fraction: null });
+    expect(measureIntent(mk({ kind: 'serve', side: 'own', playerId: 'm-libero', otherRotations: [] }), s, phasesFor(s), ctx).reason).toBe('playerIsLibero');
+    expect(measureIntent(mk({ kind: 'serve', side: 'own', playerId: 'nobody', otherRotations: [] }), s, phasesFor(s), ctx).reason).toBe('playerNotInLineup');
+    expect(measureIntent(mk({ kind: 'setterAtNet', side: 'own', facingPlayerId: 't-outside1' }), s, phasesFor(s), { own: ctx.own, opp: null }).reason).toBe('oppLineupMissing');
+    // a setter at the net needs no lineup when no hitter is named
+    expect(measureIntent(mk({ kind: 'setterAtNet', side: 'own', facingPlayerId: null }), s, phasesFor(s), { own: null, opp: null }).resolved).toBe(true);
+  });
+  it('works with no intention and with no lineup at all: structure and start intentions need none', () => {
+    expect(evaluateStart(s, [], { own: null, opp: null })).toMatchObject({ score: null, allowed: true });
+    const e = evaluateStart(s, [mk({ kind: 'structure', mine: 'ATT3', theirs: null })], { own: null, opp: null });
+    expect(e.score).not.toBeNull();
+  });
+  it('an intention that cannot be measured does not make a start fail a must', () => {
+    const e = evaluateStart(s, [mk({ kind: 'matchup', myPlayerId: 'x', theirPlayerId: 'y', mandatory: true })], { own: null, opp: null });
+    expect(e.allowed).toBe(true);
+    expect(e.items[0]!.resolved).toBe(false);
+  });
+});
+
+describe('alternatives', () => {
+  const intents = [mk({ kind: 'structure', mine: 'ATT3', theirs: 'ATT2', priority: 1 }), mk({ kind: 'setterAtNet', side: 'opp', facingPlayerId: null, priority: 3 })];
+  it('with the opponent start unknown the six starts of the opponent are all considered', () => {
+    const c = buildCandidates(intents, ctx, { oppStart: null, firstServe: 'both' });
+    expect(c).toHaveLength(12);
+    for (const x of c) { expect(x.evals).toHaveLength(6); expect(x.worst!).toBeLessThanOrEqual(x.score! + 1e-9); expect(x.best!).toBeGreaterThanOrEqual(x.score! - 1e-9); }
+  });
+  it('with the opponent start known only that one is looked at', () => {
+    const c = buildCandidates(intents, ctx, { oppStart: 2, firstServe: 'own' });
+    expect(c).toHaveLength(6);
+    for (const x of c) expect(x.evals.map((e) => e.start.rb0)).toEqual([2]);
+  });
+  it('covers all the 72 starts when nothing is known', () => {
+    const c = buildCandidates(intents, ctx, { oppStart: null, firstServe: 'both' });
+    expect(new Set(c.flatMap((x) => x.evals.map((e) => `${e.start.ra0}${e.start.rb0}${e.start.aServesFirst}`))).size).toBe(72);
+  });
+  it('keeps the starts that do not meet a must in the table, marked, never dropped', () => {
+    const musts = [mk({ kind: 'structure', mine: 'ATT3', theirs: 'ATT3', mandatory: true, scope: { kind: 'first', phases: 1 } })];
+    const c = buildCandidates(musts, ctx, { oppStart: 0, firstServe: 'both' });
+    expect(c).toHaveLength(12);
+    expect(c.some((x) => !x.allowed)).toBe(true);
+    expect(c.some((x) => x.allowed)).toBe(true);
+  });
+  it('marks the non-dominated alternatives: at least one, and none is beaten on every intention', () => {
+    const c = buildCandidates(intents, ctx, { oppStart: null, firstServe: 'both' });
+    const nd = c.filter((x) => x.nonDominated);
+    expect(nd.length).toBeGreaterThan(0);
+    for (const a of nd) for (const b of c) {
+      const geq = a.fractions.every((f, k) => Math.round(b.fractions[k]! * 1000) >= Math.round(f! * 1000));
+      const gt = a.fractions.some((f, k) => Math.round(b.fractions[k]! * 1000) > Math.round(f! * 1000));
+      expect(geq && gt).toBe(false);
+    }
+  });
+  it('the weights change the index but never whether an intention is met', () => {
+    const a = buildCandidates(intents, ctx, { oppStart: 0, firstServe: 'own' }, { 1: 5, 2: 2, 3: 1 });
+    const b = buildCandidates(intents, ctx, { oppStart: 0, firstServe: 'own' }, { 1: 1, 2: 2, 3: 5 });
+    expect(a.map((x) => x.metIn)).toEqual(b.map((x) => x.metIn));
+    expect(a.map((x) => x.score)).not.toEqual(b.map((x) => x.score));
+  });
+  it('explains an alternative: what it meets, what it does not, where another does better', () => {
+    const c = buildCandidates(intents, ctx, { oppStart: 0, firstServe: 'both' });
+    const worst = [...c].sort((x, y) => (x.score ?? 0) - (y.score ?? 0))[0]!;
+    const e = explainCandidate(worst, c, intents);
+    expect(e.met.length + e.unmet.length + e.unresolved.length).toBe(intents.length);
+    expect(e.neutral.length).toBeLessThan(intents.length);
+    expect(e.worseFor.length).toBeGreaterThan(0);
+    for (const w of e.worseFor) expect(w.gap).toBeGreaterThan(0);
+  });
+});
+
+describe('compatibility', () => {
+  it('reports opposite requests as incompatible, and musts that cannot all be met', () => {
+    const first = { kind: 'first' as const, phases: 1 };
+    const a = mk({ kind: 'structure', mine: 'ATT3', theirs: null, mandatory: true, scope: first });
+    const b = mk({ kind: 'structure', mine: 'ATT3', theirs: null, preference: 'avoid', mandatory: true, scope: first });
+    const r = checkCompatibility([a, b], ctx, { oppStart: null, firstServe: 'both' });
+    expect(r.incompatiblePairs).toEqual([[a.id, b.id]]);
+    expect(r.mandatoryConflict).toEqual([a.id, b.id]);
+  });
+  it('a structure intention over the whole cycle cannot tell the starts apart: it is neutral, and it is said', () => {
+    const whole = mk({ kind: 'structure', mine: 'ATT3', theirs: null });
+    const all = buildCandidates([whole], ctx, { oppStart: null, firstServe: 'both' });
+    expect(explainCandidate(all[0]!, all, [whole]).neutral).toEqual([whole.id]);
+    // and the opposite request is never met by any start
+    const avoid = mk({ kind: 'structure', mine: 'ATT3', theirs: null, preference: 'avoid' });
+    expect(checkCompatibility([avoid], ctx, { oppStart: null, firstServe: 'both' }).impossible).toEqual([avoid.id]);
+  });
+  it('reports a request that no start can meet', () => {
+    const impossible = mk({ kind: 'start', myPositions: [1], firstServe: 'own', mandatory: false });
+    const second = mk({ kind: 'start', myPositions: [2], firstServe: null });
+    const r = checkCompatibility([impossible, second], ctx, { oppStart: null, firstServe: 'opp' });
+    expect(r.impossible).toEqual([impossible.id]);
+  });
+  it('has no conflict when the requests fit together', () => {
+    const r = checkCompatibility([mk({ kind: 'structure', mine: 'ATT3', theirs: null, mandatory: true }), mk({ kind: 'start', myPositions: [1], firstServe: 'own' })], ctx, { oppStart: null, firstServe: 'both' });
+    expect(r.incompatiblePairs).toEqual([]);
+    expect(r.mandatoryConflict).toEqual([]);
+  });
+});
+
+it('uses the six rotations of the own team', () => { expect(ROTATION_INDEXES).toHaveLength(6); });
+
+describe('weighting the phases by expected visits', () => {
+  const s0 = { ra0: 0 as const, rb0: 0 as const, aServesFirst: true };
+  const intent = mk({ kind: 'structure', mine: 'ATT3', theirs: 'ATT2' });
+  const phases = phasesFor(s0);
+  const hit = measureIntent(intent, s0, phases, ctx).holds;
+  it('equal weights give exactly the unweighted share', () => {
+    const r = measureIntent(intent, s0, phases, { ...ctx, phaseWeight: () => Array(12).fill(3) });
+    expect(r.fraction).toBeCloseTo(hit.length / 12, 10);
+  });
+  it('puts more weight where the situation happens often: the share follows the visits', () => {
+    const w = Array(12).fill(1); for (const i of hit) w[i] = 5;
+    const r = measureIntent(intent, s0, phases, { ...ctx, phaseWeight: () => w });
+    expect(r.weighted).toBe(true);
+    expect(r.fraction).toBeCloseTo((hit.length * 5) / (hit.length * 5 + (12 - hit.length)), 10);
+    expect(r.fraction!).toBeGreaterThan(hit.length / 12);
+    expect(r.count).toBe(hit.length); // the raw count does not change
+  });
+  it('an avoid request is the complement of the weighted share', () => {
+    const w = Array.from({ length: 12 }, (_, i) => i + 1);
+    const want = measureIntent(intent, s0, phases, { ...ctx, phaseWeight: () => w }).fraction!;
+    const avoid = measureIntent({ ...intent, preference: 'avoid' } as Intent, s0, phases, { ...ctx, phaseWeight: () => w }).fraction!;
+    expect(want + avoid).toBeCloseTo(1, 10);
+  });
+  it('weights all zero in the scope, or none given, fall back to equal phases and say so by not marking it weighted', () => {
+    const zero = measureIntent(intent, s0, phases, { ...ctx, phaseWeight: () => Array(12).fill(0) });
+    expect(zero.weighted).toBeUndefined();
+    expect(zero.fraction).toBeCloseTo(hit.length / 12, 10);
+    expect(measureIntent(intent, s0, phases, { ...ctx, phaseWeight: () => null }).weighted).toBeUndefined();
+  });
+  it('a scope of the first phases only weighs those phases', () => {
+    const first = mk({ kind: 'structure', mine: 'ATT3', theirs: 'ATT2', scope: { kind: 'first', phases: 4 } });
+    const w = Array(12).fill(0); w[0] = 1; w[1] = 3;
+    const r = measureIntent(first, s0, phases, { ...ctx, phaseWeight: () => w });
+    const inScope = measureIntent(first, s0, phases, ctx).holds;
+    expect(r.fraction).toBeCloseTo(inScope.reduce((a, i) => a + w[i]!, 0) / 4, 10);
+  });
+});
+
+
+describe('"always" and the serve against a rotation', () => {
+  const s0 = { ra0: 0 as const, rb0: 0 as const, aServesFirst: true };
+  it('"always" is met only when the situation holds in every phase of the scope', () => {
+    const some = mk({ kind: 'structure', mine: 'ATT3', theirs: null });
+    const always = mk({ kind: 'structure', mine: 'ATT3', theirs: null, coverage: 'always' });
+    const rs = measureIntent(some, s0, phasesFor(s0), ctx), ra = measureIntent(always, s0, phasesFor(s0), ctx);
+    expect(rs.met).toBe(true);
+    expect(ra.met).toBe(false); // ATT3 holds in 6 of 12 phases
+    expect(ra.fraction).toBe(rs.fraction);
+    // a scope of one phase: it holds there or it does not
+    const one = mk({ kind: 'structure', mine: 'ATT3', theirs: null, coverage: 'always', scope: { kind: 'first', phases: 1 } });
+    expect(measureIntent(one, s0, phasesFor(s0), ctx).met).toBe(true);
+  });
+  it('"always" does not change an avoid request', () => {
+    const avoid = mk({ kind: 'structure', mine: 'ATT3', theirs: null, preference: 'avoid', coverage: 'always' });
+    expect(measureIntent(avoid, s0, phasesFor(s0), ctx).met).toBe(false);
+  });
+  it('"my #7 serves when their setter is in P3": counts the serving phases where he is in P1 and their setter is in P3', () => {
+    for (const s of allStarts().filter((_, k) => k % 5 === 0)) {
+      const i = mk({ kind: 'serve', side: 'own', playerId: 'm-opposite', otherRotations: [3] });
+      const phases = phasesFor(s);
+      const expected = phases.filter((p) => p.aServes && p.B.setterPosition === 3 && ROLE_AT_P1(p.A.setterPosition) === 'opposite').length;
+      expect(measureIntent(i, s, phases, ctx).count).toBe(expected);
+    }
+  });
+});
+const ROLE_AT_P1 = (setterPosition: 1 | 2 | 3 | 4 | 5 | 6): Role => roleAtPosition(1, setterPosition);

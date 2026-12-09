@@ -1,0 +1,32 @@
+// SPDX-FileCopyrightText: 2026 Maurizio Napolitano <maurizio.napolitano@gmail.com>
+// SPDX-License-Identifier: AGPL-3.0-or-later
+//
+// Colours of the wheel. The colour of an S slice identifies the ROTATION; it never carries the
+// tactical meaning (that is in the text: B/R, the setter position, ATT2/ATT3).
+
+export type PaletteName = 'neutral' | 'classic' | 'mono';
+
+export interface WheelPalette {
+  /** Fill of the S slice of each rotation index (0 = P1 ... 5 = P2). R slices are always `receive`. */
+  rotation: readonly [string, string, string, string, string, string];
+  receive: string;
+  ink: string;
+  muted: string;
+  line: string;
+  accent: string;
+  paper: string;
+}
+
+const BASE = { receive: '#FFFFFF', ink: '#19242c', muted: '#4b5a65', line: '#163b59', accent: '#163b59', paper: '#FFFFFF' } as const;
+
+export const PALETTES: Record<PaletteName, WheelPalette> = {
+  // Default. Colours that only say WHICH rotation it is. They avoid the hues kept for the evaluation
+  // of a matchup (favourable: teal-green, unfavourable: orange-red, see docs/colors.md), so that when
+  // those are painted on the wheel (from data or from the coach's requests) they cannot be mistaken
+  // for a rotation colour. Blue, violet, yellow, sand and grey differ in lightness as well as hue.
+  neutral: { ...BASE, rotation: ['#BFDDF5', '#A3B8EC', '#D3C1EE', '#F2E7A6', '#CFCFCF', '#E3D0B4'] },
+  // The pastel colours of the author's paper board (they include reds and greens).
+  classic: { ...BASE, rotation: ['#F3A5A6', '#AFC9F2', '#D6B9EE', '#A7D3BF', '#F8D38B', '#C4DDA0'] },
+  // Steps of grey for black and white printing.
+  mono: { ...BASE, rotation: ['#F0F0F0', '#E2E2E2', '#D3D3D3', '#C4C4C4', '#B5B5B5', '#A6A6A6'] },
+};

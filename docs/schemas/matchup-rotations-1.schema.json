@@ -1,0 +1,93 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/napo/volleymatchup/docs/schemas/matchup-rotations-1.schema.json",
+  "title": "MatchUp rotations exchange, version 1 (draft)",
+  "type": "object",
+  "required": ["format", "version", "source", "team", "sample", "rotations"],
+  "additionalProperties": false,
+  "properties": {
+    "format": { "const": "matchup-rotations" },
+    "version": { "const": 1 },
+    "source": {
+      "type": "object",
+      "required": ["app", "version", "exportedAt"],
+      "additionalProperties": false,
+      "properties": {
+        "app": { "type": "string", "maxLength": 80 },
+        "version": { "type": "string", "maxLength": 40 },
+        "exportedAt": { "type": "string", "format": "date-time" },
+        "url": { "type": "string", "format": "uri", "maxLength": 300 }
+      }
+    },
+    "team": {
+      "type": "object",
+      "required": ["name"],
+      "additionalProperties": false,
+      "properties": {
+        "name": { "type": "string", "maxLength": 120 },
+        "system": { "enum": ["5-1", "unknown"], "default": "5-1" }
+      }
+    },
+    "period": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": { "from": { "type": "string", "format": "date" }, "to": { "type": "string", "format": "date" } }
+    },
+    "sample": {
+      "type": "object",
+      "required": ["matches", "sets", "rallies"],
+      "additionalProperties": false,
+      "properties": {
+        "matches": { "type": "integer", "minimum": 0 },
+        "sets": { "type": "integer", "minimum": 0 },
+        "rallies": { "type": "integer", "minimum": 0, "description": "Rallies used in the counts below." },
+        "excludedRallies": { "type": "integer", "minimum": 0, "description": "Rallies left out because the rotation of the team was not known or the reconstruction was not reliable." },
+        "reconstructed": { "type": "boolean", "description": "True when the rallies were reconstructed from service-turn grids and not recorded one by one." }
+      }
+    },
+    "rotations": {
+      "type": "array",
+      "minItems": 6,
+      "maxItems": 6,
+      "description": "One entry for each setter position 1..6 (P1..P6: the court position of the setter, as in Referto Volley).",
+      "items": {
+        "type": "object",
+        "required": ["setterPosition", "bp", "cp"],
+        "additionalProperties": false,
+        "properties": {
+          "setterPosition": { "enum": [1, 2, 3, 4, 5, 6] },
+          "bp": {
+            "type": "object",
+            "required": ["rallies", "won"],
+            "additionalProperties": false,
+            "description": "The team serves. rallies = rallies played serving in this rotation; won = those won (break points). won / rallies is a rally win frequency. turns = serving turns observed (optional); points per turn is NOT a probability and is not part of this contract.",
+            "properties": { "rallies": { "type": "integer", "minimum": 0 }, "won": { "type": "integer", "minimum": 0 }, "turns": { "type": "integer", "minimum": 0 } }
+          },
+          "cp": {
+            "type": "object",
+            "required": ["rallies", "won"],
+            "additionalProperties": false,
+            "description": "The team receives (side-out, 'cambio palla'). rallies = rallies played receiving in this rotation; won = those won (side-outs).",
+            "properties": { "rallies": { "type": "integer", "minimum": 0 }, "won": { "type": "integer", "minimum": 0 } }
+          }
+        }
+      }
+    },
+    "pairings": {
+      "type": "array",
+      "description": "Optional: counts by own rotation and opponent rotation (setter positions), BP and CP apart.",
+      "items": {
+        "type": "object",
+        "required": ["own", "opponent", "bp", "cp"],
+        "additionalProperties": false,
+        "properties": {
+          "own": { "enum": [1, 2, 3, 4, 5, 6] },
+          "opponent": { "enum": [1, 2, 3, 4, 5, 6] },
+          "bp": { "$ref": "#/properties/rotations/items/properties/cp" },
+          "cp": { "$ref": "#/properties/rotations/items/properties/cp" }
+        }
+      }
+    },
+    "notes": { "type": "string", "maxLength": 1000 }
+  }
+}

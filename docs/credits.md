@@ -1,0 +1,46 @@
+<!--
+SPDX-FileCopyrightText: 2026 Maurizio Napolitano <maurizio.napolitano@gmail.com>
+SPDX-License-Identifier: CC-BY-4.0
+-->
+
+# Credits and provenance
+
+## Idea
+
+- **Davide Mazzanti**: idea of the matchup board.
+- **Giulio Bregoli**: presentation of the board, 2017 ([article](https://dal15al25.gazzetta.it/2017/09/27/la-lavagnetta-magica-di-mazzanti/), [video](https://www.youtube.com/watch?v=2zjC1N8WP1A)).
+- They did not take part in MatchUp and have not endorsed it.
+
+## Code reused from other projects
+
+| Origin | Commit / version | What | Where | Changes |
+|---|---|---|---|---|
+| OpenVolleyScout (AGPL-3.0-or-later, Maurizio Napolitano) | 9afb5997 / 0.68.2 | Rotation model and `phaseSequence` (matchup module: `types.ts`, `incastro.ts`) | `src/core/rotation/types.ts`, `src/core/clash/phases.ts` | Standalone; only the rotation part; ATT2/ATT3, structure classes and the 72 starts are new |
+| OpenVolleyScout (same) | 9afb5997 | Standard reception and defence schemes (`src/config/systems/reception-defaults.ts`, `defense-defaults.ts`) and the role order | `src/core/schemes/standard-data.ts`, `src/core/roles.ts` | Converted to a table by role, DataVolley zones dropped, roles renamed; coordinates unchanged. Provenance of the original numbers (hand-measured or taken from a third party) was not verified: check before a release |
+| OpenVolleyScout (same) | 9afb5997 | Court drawing: half-court coordinates, solid setter ring, filled/outlined teams | `src/render/court/scene.ts` | Rewritten on the MatchUp Scene; vertical and horizontal |
+| RotazioniVolley (AGPL-3.0-or-later, Maurizio Napolitano) | 2.3.0 | Positional-fault constraint pairs (FIVB rule 7.4, 2025-2028) | `src/core/schemes/faults.ts` | Rewritten on plain coordinates; its VBRotations-derived coordinates are NOT used |
+| OpenVolleyScout (same) | 9afb5997 | Demo squads: team names, jersey numbers, roles and first-set lineup of the demo match Melodic Spikers - Hollywood Blockers (`docs/melodicspikers_hollywoodblockers.dvw`) | `src/core/team/demo.ts` | Only these fields; roles renamed; fixed ids. The player names are the playful names of that demo file: demo data, not real players |
+| OpenVolleyScout (same) | 9afb5997 | Probability engine of a rally and of a set, expected visits of the 12 phases (`model/engine.ts`) and its tests; the shrinkage and reliability rules of `model/profile.ts` (`shrunkRate`, `reliabilityOf`) | `src/core/stats/engine.ts`, `engine.test.ts`, `profile.ts` | engine.ts unchanged except non-null assertions for stricter TypeScript and the import of the rotation types; the 15 OVS tests pass unchanged. The profile is rebuilt from rally counts (no match events) |
+| VolleyReportXLS (AGPL-3.0-or-later, Maurizio Napolitano) | 0.27.1 | Release architecture: version check, REUSE layout, CI | `scripts/check-version.mjs`, `REUSE.toml`, `.github/workflows/ci.yml` | Crate name, paths; new bump and licence scripts |
+
+The Phase 3 tactical engine (`src/core/tactics`) is written for MatchUp. It follows the idea of the OpenVolleyScout constraints (`model/constraints.ts`, same author): each request measured on its own, never merged into one score, with a Pareto set; no code was copied. The statistical engine was ported in Phase 4 (see the table). Each port is listed here when it is made.
+
+## Not yet used, to be checked before use
+
+- **RotazioniVolley** (AGPL-3.0-or-later since 2.3.0): its reception coordinates derive from **VBRotations** by Andy Edwards (Apache-2.0). In MatchUp the reception and defence schemes will come from the OpenVolleyScout defaults, so the VBRotations data is not needed. The position-fault constraints of RotazioniVolley are listed above.
+
+## Dependencies
+
+React, idb, pdf-lib (MIT), Tauri (MIT or Apache-2.0), Vite, Vitest, TypeScript and others, each under its own licence. `npm run check:licenses` fails on any licence that is not compatible with AGPL-3.0-or-later.
+
+## Graphics
+
+The paper board in `raw_data/` is the author's own artwork (proposed CC BY 4.0) and inspired the printable board.
+
+## Donations
+
+The voluntary donation link is the same as in the author's other projects.
+
+## Logo and icons
+
+The MatchUp logo, the compact icon and the Android icon are original graphics of the author (Maurizio Napolitano, CC-BY-4.0). Sources in `raw_data/`; the adopted copies are in `public/` (logo, dark logo, favicon, PWA icons) and `src-tauri/icons/` (generated with `tauri icon` from `src-tauri/app-icon.png`). The favicon is a simplified drawing of the same symbol (the court is left out so it stays legible at 32 px); the dark logo only changes the colours of the wordmark and the court outline. The wordmark is drawn as paths. Which typeface it comes from, and under which licence, has not been verified: to be confirmed by the author before a release.

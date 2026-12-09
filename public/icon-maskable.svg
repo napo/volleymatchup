@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256" role="img" aria-labelledby="title">
+<title id="title">MatchUp – icona compatta per app e favicon</title>
+<rect id="background" width="256" height="256" fill="#163B59"/>
+<g transform="translate(25.6 25.6) scale(.8)">
+<g id="volleyball-court">
+<rect x="64" y="23" width="128" height="210" rx="3" fill="#F2B36F" stroke="#FFFFFF" stroke-width="5"/>
+<path d="M66.5 93 H189.5 V163 H66.5Z" fill="#E59851"/>
+<path d="M66 93 H190 M66 163 H190" fill="none" stroke="#FFFFFF" stroke-width="5"/>
+<path d="M56 128 H200" stroke="#FFFFFF" stroke-width="6" stroke-linecap="round"/>
+</g><g transform="translate(51.2 51.2) scale(0.6)">
+<g id="symbol">
+<polygon points="128,18 223.26,73 223.26,183 128,238 32.74,183 32.74,73" fill="#FFFFFF"/>
+<polygon points="128,28 214.603,78 214.603,178 128,228 41.397,178 41.397,78" fill="#FFFFFF"/>
+<g id="outer-wheel" fill="none" stroke="#163B59" stroke-width="17" stroke-linecap="round" stroke-linejoin="round">
+<polyline points="138.392,34.000 214.603,78.000 214.603,178.000 138.392,222.000"/>
+<polyline points="117.608,222.000 41.397,178.000 41.397,78.000 117.608,34.000"/>
+</g>
+<polygon id="inner-wheel" points="160.000,72.574 192.000,128.000 160.000,183.426 96.000,183.426 64.000,128.000 96.000,72.574" fill="#087F76"/>
+<g id="rotation-sectors" fill="none" stroke="#FFFFFF" stroke-width="3.5" stroke-linecap="round" opacity=".8">
+<path d="M 136.500,113.278 L 155.500,80.369"/>
+<path d="M 145.000,128.000 L 183.000,128.000"/>
+<path d="M 136.500,142.722 L 155.500,175.631"/>
+<path d="M 119.500,142.722 L 100.500,175.631"/>
+<path d="M 111.000,128.000 L 73.000,128.000"/>
+<path d="M 119.500,113.278 L 100.500,80.369"/>
+</g>
+<circle id="pivot" cx="128" cy="128" r="13" fill="#FFFFFF"/>
+</g>
+</g>
+</g>
+</svg>

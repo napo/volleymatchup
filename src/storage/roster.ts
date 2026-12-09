@@ -1,0 +1,38 @@
+// SPDX-FileCopyrightText: 2026 Maurizio Napolitano <maurizio.napolitano@gmail.com>
+// SPDX-License-Identifier: AGPL-3.0-or-later
+//
+// Teams, lineups and custom schemes in IndexedDB. Deleting a team deletes its lineups. Every call
+// resolves even when storage is blocked (the UI then keeps the work in memory only).
+
+import type { CustomScheme } from '../core/schemes/schemes';
+import type { Lineup, Team } from '../core/team/team';
+import { openDatabase } from './db';
+
+async function safe<T>(fallback: T, run: () => Promise<T>): Promise<T> {
+  try { return await run(); } catch { return fallback; }
+}
+
+export const listTeams = (): Promise<Team[]> => safe([], async () => (await (await openDatabase()).getAll('teams')).sort((a, b) => a.name.localeCompare(b.name)));
+export const saveTeam = (team: Team): Promise<boolean> => safe(false, async () => { await (await openDatabase()).put('teams', { ...team, updatedAt: new Date().toISOString() }); return true; });
+
+export const listLineups = (teamId?: string): Promise<Lineup[]> => safe([], async () => {
+  const db = await openDatabase();
+  return teamId ? db.getAllFromIndex('lineups', 'byTeam', teamId) : db.getAll('lineups');
+});
+export const saveLineup = (lineup: Lineup): Promise<boolean> => safe(false, async () => { await (await openDatabase()).put('lineups', { ...lineup, updatedAt: new Date().toISOString() }); return true; });
+export const deleteLineup = (id: string): Promise<boolean> => safe(false, async () => { await (await openDatabase()).delete('lineups', id); return true; });
+
+export async function deleteTeam(id: string): Promise<boolean> {
+  return safe(false, async () => {
+    const db = await openDatabase();
+    const tx = db.transaction(['teams', 'lineups'], 'readwrite');
+    for (const key of await tx.objectStore('lineups').index('byTeam').getAllKeys(id)) await tx.objectStore('lineups').delete(key);
+    await tx.objectStore('teams').delete(id);
+    await tx.done;
+    return true;
+  });
+}
+
+export const listSchemes = (): Promise<CustomScheme[]> => safe([], async () => (await openDatabase()).getAll('schemes'));
+export const saveScheme = (scheme: CustomScheme): Promise<boolean> => safe(false, async () => { await (await openDatabase()).put('schemes', scheme); return true; });
+export const deleteScheme = (id: string): Promise<boolean> => safe(false, async () => { await (await openDatabase()).delete('schemes', id); return true; });

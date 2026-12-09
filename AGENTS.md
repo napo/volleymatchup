@@ -1,0 +1,43 @@
+<!--
+SPDX-FileCopyrightText: 2026 Maurizio Napolitano <maurizio.napolitano@gmail.com>
+SPDX-License-Identifier: CC-BY-4.0
+-->
+
+# AGENTS.md
+
+Instructions for AI coding agents working on MatchUp.
+
+## What MatchUp is
+
+A standalone, local-first app to study rotations and matchups in volleyball. It must work offline, without account, server, telemetry or external AI services. It does not depend on OpenVolleyScout, Referto Volley or any other app at run time.
+
+Guiding principle: **MatchUp does not decide for the coach. It lets the coach see, understand, compare and justify the tactical choices.**
+
+## Licences (REUSE)
+
+- Original code: `AGPL-3.0-or-later`. Documentation and original graphics: `CC-BY-4.0`.
+- Every source file starts with `SPDX-FileCopyrightText: 2026 Maurizio Napolitano <...>` and `SPDX-License-Identifier`. Files that cannot carry a header are listed in `REUSE.toml`.
+- Text of the licences in `LICENSES/`. Run `reuse lint` before a release.
+- Code or assets taken from other projects keep their own copyright and licence: add the licence text to `LICENSES/`, write the provenance (repository, commit, changes) in the file header and in `docs/credits.md`. Check compatibility with AGPL-3.0-or-later before copying and tell the maintainer about any obligation. Never copy from a source whose licence you cannot verify.
+- Do not modify the reference repositories (openvolleyscout, volleyreportxls, rotazionivolley, analisirefertogara).
+- Credit Davide Mazzanti for the idea of the matchup board and Giulio Bregoli for the 2017 presentation. Never suggest that they took part in or endorsed MatchUp.
+
+## Architecture rules
+
+- `src/core` is pure TypeScript: no React, DOM, Tauri or storage. `src/render` imports only from `src/core` and `src/i18n` types. `src/pdf` imports only from `src/render`. UI and platform code sit on top.
+- One drawing source: everything drawn (interactive wheel, SVG export, printable board, PDF) is a `Scene` built by `src/render`. Never keep a hand-drawn copy of the wheel. Never rasterize.
+- Rotation convention: index 0..5 = P1, P6, P5, P4, P3, P2. A rotation is not a court position at the net: keep rotation position and effective attack/block position separate.
+- ATT2 / ATT3 count front-row attackers in a standard 5-1 (setter in the front row = ATT2). They do not count back-row attacks. Never give ATT2 or ATT3 a positive or negative value automatically.
+- Keep observed data, estimates and the coach's subjective ratings separate and labelled. Never invent statistics. Say clearly when there is not enough data.
+- Statistics from Referto Volley (points per turn, share of BP points) are not rally win probabilities.
+
+## Style
+
+- Never use the em dash character in code, docs, UI text or tests: use a hyphen.
+- No hard-coded user text in components: use `src/i18n/messages.ts` (Italian and English; the English object must have the same keys).
+- Colour is never the only carrier of information.
+- Tests are next to the code (`*.test.ts`). Run `npm run typecheck`, `npm test`, `npm run build`, `npm run check:version` and `npm run check:licenses` before declaring work done.
+
+## Releases
+
+Never publish a release, push a tag or change the signing keys without the maintainer's explicit go-ahead. The version has one source, `package.json`; `npm run release:version` syncs the rest. Never reuse the private keys of other projects.

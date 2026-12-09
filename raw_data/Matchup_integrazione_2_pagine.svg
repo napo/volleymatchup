@@ -1,0 +1,201 @@
+<?xml version='1.0' encoding='utf-8'?>
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape" xmlns:sodipodi="http://sodipodi.sourceforge.net/DTD/sodipodi-0.dtd" width="210mm" height="297mm" viewBox="0 0 210 297" version="1.1">
+  <sodipodi:namedview id="namedview1">
+    <inkscape:page x="0" y="0" width="210" height="297" id="page1" inkscape:label="Esagono esterno" />
+    <inkscape:page x="220" y="0" width="210" height="297" id="page2" inkscape:label="Esagono interno" />
+  </sodipodi:namedview>
+  <g transform="translate(0,0)" inkscape:groupmode="layer" inkscape:label="01 - Esagono esterno" id="layer1">
+    <g inkscape:label="Intestazione">
+      <text x="12" y="13" font-family="Lato, sans-serif" font-size="3.52778" font-weight="700" text-anchor="start" fill="#4b5a65" xml:space="preserve">OPENVOLLEYSCOUT  /  MATCHUP</text>
+      <text x="198" y="13" font-family="Lato, sans-serif" font-size="3.52778" font-weight="700" text-anchor="end" fill="#4b5a65" xml:space="preserve">1 / 2</text>
+      <text x="12" y="27" font-family="Lato, sans-serif" font-size="8.81944" font-weight="700" text-anchor="start" fill="#19242c" xml:space="preserve">01  Esagono esterno</text>
+      <text x="12" y="35" font-family="Lato, sans-serif" font-size="3.88056" font-weight="400" text-anchor="start" fill="#4b5a65" xml:space="preserve">BASE FISSA  ·  Squadra avversaria</text>
+      <line x1="12" y1="41" x2="198" y2="41" stroke="#BAC2C7" stroke-width="0.25" />
+    </g>
+    <text x="105" y="52" font-family="Lato, sans-serif" font-size="3.52778" font-weight="400" text-anchor="middle" fill="#19242c" xml:space="preserve">Ritaglia lungo il contorno nero. Non ritagliare il centro.</text>
+    <g inkscape:label="Esagono - spicchi e sigle">
+      <path d="M 105,139 L 150,61.05771 L 172.5,100.02886 Z" fill="#FFFFFF" stroke="#232b32" stroke-width="0.35" />
+      <path d="M 105,139 L 172.5,100.02886 L 195,139 Z" fill="#AFC9F2" stroke="#232b32" stroke-width="0.35" />
+      <path d="M 105,139 L 195,139 L 172.5,177.97114 Z" fill="#FFFFFF" stroke="#232b32" stroke-width="0.35" />
+      <path d="M 105,139 L 172.5,177.97114 L 150,216.94229 Z" fill="#D6B9EE" stroke="#232b32" stroke-width="0.35" />
+      <path d="M 105,139 L 150,216.94229 L 105,216.94229 Z" fill="#FFFFFF" stroke="#232b32" stroke-width="0.35" />
+      <path d="M 105,139 L 105,216.94229 L 60,216.94229 Z" fill="#A7D3BF" stroke="#232b32" stroke-width="0.35" />
+      <path d="M 105,139 L 60,216.94229 L 37.5,177.97114 Z" fill="#FFFFFF" stroke="#232b32" stroke-width="0.35" />
+      <path d="M 105,139 L 37.5,177.97114 L 15,139 Z" fill="#F8D38B" stroke="#232b32" stroke-width="0.35" />
+      <path d="M 105,139 L 15,139 L 37.5,100.02886 Z" fill="#FFFFFF" stroke="#232b32" stroke-width="0.35" />
+      <path d="M 105,139 L 37.5,100.02886 L 60,61.05771 Z" fill="#C4DDA0" stroke="#232b32" stroke-width="0.35" />
+      <path d="M 105,139 L 60,61.05771 L 105,61.05771 Z" fill="#FFFFFF" stroke="#232b32" stroke-width="0.35" />
+      <path d="M 105,139 L 105,61.05771 L 150,61.05771 Z" fill="#F3A5A6" stroke="#232b32" stroke-width="0.35" />
+      <path d="M 133.5,89.63655 L 162,139 L 133.5,188.36345 L 76.5,188.36345 L 48,139 L 76.5,89.63655 Z" fill="#FFFFFF" stroke="#7A8388" stroke-width="0.25" stroke-dasharray="1.05833 1.05833" />
+      <text x="153.3661" y="93.4339" font-family="Lato, sans-serif" font-size="7.05556" font-weight="700" text-anchor="middle" fill="#19242c" xml:space="preserve">R1</text>
+      <text x="171.06933" y="124.09678" font-family="Lato, sans-serif" font-size="7.05556" font-weight="700" text-anchor="middle" fill="#19242c" xml:space="preserve">B6</text>
+      <text x="171.06933" y="159.50322" font-family="Lato, sans-serif" font-size="7.05556" font-weight="700" text-anchor="middle" fill="#19242c" xml:space="preserve">R6</text>
+      <text x="153.3661" y="190.1661" font-family="Lato, sans-serif" font-size="7.05556" font-weight="700" text-anchor="middle" fill="#19242c" xml:space="preserve">B5</text>
+      <text x="122.70322" y="207.86933" font-family="Lato, sans-serif" font-size="7.05556" font-weight="700" text-anchor="middle" fill="#19242c" xml:space="preserve">R5</text>
+      <text x="87.29678" y="207.86933" font-family="Lato, sans-serif" font-size="7.05556" font-weight="700" text-anchor="middle" fill="#19242c" xml:space="preserve">B4</text>
+      <text x="56.6339" y="190.1661" font-family="Lato, sans-serif" font-size="7.05556" font-weight="700" text-anchor="middle" fill="#19242c" xml:space="preserve">R4</text>
+      <text x="38.93067" y="159.50322" font-family="Lato, sans-serif" font-size="7.05556" font-weight="700" text-anchor="middle" fill="#19242c" xml:space="preserve">B3</text>
+      <text x="38.93067" y="124.09678" font-family="Lato, sans-serif" font-size="7.05556" font-weight="700" text-anchor="middle" fill="#19242c" xml:space="preserve">R3</text>
+      <text x="56.6339" y="93.4339" font-family="Lato, sans-serif" font-size="7.05556" font-weight="700" text-anchor="middle" fill="#19242c" xml:space="preserve">B2</text>
+      <text x="87.29678" y="75.73067" font-family="Lato, sans-serif" font-size="7.05556" font-weight="700" text-anchor="middle" fill="#19242c" xml:space="preserve">R2</text>
+      <text x="122.70322" y="75.73067" font-family="Lato, sans-serif" font-size="7.05556" font-weight="700" text-anchor="middle" fill="#19242c" xml:space="preserve">B1</text>
+      <path d="M 150,61.05771 L 195,139 L 150,216.94229 L 60,216.94229 L 15,139 L 60,61.05771 Z" fill="none" stroke="#232b32" stroke-width="0.55" />
+      <circle cx="105" cy="139" r="1.3" fill="#FFFFFF" stroke="#232b32" stroke-width="0.35" />
+      <line x1="102" y1="139" x2="108" y2="139" stroke="#232b32" stroke-width="0.25" />
+      <line x1="105" y1="142" x2="105" y2="136" stroke="#232b32" stroke-width="0.25" />
+    </g>
+    <text x="105" y="125" font-family="Lato, sans-serif" font-size="3.88056" font-weight="700" text-anchor="middle" fill="#4b5a65" xml:space="preserve">CENTRO</text>
+    <text x="105" y="151" font-family="Lato, sans-serif" font-size="3.175" font-weight="400" text-anchor="middle" fill="#4b5a65" xml:space="preserve">Sovrapponi qui</text>
+    <text x="105" y="156" font-family="Lato, sans-serif" font-size="3.175" font-weight="400" text-anchor="middle" fill="#4b5a65" xml:space="preserve">l’esagono interno</text>
+    <text x="12" y="229" font-family="Lato, sans-serif" font-size="3.52778" font-weight="700" text-anchor="start" fill="#19242c" xml:space="preserve">LEGENDA</text>
+    <text x="12" y="236" font-family="Lato, sans-serif" font-size="3.88056" font-weight="400" text-anchor="start" fill="#19242c" xml:space="preserve">B = battuta (break point)     R = ricezione (cambio palla)</text>
+    <text x="12" y="242" font-family="Lato, sans-serif" font-size="3.52778" font-weight="400" text-anchor="start" fill="#19242c" xml:space="preserve">Il numero indica il posto del palleggiatore. I colori delle B identificano le rotazioni.</text>
+    <text x="12" y="250" font-family="Lato, sans-serif" font-size="3.52778" font-weight="700" text-anchor="start" fill="#19242c" xml:space="preserve">STAMPA</text>
+    <text x="12" y="257" font-family="Lato, sans-serif" font-size="3.52778" font-weight="400" text-anchor="start" fill="#19242c" xml:space="preserve">A4, scala 100% / dimensioni effettive. Disattiva “Adatta alla pagina”.</text>
+    <g inkscape:label="Righello di controllo">
+      <line x1="12" y1="272" x2="62" y2="272" stroke="#232b32" stroke-width="0.3" />
+      <line x1="12" y1="273.6" x2="12" y2="270.4" stroke="#232b32" stroke-width="0.3" />
+      <line x1="22" y1="273.6" x2="22" y2="270.4" stroke="#232b32" stroke-width="0.3" />
+      <line x1="32" y1="273.6" x2="32" y2="270.4" stroke="#232b32" stroke-width="0.3" />
+      <line x1="42" y1="273.6" x2="42" y2="270.4" stroke="#232b32" stroke-width="0.3" />
+      <line x1="52" y1="273.6" x2="52" y2="270.4" stroke="#232b32" stroke-width="0.3" />
+      <line x1="62" y1="273.6" x2="62" y2="270.4" stroke="#232b32" stroke-width="0.3" />
+      <text x="37" y="269" font-family="Lato, sans-serif" font-size="2.82222" font-weight="400" text-anchor="middle" fill="#19242c" xml:space="preserve">50 mm - verifica la stampa</text>
+    </g>
+    <g inkscape:label="Crediti">
+      <line x1="12" y1="285" x2="198" y2="285" stroke="#BAC2C7" stroke-width="0.25" />
+      <text x="12" y="290" font-family="Lato, sans-serif" font-size="2.82222" font-weight="400" text-anchor="start" fill="#4b5a65" xml:space="preserve">Ispirato alla lavagnetta di Davide Mazzanti, illustrata da Giulio Bregoli (2017).</text>
+    </g>
+  </g>
+  <g transform="translate(220,0)" inkscape:groupmode="layer" inkscape:label="02 - Esagono interno" id="layer2">
+    <g inkscape:label="Intestazione">
+      <text x="12" y="13" font-family="Lato, sans-serif" font-size="3.52778" font-weight="700" text-anchor="start" fill="#4b5a65" xml:space="preserve">OPENVOLLEYSCOUT  /  MATCHUP</text>
+      <text x="198" y="13" font-family="Lato, sans-serif" font-size="3.52778" font-weight="700" text-anchor="end" fill="#4b5a65" xml:space="preserve">2 / 2</text>
+      <text x="12" y="27" font-family="Lato, sans-serif" font-size="8.81944" font-weight="700" text-anchor="start" fill="#19242c" xml:space="preserve">02  Esagono interno</text>
+      <text x="12" y="35" font-family="Lato, sans-serif" font-size="3.88056" font-weight="400" text-anchor="start" fill="#4b5a65" xml:space="preserve">DISCO MOBILE  ·  La nostra squadra</text>
+      <line x1="12" y1="41" x2="198" y2="41" stroke="#BAC2C7" stroke-width="0.25" />
+    </g>
+    <g inkscape:label="Esagono - spicchi e sigle">
+      <path d="M 105,97 L 133.5,47.63655 L 147.75,72.31828 Z" fill="#F3A5A6" stroke="#232b32" stroke-width="0.35" />
+      <path d="M 105,97 L 147.75,72.31828 L 162,97 Z" fill="#FFFFFF" stroke="#232b32" stroke-width="0.35" />
+      <path d="M 105,97 L 162,97 L 147.75,121.68172 Z" fill="#AFC9F2" stroke="#232b32" stroke-width="0.35" />
+      <path d="M 105,97 L 147.75,121.68172 L 133.5,146.36345 Z" fill="#FFFFFF" stroke="#232b32" stroke-width="0.35" />
+      <path d="M 105,97 L 133.5,146.36345 L 105,146.36345 Z" fill="#D6B9EE" stroke="#232b32" stroke-width="0.35" />
+      <path d="M 105,97 L 105,146.36345 L 76.5,146.36345 Z" fill="#FFFFFF" stroke="#232b32" stroke-width="0.35" />
+      <path d="M 105,97 L 76.5,146.36345 L 62.25,121.68172 Z" fill="#A7D3BF" stroke="#232b32" stroke-width="0.35" />
+      <path d="M 105,97 L 62.25,121.68172 L 48,97 Z" fill="#FFFFFF" stroke="#232b32" stroke-width="0.35" />
+      <path d="M 105,97 L 48,97 L 62.25,72.31828 Z" fill="#F8D38B" stroke="#232b32" stroke-width="0.35" />
+      <path d="M 105,97 L 62.25,72.31828 L 76.5,47.63655 Z" fill="#FFFFFF" stroke="#232b32" stroke-width="0.35" />
+      <path d="M 105,97 L 76.5,47.63655 L 105,47.63655 Z" fill="#C4DDA0" stroke="#232b32" stroke-width="0.35" />
+      <path d="M 105,97 L 105,47.63655 L 133.5,47.63655 Z" fill="#FFFFFF" stroke="#232b32" stroke-width="0.35" />
+      <text x="130.79526" y="74.00474" font-family="Lato, sans-serif" font-size="5.99722" font-weight="700" text-anchor="middle" fill="#19242c" xml:space="preserve">B1</text>
+      <text x="140.23697" y="90.35828" font-family="Lato, sans-serif" font-size="5.99722" font-weight="700" text-anchor="middle" fill="#19242c" xml:space="preserve">R1</text>
+      <text x="140.23697" y="109.24172" font-family="Lato, sans-serif" font-size="5.99722" font-weight="700" text-anchor="middle" fill="#19242c" xml:space="preserve">B6</text>
+      <text x="130.79526" y="125.59526" font-family="Lato, sans-serif" font-size="5.99722" font-weight="700" text-anchor="middle" fill="#19242c" xml:space="preserve">R6</text>
+      <text x="114.44172" y="135.03697" font-family="Lato, sans-serif" font-size="5.99722" font-weight="700" text-anchor="middle" fill="#19242c" xml:space="preserve">B5</text>
+      <text x="95.55828" y="135.03697" font-family="Lato, sans-serif" font-size="5.99722" font-weight="700" text-anchor="middle" fill="#19242c" xml:space="preserve">R5</text>
+      <text x="79.20474" y="125.59526" font-family="Lato, sans-serif" font-size="5.99722" font-weight="700" text-anchor="middle" fill="#19242c" xml:space="preserve">B4</text>
+      <text x="69.76303" y="109.24172" font-family="Lato, sans-serif" font-size="5.99722" font-weight="700" text-anchor="middle" fill="#19242c" xml:space="preserve">R4</text>
+      <text x="69.76303" y="90.35828" font-family="Lato, sans-serif" font-size="5.99722" font-weight="700" text-anchor="middle" fill="#19242c" xml:space="preserve">B3</text>
+      <text x="79.20474" y="74.00474" font-family="Lato, sans-serif" font-size="5.99722" font-weight="700" text-anchor="middle" fill="#19242c" xml:space="preserve">R3</text>
+      <text x="95.55828" y="64.56303" font-family="Lato, sans-serif" font-size="5.99722" font-weight="700" text-anchor="middle" fill="#19242c" xml:space="preserve">B2</text>
+      <text x="114.44172" y="64.56303" font-family="Lato, sans-serif" font-size="5.99722" font-weight="700" text-anchor="middle" fill="#19242c" xml:space="preserve">R2</text>
+      <path d="M 133.5,47.63655 L 162,97 L 133.5,146.36345 L 76.5,146.36345 L 48,97 L 76.5,47.63655 Z" fill="none" stroke="#232b32" stroke-width="0.55" />
+      <circle cx="105" cy="97" r="1.3" fill="#FFFFFF" stroke="#232b32" stroke-width="0.35" />
+      <line x1="102" y1="97" x2="108" y2="97" stroke="#232b32" stroke-width="0.25" />
+      <line x1="105" y1="100" x2="105" y2="94" stroke="#232b32" stroke-width="0.25" />
+    </g>
+    <text x="170" y="67" font-family="Lato, sans-serif" font-size="3.175" font-weight="700" text-anchor="start" fill="#19242c" xml:space="preserve">MATERIALE</text>
+    <text x="170" y="74" font-family="Lato, sans-serif" font-size="3.175" font-weight="400" text-anchor="start" fill="#19242c" xml:space="preserve">2 fogli A4</text>
+    <text x="170" y="79" font-family="Lato, sans-serif" font-size="3.175" font-weight="400" text-anchor="start" fill="#19242c" xml:space="preserve">Cartoncino</text>
+    <text x="170" y="84" font-family="Lato, sans-serif" font-size="3.175" font-weight="400" text-anchor="start" fill="#19242c" xml:space="preserve">Colla</text>
+    <text x="170" y="89" font-family="Lato, sans-serif" font-size="3.175" font-weight="400" text-anchor="start" fill="#19242c" xml:space="preserve">Forbici o cutter</text>
+    <text x="170" y="94" font-family="Lato, sans-serif" font-size="3.175" font-weight="400" text-anchor="start" fill="#19242c" xml:space="preserve">Fermacampione</text>
+    <text x="170" y="99" font-family="Lato, sans-serif" font-size="2.82222" font-weight="700" text-anchor="start" fill="#19242c" xml:space="preserve">15-20 mm*</text>
+    <text x="170" y="104" font-family="Lato, sans-serif" font-size="2.82222" font-weight="400" text-anchor="start" fill="#4b5a65" xml:space="preserve">Oppure: puntina</text>
+    <text x="170" y="108" font-family="Lato, sans-serif" font-size="2.61056" font-weight="400" text-anchor="start" fill="#4b5a65" xml:space="preserve">con punta nel sughero.</text>
+    <text x="170" y="115" font-family="Lato, sans-serif" font-size="2.61056" font-weight="400" text-anchor="start" fill="#4b5a65" xml:space="preserve">Taglia su un tappetino.</text>
+    <text x="170" y="119" font-family="Lato, sans-serif" font-size="2.61056" font-weight="400" text-anchor="start" fill="#4b5a65" xml:space="preserve">Cutter: solo adulti.</text>
+    <text x="170" y="128" font-family="Lato, sans-serif" font-size="2.61056" font-weight="400" text-anchor="start" fill="#4b5a65" xml:space="preserve">* Secondo lo spessore</text>
+    <text x="170" y="132" font-family="Lato, sans-serif" font-size="2.61056" font-weight="400" text-anchor="start" fill="#4b5a65" xml:space="preserve">del cartoncino.</text>
+    <text x="105" y="153" font-family="Lato, sans-serif" font-size="3.88056" font-weight="700" text-anchor="middle" fill="#19242c" xml:space="preserve">MONTAGGIO</text>
+    <g inkscape:label="Istruzioni illustrate">
+      <rect x="12" y="157" width="91" height="51" rx="2" fill="none" stroke="#BDC4C8" stroke-width=".3" />
+      <circle cx="19" cy="164" r="4" fill="#FFFFFF" stroke="#232b32" stroke-width="0.35" />
+      <text x="19" y="165.45" font-family="Lato, sans-serif" font-size="3.88056" font-weight="700" text-anchor="middle" fill="#19242c" xml:space="preserve">1</text>
+      <text x="26" y="165.5" font-family="Lato, sans-serif" font-size="3.88056" font-weight="700" text-anchor="start" fill="#19242c" xml:space="preserve">Incolla</text>
+      <path d="M 49.5,171.33975 L 54.5,180 L 49.5,188.66025 L 39.5,188.66025 L 34.5,180 L 39.5,171.33975 Z" fill="#E7EAEC" stroke="#232b32" stroke-width="0.4" />
+      <path d="M 77.5,171.33975 L 82.5,180 L 77.5,188.66025 L 67.5,188.66025 L 62.5,180 L 67.5,171.33975 Z" fill="#FFFFFF" stroke="#232b32" stroke-width="0.4" />
+      <line x1="59.5" y1="180" x2="55.5" y2="180" stroke="#232b32" stroke-width="0.5" />
+      <line x1="55.5" y1="180" x2="58.05757" y2="181.56806" stroke="#232b32" stroke-width="0.5" />
+      <line x1="55.5" y1="180" x2="58.05757" y2="178.43194" stroke="#232b32" stroke-width="0.5" />
+      <path d="M 55.5,175 L 60.5,175 L 60.5,167 L 55.5,167 Z" fill="#FFFFFF" stroke="#232b32" stroke-width="0.3" />
+      <text x="58" y="173" font-family="Lato, sans-serif" font-size="1.76389" font-weight="700" text-anchor="middle" fill="#19242c" xml:space="preserve">COLLA</text>
+      <text x="17" y="198" font-family="Lato, sans-serif" font-size="2.99861" font-weight="400" text-anchor="start" fill="#19242c" xml:space="preserve">Incolla i due fogli sul cartoncino.</text>
+      <text x="17" y="202.4" font-family="Lato, sans-serif" font-size="2.99861" font-weight="400" text-anchor="start" fill="#19242c" xml:space="preserve">Lascia asciugare bene la colla.</text>
+    </g>
+    <g inkscape:label="Istruzioni illustrate">
+      <rect x="107" y="157" width="91" height="51" rx="2" fill="none" stroke="#BDC4C8" stroke-width=".3" />
+      <circle cx="114" cy="164" r="4" fill="#FFFFFF" stroke="#232b32" stroke-width="0.35" />
+      <text x="114" y="165.45" font-family="Lato, sans-serif" font-size="3.88056" font-weight="700" text-anchor="middle" fill="#19242c" xml:space="preserve">2</text>
+      <text x="121" y="165.5" font-family="Lato, sans-serif" font-size="3.88056" font-weight="700" text-anchor="start" fill="#19242c" xml:space="preserve">Ritaglia</text>
+      <path d="M 149.5,169.6077 L 155.5,180 L 149.5,190.3923 L 137.5,190.3923 L 131.5,180 L 137.5,169.6077 Z" fill="#FFFFFF" stroke="#232b32" stroke-width="0.4" />
+      <line x1="156.5" y1="188" x2="156.5" y2="171" stroke="#68747b" stroke-width="0.35" stroke-dasharray="0.70556 0.70556" />
+      <path d="M 159.5,187 L 172.5,175 L 169.5,172 L 156.5,183 Z" fill="#E4E7E9" stroke="#232b32" stroke-width="0.4" />
+      <path d="M 156.5,183 L 153.5,186 L 159.5,187 Z" fill="#FFFFFF" stroke="#232b32" stroke-width="0.4" />
+      <text x="112" y="198" font-family="Lato, sans-serif" font-size="2.99861" font-weight="400" text-anchor="start" fill="#19242c" xml:space="preserve">Ritaglia entrambi gli esagoni.</text>
+      <text x="112" y="202.4" font-family="Lato, sans-serif" font-size="2.99861" font-weight="400" text-anchor="start" fill="#19242c" xml:space="preserve">Segui il contorno nero.</text>
+    </g>
+    <g inkscape:label="Istruzioni illustrate">
+      <rect x="12" y="212" width="91" height="51" rx="2" fill="none" stroke="#BDC4C8" stroke-width=".3" />
+      <circle cx="19" cy="219" r="4" fill="#FFFFFF" stroke="#232b32" stroke-width="0.35" />
+      <text x="19" y="220.45" font-family="Lato, sans-serif" font-size="3.88056" font-weight="700" text-anchor="middle" fill="#19242c" xml:space="preserve">3</text>
+      <text x="26" y="220.5" font-family="Lato, sans-serif" font-size="3.88056" font-weight="700" text-anchor="start" fill="#19242c" xml:space="preserve">Sovrapponi e fissa</text>
+      <path d="M 62,228.20577 L 66.5,236 L 62,243.79423 L 53,243.79423 L 48.5,236 L 53,228.20577 Z" fill="#E8EBED" stroke="#232b32" stroke-width="0.4" />
+      <path d="M 60.5,225.80385 L 63.5,231 L 60.5,236.19615 L 54.5,236.19615 L 51.5,231 L 54.5,225.80385 Z" fill="#FFFFFF" stroke="#232b32" stroke-width="0.4" />
+      <circle cx="57.5" cy="231" r="0.9" fill="#FFFFFF" stroke="#232b32" stroke-width="0.35" />
+      <line x1="57.5" y1="225" x2="57.5" y2="229" stroke="#232b32" stroke-width="0.5" />
+      <line x1="57.5" y1="229" x2="59.06806" y2="226.44243" stroke="#232b32" stroke-width="0.5" />
+      <line x1="57.5" y1="229" x2="55.93194" y2="226.44243" stroke="#232b32" stroke-width="0.5" />
+      <circle cx="57.5" cy="224" r="1.5" fill="#FFFFFF" stroke="#232b32" stroke-width="0.35" />
+      <text x="17" y="249" font-family="Lato, sans-serif" font-size="2.99861" font-weight="400" text-anchor="start" fill="#19242c" xml:space="preserve">Centra e fora i due esagoni.</text>
+      <text x="17" y="253.4" font-family="Lato, sans-serif" font-size="2.99861" font-weight="400" text-anchor="start" fill="#19242c" xml:space="preserve">Inserisci il fermacampione e apri le</text>
+      <text x="17" y="257.8" font-family="Lato, sans-serif" font-size="2.99861" font-weight="400" text-anchor="start" fill="#19242c" xml:space="preserve">linguette sul retro, senza stringere.</text>
+    </g>
+    <g inkscape:label="Istruzioni illustrate">
+      <rect x="107" y="212" width="91" height="51" rx="2" fill="none" stroke="#BDC4C8" stroke-width=".3" />
+      <circle cx="114" cy="219" r="4" fill="#FFFFFF" stroke="#232b32" stroke-width="0.35" />
+      <text x="114" y="220.45" font-family="Lato, sans-serif" font-size="3.88056" font-weight="700" text-anchor="middle" fill="#19242c" xml:space="preserve">4</text>
+      <text x="121" y="220.5" font-family="Lato, sans-serif" font-size="3.88056" font-weight="700" text-anchor="start" fill="#19242c" xml:space="preserve">Ruota e allinea</text>
+      <path d="M 158,225.47372 L 163.5,235 L 158,244.52628 L 147,244.52628 L 141.5,235 L 147,225.47372 Z" fill="#E8EBED" stroke="#232b32" stroke-width="0.4" />
+      <path d="M 156,228.93782 L 159.5,235 L 156,241.06218 L 149,241.06218 L 145.5,235 L 149,228.93782 Z" fill="#FFFFFF" stroke="#232b32" stroke-width="0.4" />
+      <circle cx="152.5" cy="235" r="0.9" fill="#FFFFFF" stroke="#232b32" stroke-width="0.35" />
+      <line x1="164.09111" y1="232.89417" x2="163.54606" y2="231.31123" stroke="#232b32" stroke-width="0.4" />
+      <line x1="163.54606" y1="231.31123" x2="162.78601" y2="229.81954" stroke="#232b32" stroke-width="0.4" />
+      <line x1="162.78601" y1="229.81954" x2="161.82575" y2="228.44816" stroke="#232b32" stroke-width="0.4" />
+      <line x1="161.82575" y1="228.44816" x2="160.68398" y2="227.22376" stroke="#232b32" stroke-width="0.4" />
+      <line x1="160.68398" y1="227.22376" x2="159.38292" y2="226.17018" stroke="#232b32" stroke-width="0.4" />
+      <line x1="159.38292" y1="226.17018" x2="157.94789" y2="225.30792" stroke="#232b32" stroke-width="0.4" />
+      <line x1="157.94789" y1="225.30792" x2="156.40682" y2="224.65378" stroke="#232b32" stroke-width="0.4" />
+      <line x1="156.40682" y1="224.65378" x2="154.78971" y2="224.22047" stroke="#232b32" stroke-width="0.4" />
+      <line x1="154.78971" y1="224.22047" x2="153.12803" y2="224.01645" stroke="#232b32" stroke-width="0.4" />
+      <line x1="153.12803" y1="224.01645" x2="151.45413" y2="224.04566" stroke="#232b32" stroke-width="0.4" />
+      <line x1="151.45413" y1="224.04566" x2="149.80059" y2="224.30756" stroke="#232b32" stroke-width="0.4" />
+      <line x1="149.80059" y1="224.30756" x2="148.19958" y2="224.79703" stroke="#232b32" stroke-width="0.4" />
+      <line x1="148.19958" y1="224.79703" x2="146.68228" y2="225.50456" stroke="#232b32" stroke-width="0.4" />
+      <line x1="146.68228" y1="225.50456" x2="145.27822" y2="226.41637" stroke="#232b32" stroke-width="0.4" />
+      <line x1="146.68228" y1="225.50456" x2="145.27822" y2="226.41637" stroke="#232b32" stroke-width="0.5" />
+      <line x1="145.27822" y1="226.41637" x2="148.27721" y2="226.33851" stroke="#232b32" stroke-width="0.5" />
+      <line x1="145.27822" y1="226.41637" x2="146.56915" y2="223.70833" stroke="#232b32" stroke-width="0.5" />
+      <text x="152.5" y="239" font-family="Lato, sans-serif" font-size="2.11667" font-weight="700" text-anchor="middle" fill="#19242c" xml:space="preserve">B1</text>
+      <text x="112" y="253" font-family="Lato, sans-serif" font-size="2.99861" font-weight="400" text-anchor="start" fill="#19242c" xml:space="preserve">Ruota di 60° alla volta. Scegli uno</text>
+      <text x="112" y="257.4" font-family="Lato, sans-serif" font-size="2.99861" font-weight="400" text-anchor="start" fill="#19242c" xml:space="preserve">spicchio B contro R per leggere l’incastro.</text>
+    </g>
+    <text x="12" y="271" font-family="Lato, sans-serif" font-size="3.28083" font-weight="700" text-anchor="start" fill="#19242c" xml:space="preserve">USO: allinea la partenza di chi batte con quella di chi riceve. Leggi in senso orario.</text>
+    <text x="12" y="277" font-family="Lato, sans-serif" font-size="3.175" font-weight="400" text-anchor="start" fill="#19242c" xml:space="preserve">Esempio: B1 nostro / R1 avversario. Passa allo spicchio successivo a ogni cambio servizio.</text>
+    <g inkscape:label="Crediti">
+      <line x1="12" y1="285" x2="198" y2="285" stroke="#BAC2C7" stroke-width="0.25" />
+      <text x="12" y="290" font-family="Lato, sans-serif" font-size="2.82222" font-weight="400" text-anchor="start" fill="#4b5a65" xml:space="preserve">Ispirato alla lavagnetta di Davide Mazzanti, illustrata da Giulio Bregoli (2017).</text>
+    </g>
+  </g>
+</svg>

@@ -1,0 +1,60 @@
+// SPDX-FileCopyrightText: 2026 Maurizio Napolitano <maurizio.napolitano@gmail.com>
+// SPDX-License-Identifier: AGPL-3.0-or-later
+import { useMemo, useState } from 'react';
+import { downloadBytes } from '../platform/download';
+import { buildBoardScenes, buildInnerPage, buildOuterPage } from '../render/print/board';
+import { sceneToSvg } from '../render/svg';
+import { buildWheelScene } from '../render/wheel/scene';
+import type { PaletteName } from '../render/wheel/palette';
+import { useApp } from './app-state';
+
+const PALETTE_KEYS = { neutral: 'paletteNeutral', classic: 'paletteClassic', mono: 'paletteMono' } as const;
+
+/** "Costruisci la tua lavagna MatchUp": the printable board, built on the spot from the drawing of the wheel. */
+export function PrintView() {
+  const { settings, update, t } = useApp();
+  const [bw, setBw] = useState(false);
+  const [state, setState] = useState<'idle' | 'working' | 'error'>('idle');
+  const options = useMemo(() => ({ t, palette: settings.palette, blackAndWhite: bw }), [t, settings.palette, bw]);
+  const pages = useMemo(() => buildBoardScenes(options).map((scene) => sceneToSvg(scene, { physicalSize: false })), [options]);
+
+  const pdf = async () => {
+    setState('working');
+    try {
+      // pdf-lib is loaded only when a PDF is asked for: the first screen stays light.
+      const { scenesToPdf } = await import('../pdf/pdf');
+      const bytes = await scenesToPdf(buildBoardScenes(options), { title: t('printTitle'), subject: 'MatchUp', keywords: ['volleyball', 'matchup'] });
+      downloadBytes(`matchup-board-${settings.language}${bw ? '-bw' : ''}.pdf`, bytes, 'application/pdf');
+      setState('idle');
+    } catch {
+      setState('error');
+    }
+  };
+  const svg = (name: string, content: string) => downloadBytes(`matchup-${name}-${settings.language}.svg`, content, 'image/svg+xml');
+
+  return (
+    <section className="card" aria-labelledby="print-title" data-view="print">
+      <h2 id="print-title">{t('printTitle')}</h2>
+      <p>{t('printIntro')}</p>
+      <div className="controls">
+        <label>{t('printPalette')}
+          <select value={settings.palette} disabled={bw} onChange={(e) => update({ palette: e.target.value as PaletteName })}>
+            {(Object.keys(PALETTE_KEYS) as PaletteName[]).map((name) => <option key={name} value={name}>{t(PALETTE_KEYS[name])}</option>)}
+          </select>
+        </label>
+        <label className="check"><input type="checkbox" checked={bw} onChange={(e) => setBw(e.target.checked)} />{t('printBw')}</label>
+      </div>
+      <div className="buttons">
+        <button type="button" className="primary" onClick={() => void pdf()} disabled={state === 'working'} data-download="pdf">{state === 'working' ? t('printWorking') : t('printPdf')}</button>
+        <button type="button" onClick={() => svg('outer-hexagon', sceneToSvg(buildOuterPage(options), { standalone: true }))}>{t('printSvgOuter')}</button>
+        <button type="button" onClick={() => svg('inner-hexagon', sceneToSvg(buildInnerPage(options), { standalone: true }))}>{t('printSvgInner')}</button>
+        <button type="button" onClick={() => svg('wheel', sceneToSvg(buildWheelScene({ start: settings.wheel, palette: bw ? 'mono' : settings.palette, structureLabel: (s) => t(s === 'ATT2' ? 'att2' : 'att3'), title: t('wheelTitle'), description: t('wheelDescription') }), { standalone: true }))}>{t('printSvgWheel')}</button>
+      </div>
+      {state === 'error' && <p role="alert" className="error">{t('printError')}</p>}
+      <div className="pages">
+        {/* The strings come from our own renderer, which escapes every text it is given. */}
+        {pages.map((page, i) => <div key={i} className="page" dangerouslySetInnerHTML={{ __html: page }} />)}
+      </div>
+    </section>
+  );
+}
