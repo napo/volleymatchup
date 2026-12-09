@@ -1,6 +1,6 @@
 // SPDX-FileCopyrightText: 2026 Maurizio Napolitano <maurizio.napolitano@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import { APP_ID, APP_VERSION, LICENSE_NAME, LICENSE_URL, MAZZANTI_ARTICLE_URL, MAZZANTI_VIDEO_URL, OPENVOLLEYSCOUT_URL, PAYPAL_DONATION_URL, RELEASES_URL, SOURCE_REPOSITORY } from '../config';
+import { APP_ID, APP_VERSION, LICENSE_NAME, LICENSE_URL, MAZZANTI_ARTICLE_URL, MAZZANTI_VIDEO_URL, OPENVOLLEYSCOUT_APP_URL, OPENVOLLEYSCOUT_URL, PAYPAL_DONATION_URL, RELEASES_URL, SOURCE_REPOSITORY } from '../config';
 import { useApp } from './app-state';
 import { UpdatePanel } from './UpdatePanel';
 
@@ -24,7 +24,7 @@ export function InfoView() {
         <li>{link(MAZZANTI_ARTICLE_URL, t('infoCreditsArticle'))}</li>
         <li>{link(MAZZANTI_VIDEO_URL, t('infoCreditsVideo'))}</li>
       </ul>
-      <p>{t('infoCreditsOvs')} {link(OPENVOLLEYSCOUT_URL, 'OpenVolleyScout')}</p>
+      <p>{t('infoCreditsOvs')} {link(OPENVOLLEYSCOUT_URL, 'OpenVolleyScout')} ({link(OPENVOLLEYSCOUT_APP_URL, 'scout.volleyserve.it')})</p>
       <p>{link(PAYPAL_DONATION_URL, t('infoDonate'))}</p>
     </section>
   );

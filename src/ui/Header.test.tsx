@@ -44,6 +44,14 @@ describe('header', () => {
     expect(video.href).toContain('youtube.com');
   });
 
+  it('links the services of the author that the FAQ mentions', async () => {
+    render(<App />);
+    fireEvent.click(await screen.findByRole('button', { name: 'FAQ' }));
+    const hrefs = screen.getAllByRole('link').map((a) => (a as HTMLAnchorElement).href);
+    expect(hrefs).toContain('https://scout.volleyserve.it/');
+    expect(hrefs).toContain('https://refertogara.volleyserve.it/');
+  });
+
   it('changes theme, text size, motion and palette from the accessibility menu, keeps them, and closes with Escape', async () => {
     render(<App />);
     const open = await screen.findByRole('button', { name: 'Accessibilità e aspetto' });

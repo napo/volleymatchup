@@ -7,6 +7,7 @@ import { translator } from '../../i18n/messages';
 import type { Node, Scene } from '../scene';
 import { sceneToSvg } from '../svg';
 import { WHEEL_SLICES } from '../wheel/geometry';
+import { frontRowLabel } from '../wheel/roles-label';
 import { buildWheelScene } from '../wheel/scene';
 import { A4, SCALE_BAR_MM, buildBoardScenes, buildInnerPage, buildOuterPage } from './board';
 
@@ -148,5 +149,28 @@ describe('PDF export', () => {
     const a = await scenesToPdf(buildBoardScenes({ t }), { title: 'x' });
     const b = await scenesToPdf(buildBoardScenes({ t }), { title: 'x' });
     expect(Buffer.from(a).equals(Buffer.from(b))).toBe(true);
+  });
+});
+
+describe('front-row roles on the wheel', () => {
+  const rolesOf = (scene: Scene, team: 'A' | 'B') =>
+    collect(scene)
+      .filter((n): n is Extract<Node, { kind: 'text' }> => n.kind === 'text' && n.attrs?.['data-front-roles'] !== undefined)
+      .map((n) => ({ position: Number(n.attrs!['data-front-roles']), text: n.text, team }));
+
+  it('writes the same roles under ATT2/ATT3 on screen, on page 1 and on page 2, from the same rule', () => {
+    const wheel = buildWheelScene({ start: { ra0: 0, rb0: 0, aServesFirst: true }, structureLabel: label, rolesLabel: frontRowLabel(t) });
+    for (const scene of [wheel, buildOuterPage({ t }), buildInnerPage({ t })]) {
+      const found = rolesOf(scene, 'A');
+      expect(found.length).toBeGreaterThanOrEqual(12);
+      for (const f of found) expect(f.text).toBe(frontRowLabel(t)(f.position as 1 | 2 | 3 | 4 | 5 | 6));
+    }
+    expect(frontRowLabel(t)(1)).toBe('O C2 S1');
+    expect(frontRowLabel(translator('en'))(1)).toBe('OPP MB2 OH1');
+  });
+
+  it('has no role text when none is asked for (the mini wheel of the instructions)', () => {
+    const wheel = buildWheelScene({ start: { ra0: 0, rb0: 0, aServesFirst: true }, structureLabel: label });
+    expect(rolesOf(wheel, 'A')).toHaveLength(0);
   });
 });

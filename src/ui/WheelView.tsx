@@ -14,6 +14,7 @@ import { INNER_RADIUS, WHEEL_SCENE_SIZE, buildWheelScene } from '../render/wheel
 export const TURN_MS = 380;
 import { useApp } from './app-state';
 import { PhaseCourt } from './PhaseCourt';
+import { frontRowLabel } from '../render/wheel/roles-label';
 import { TacticalTable } from './TacticalTable';
 
 const DEFAULT_START: MatchupStart = { ra0: 0, rb0: 0, aServesFirst: true };
@@ -43,6 +44,7 @@ export function WheelView() {
     selectedPhase,
     palette: settings.palette,
     structureLabel: (structure) => t(structure === 'ATT2' ? 'att2' : 'att3'),
+    rolesLabel: frontRowLabel(t),
     title: t('wheelTitle'),
     description: t('wheelDescription'),
     phaseNumbers: true,

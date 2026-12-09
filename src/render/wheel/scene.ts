@@ -31,6 +31,9 @@ export interface HexagonOptions {
   startSlice?: number | null;
   /** Text of the structure under the code, by structure: "ATT2" / "ATT3". */
   structureLabel: (structure: SliceSpec['structure']) => string;
+  /** Front-row roles of a rotation, written under the structure (optional: the mini wheel has none). */
+  rolesLabel?: (setterPosition: SliceSpec['setterPosition']) => string;
+  rolesSize?: number;
   /** Size of the code (B1) and of the structure text in mm. */
   codeSize: number;
   structureSize: number;
@@ -60,10 +63,13 @@ export function hexagonNode(options: HexagonOptions): Node {
     const mid = a0 + 15 + turn;
     // The two labels are one block on the same vertical, centred on the middle of the slice.
     const [px, py] = polar(cx, cy, radius * (((options.codeAt ?? 0.78) + (options.structureAt ?? 0.64)) / 2), mid);
-    const block = options.codeSize + 1 + options.structureSize;
+    const withRoles = Boolean(options.rolesLabel) && (options.rolesSize ?? 0) > 0;
+    const rolesSize = options.rolesSize ?? 0;
+    const block = options.codeSize + 1 + options.structureSize + (withRoles ? 0.8 + rolesSize : 0);
     const top = py - block / 2;
     const [tx, ty] = [px, top + options.codeSize * 0.78 - options.codeSize * 0.35];
     const [sx, sy] = [px, top + options.codeSize + 1 + options.structureSize * 0.78 - options.structureSize * 0.35];
+    const [rx, ry] = [px, top + options.codeSize + 1 + options.structureSize + 0.8 + rolesSize * 0.78];
     const fill = slice.kind === 'S' ? palette.rotation[slice.rotation] : palette.receive;
     const slot = mod12(slice.slice + (options.offset ?? 0));
     const attrs = { 'data-team': options.team, 'data-slot': slot, 'data-slice': slice.code, 'data-rotation': slice.setterPosition, 'data-structure': slice.structure };
@@ -74,6 +80,9 @@ export function hexagonNode(options: HexagonOptions): Node {
         { kind: 'text', x: round(tx), y: round(ty + options.codeSize * 0.35), text: slice.code, size: options.codeSize, anchor: 'middle', bold: true, fill: palette.ink },
         { kind: 'text', x: round(sx), y: round(sy + options.structureSize * 0.35), text: options.structureLabel(slice.structure), size: options.structureSize, anchor: 'middle', bold: true, fill: palette.muted },
       );
+      if (withRoles) {
+        parts.push({ kind: 'text', x: round(rx), y: round(ry), text: options.rolesLabel!(slice.setterPosition), size: rolesSize, anchor: 'middle', fill: palette.muted, attrs: { 'data-front-roles': slice.setterPosition } });
+      }
     }
     slices.push(group(`${options.name} ${slice.code}`, parts, attrs));
     const outline = { kind: 'poly' as const, points, stroke: palette.accent, strokeWidth: 1.1 };
@@ -91,6 +100,8 @@ export interface WheelSceneOptions {
   selectedPhase?: number | null;
   palette?: PaletteName;
   structureLabel: (structure: SliceSpec['structure']) => string;
+  /** Front-row roles under ATT2/ATT3 on every slice, when given. */
+  rolesLabel?: (setterPosition: SliceSpec['setterPosition']) => string;
   /** Accessible title and description. */
   title?: string;
   description?: string;
@@ -107,15 +118,15 @@ export function buildWheelScene(options: WheelSceneOptions): Scene {
   const cx = WHEEL_SCENE_SIZE.width / 2;
   const cy = WHEEL_SCENE_SIZE.height / 2;
   const selected = options.selectedPhase !== undefined && options.selectedPhase !== null ? alignment.phaseSlots[options.selectedPhase] ?? null : null;
-  const common = { palette, structureLabel: options.structureLabel, cx, cy };
+  const common = { palette, structureLabel: options.structureLabel, ...(options.rolesLabel ? { rolesLabel: options.rolesLabel } : {}), cx, cy };
   const outer = hexagonNode({
-    ...common, name: 'Outer', team: 'B', radius: OUTER_RADIUS, codeSize: 7, structureSize: 3.4, codeAt: 0.84, structureAt: 0.72,
+    ...common, name: 'Outer', team: 'B', radius: OUTER_RADIUS, codeSize: 7, structureSize: 3.4, rolesSize: 2.8, codeAt: 0.86, structureAt: 0.74,
     selectedSlice: selected, startSlice: alignment.startSlot,
   });
   const innerSlice = (slot: number | null): number | null => (slot === null ? null : mod12(slot - alignment.offset));
   const inner = hexagonNode({
-    ...common, name: 'Inner', team: 'A', radius: INNER_RADIUS, offset: alignment.offset, codeSize: 6, structureSize: 3,
-    codeAt: 0.76, structureAt: 0.56, selectedSlice: innerSlice(selected), startSlice: innerSlice(alignment.startSlot), edge: 0.4,
+    ...common, name: 'Inner', team: 'A', radius: INNER_RADIUS, offset: alignment.offset, codeSize: 6, structureSize: 3, rolesSize: 2.6,
+    codeAt: 0.8, structureAt: 0.6, selectedSlice: innerSlice(selected), startSlice: innerSlice(alignment.startSlot), edge: 0.4,
   });
   const children: Node[] = [{ kind: 'rect', x: 0, y: 0, width: WHEEL_SCENE_SIZE.width, height: WHEEL_SCENE_SIZE.height, fill: palette.paper }, outer, inner];
   if (options.phaseNumbers) children.push(phaseNumbers(alignment, cx, cy, palette));

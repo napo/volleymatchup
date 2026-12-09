@@ -20,6 +20,9 @@ export const PAYPAL_DONATION_URL = 'https://paypal.me/MNapolitano570';
 export const MAZZANTI_ARTICLE_URL = 'https://dal15al25.gazzetta.it/2017/09/27/la-lavagnetta-magica-di-mazzanti/';
 export const MAZZANTI_VIDEO_URL = 'https://www.youtube.com/watch?v=2zjC1N8WP1A';
 export const OPENVOLLEYSCOUT_URL = 'https://github.com/napo/openvolleyscout';
+/** Services of the same author that the app mentions. */
+export const OPENVOLLEYSCOUT_APP_URL = 'https://scout.volleyserve.it';
+export const REFERTO_VOLLEY_URL = 'https://refertogara.volleyserve.it';
 
 export function externalUrl(url: string): string | null {
   try {

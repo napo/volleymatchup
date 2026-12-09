@@ -9,6 +9,7 @@ SPDX-License-Identifier: CC-BY-4.0
 
 ### Added
 
+- The front-row roles are also written on every slice of the wheel (screen, SVG and printable hexagons), from the same rule as the tactical table. FAQ and Information link scout.volleyserve.it and refertogara.volleyserve.it.
 - Tactical table: under ATT2/ATT3 the front-row roles (position 4, 3, 2) of each rotation, in Italian (P, O, S1, S2, C1, C2) and English (SET, OPP, OH1, OH2, MB1, MB2).
 - The language is the first supported language of the browser (English when none is set or supported); the header switch uses flags, with the language name as accessible label.
 - PWA: offline service worker generated at build time (versioned cache of every build file). A new version installs in the background and waits: the page shows "Update now" and never swaps silently. Web and PWA only, not in the Tauri apps.
