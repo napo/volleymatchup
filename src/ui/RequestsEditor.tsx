@@ -152,7 +152,7 @@ export function RequestsEditor({ extra, onSelectPhase, selectedPhase }: { extra?
                     <select value={i.priority} onChange={(e) => patch({ priority: Number(e.target.value) as Priority })}><option value={1}>{t('priorityHigh')}</option><option value={2}>{t('priorityMid')}</option><option value={3}>{t('priorityLow')}</option></select>
                   </label>
                   <Switch checked={i.mandatory} onChange={(v) => patch({ mandatory: v })} label={t('intentMandatory')} yes={t('yes')} no={t('no')} />
-                  <button type="button" aria-label={t('intentDelete', { n: n + 1 })} onClick={() => change({ ...state, intents: state.intents.filter((x) => x.id !== i.id) })}>x</button>
+                  <button type="button" aria-label={t('intentDelete', { n: n + 1 })} onClick={() => change({ ...state, intents: state.intents.filter((x) => x.id !== i.id) })}>{t('intentDeleteShort')}</button>
                 </div>
               </li>
             );

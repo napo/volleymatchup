@@ -23,7 +23,7 @@ export interface WheelPalette {
   bad: string;
 }
 
-const BASE = { receive: '#FFFFFF', ink: '#19242c', muted: '#4b5a65', line: '#163b59', accent: '#163b59', selected: '#D9730D', start: '#163b59', paper: '#FFFFFF', good: '#0B6F69', bad: '#B23B08' } as const;
+const BASE = { receive: '#FFFFFF', ink: '#19242c', muted: '#4b5a65', line: '#163b59', accent: '#163b59', selected: '#D9730D', start: '#1E8E3E', paper: '#FFFFFF', good: '#0B6F69', bad: '#B23B08' } as const;
 
 export const PALETTES: Record<PaletteName, WheelPalette> = {
   // Default. Colours that only say WHICH rotation it is. They avoid the hues kept for the evaluation

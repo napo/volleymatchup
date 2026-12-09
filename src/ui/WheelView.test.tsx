@@ -247,19 +247,23 @@ describe('links between the wheel and the side views (stacked layout)', () => {
     expect(scrolled).toContain('wheel-main');
   });
 
-  it('puts the PDF export of the 12 courts next to the court of the phase, with the choice of format', async () => {
+  it('puts the PDF button next to the court of the phase and opens a window in the middle with the choice of format', async () => {
     await open();
     fireEvent.click(screen.getByRole('tab', { name: 'Campo della fase' }));
-    const panel = document.querySelector('[data-court-export]') as HTMLDetailsElement;
-    expect(panel).toBeTruthy();
-    expect(panel.querySelector('summary')?.getAttribute('aria-label')).toBe('Esporta i 12 campi in PDF');
-    // The icon sits to the right of "Mostra le descrizioni" in the same row of controls.
-    const row = panel.parentElement!;
-    expect(row.querySelector('input[type="checkbox"]')).toBeTruthy();
-    expect(row.lastElementChild).toBe(panel);
-    expect(document.querySelector('#ws-court-panel')?.contains(panel)).toBe(true);
-    fireEvent.click(panel.querySelector('summary')!);
-    expect(panel.querySelector('[data-download="courts-pdf"]')).toBeTruthy();
-    expect(panel.querySelectorAll('input[name="court-format"]')).toHaveLength(4);
+    const button = document.querySelector('[data-court-export]') as HTMLButtonElement;
+    expect(button).toBeTruthy();
+    expect(button.getAttribute('aria-haspopup')).toBe('dialog');
+    expect(button.textContent).toContain('PDF');
+    expect(document.querySelector('#ws-court-panel')?.contains(button)).toBe(true);
+    // To the right of "Mostra le descrizioni", in the same row.
+    expect(button.parentElement!.querySelector('input[type="checkbox"]')).toBeTruthy();
+    expect(button.parentElement!.lastElementChild).toBe(button);
+    expect(screen.queryByRole('dialog')).toBeNull();
+    fireEvent.click(button);
+    const dialog = screen.getByRole('dialog', { name: 'Esporta i 12 campi in PDF' });
+    expect(dialog.querySelector('[data-download="courts-pdf"]')).toBeTruthy();
+    expect(dialog.querySelectorAll('input[name="court-format"]')).toHaveLength(4);
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(screen.queryByRole('dialog')).toBeNull();
   });
 });

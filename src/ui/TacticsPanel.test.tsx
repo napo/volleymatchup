@@ -194,4 +194,16 @@ describe('the tactics on the main page', () => {
       expect(c.textContent).toContain('P' + p.B.setterPosition);
     }
   });
+
+  it('deletes a request with the word ELIMINA, not with a letter', async () => {
+    render(<App />);
+    fireEvent.click(await screen.findByRole('tab', { name: 'Tattica' }));
+    const dialog = await openEditor();
+    fireEvent.change(within(dialog).getByLabelText('La mia struttura'), { target: { value: 'ATT3' } });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Aggiungi la richiesta' }));
+    const del = await within(dialog).findByRole('button', { name: 'Elimina la richiesta 1' });
+    expect(del.textContent).toBe('ELIMINA');
+    fireEvent.click(del);
+    await waitFor(() => expect(dialog.querySelectorAll('[data-request]')).toHaveLength(0));
+  });
 });

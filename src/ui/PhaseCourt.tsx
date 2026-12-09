@@ -11,6 +11,7 @@ import { useApp } from './app-state';
 import { PhaseSentence } from './PhaseSentence';
 import { CourtPdfCard } from './CourtPdfCard';
 import { CourtStage } from './CourtStage';
+import { Modal } from './Modal';
 import { TeamPicker } from './TeamPicker';
 import { buildCourt, playerName } from './court-model';
 import type { Selection } from './court-model';
@@ -35,6 +36,7 @@ export function PhaseCourt({ ownSetter, oppSetter, ownServes, phase, onPrevious,
   const [selection, setSelection] = useState<Selection | null>(null);
   const [liberoOn, setLiberoOn] = useState(true);
   const [captions, setCaptions] = useState(true);
+  const [exportOpen, setExportOpen] = useState(false);
   const roleCode = (r: Role): string => t(`role.${r}`);
   const { own, opp } = sidesOf(roster, ownSetter, oppSetter);
   const actionLabel = (c: SchemeChoice): string => {
@@ -66,17 +68,11 @@ export function PhaseCourt({ ownSetter, oppSetter, ownServes, phase, onPrevious,
       <div className="controls">
         <label className="check"><input type="checkbox" checked={liberoOn} onChange={(e) => setLiberoOn(e.target.checked)} />{t('courtLibero')}</label>
         <label className="check"><input type="checkbox" checked={captions} onChange={(e) => setCaptions(e.target.checked)} />{t('courtCaptions')}</label>
-        {/* The export is where the courts are: the PDF with the courts of the 12 phases, in the format chosen here. */}
-        <details className="court-export" data-court-export>
-          <summary aria-label={t('courtsExport')} title={t('courtsExport')}>
-            <svg viewBox="0 0 24 30" width="22" height="27" aria-hidden="true" focusable="false">
-              <path d="M3 1h13l6 6v21H3z" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" />
-              <path d="M16 1v6h6" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" />
-              <text x="12.5" y="21" textAnchor="middle" fontSize="7.5" fontWeight="700" fill="currentColor" fontFamily="sans-serif">PDF</text>
-            </svg>
-          </summary>
-          <CourtPdfCard />
-        </details>
+        {/* The export is where the courts are: the PDF with the courts of the 12 phases, in the format chosen in the window. */}
+        <button type="button" className="court-export" data-court-export aria-haspopup="dialog" aria-expanded={exportOpen} onClick={() => setExportOpen(true)}>
+          <svg viewBox="0 0 20 24" width="16" height="19" aria-hidden="true" focusable="false"><path d="M2 1h10l6 6v16H2z M12 1v6h6" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" /></svg>
+          <span>PDF</span><span className="visually-hidden"> - {t('courtsExport')}</span>
+        </button>
       </div>
       <p className="muted">{t('courtSelectHint')} {t('courtMarks')}</p>
       <div className="buttons">
@@ -88,6 +84,7 @@ export function PhaseCourt({ ownSetter, oppSetter, ownServes, phase, onPrevious,
         <summary>{t('lineupOwn')} / {t('lineupOpponent')}</summary>
         <TeamPicker onChange={() => setSelection(null)} />
       </details>
+      {exportOpen && <Modal title={t('courtsExport')} onClose={() => setExportOpen(false)}><CourtPdfCard /></Modal>}
     </section>
   );
 }

@@ -88,14 +88,14 @@ export function hexagonNode(options: HexagonOptions): Node {
       }
     }
     slices.push(group(`${options.name} ${slice.code}`, parts, attrs));
-    // The chosen phase is a heavy solid outline with a tint, the starting phase a dashed outline drawn on top
-    // in another colour: when they are the same slice both stay visible (colour, weight and pattern differ).
+    // The starting phase is a green tint with a dashed outline, under the chosen phase (a heavy solid outline with a tint in another
+    // colour): when they are the same slice both stay visible (colour, weight and pattern differ).
     if (options.selectedSlice === slice.slice) selectedMarks.push({ kind: 'poly', points, fill: palette.selected, fillOpacity: 0.2, stroke: palette.selected, strokeWidth: 1.7, attrs: { 'data-mark': 'selected', 'data-slice': slice.code, 'data-team': options.team } });
-    if (options.startSlice === slice.slice) startMarks.push({ kind: 'poly', points, stroke: palette.start, strokeWidth: 0.9, dash: [2.2, 1.4], attrs: { 'data-mark': 'start', 'data-slice': slice.code, 'data-team': options.team } });
+    if (options.startSlice === slice.slice) startMarks.push({ kind: 'poly', points, fill: palette.start, fillOpacity: 0.28, stroke: palette.start, strokeWidth: 1.4, dash: [3, 1.2], attrs: { 'data-mark': 'start', 'data-slice': slice.code, 'data-team': options.team } });
   }
   const hexagon: Array<[number, number]> = Array.from({ length: 6 }, (_, k) => sliceCorner(30 + 60 * k, radius, cx, cy, turn));
   const outline: Node = { kind: 'poly', points: hexagon, stroke: palette.line, strokeWidth: options.cut ? 0.6 : 0.5 };
-  return group(options.name, [...slices, outline, ...selectedMarks, ...startMarks], { 'data-team': options.team, 'data-wheel-part': options.team === 'A' ? 'inner' : 'outer' });
+  return group(options.name, [...slices, outline, ...startMarks, ...selectedMarks], { 'data-team': options.team, 'data-wheel-part': options.team === 'A' ? 'inner' : 'outer' });
 }
 
 export interface WheelSceneOptions {

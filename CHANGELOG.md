@@ -7,6 +7,12 @@ SPDX-License-Identifier: CC-BY-4.0
 
 ## Unreleased
 
+### Changed
+
+- The starting phase on the wheel is green: a green tint with a thick dashed outline (under the chosen phase, which keeps its own colour); the dashed outline and the tint carry it as well as the colour.
+- The PDF of the courts opens from a button "PDF" in the style of the page, in a window in the middle; Escape or a click outside closes it.
+- Deleting a request is the word ELIMINA (DELETE in English), not a letter.
+
 ## 0.1.1 - 2026-12-09
 
 ### Changed
