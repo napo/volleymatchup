@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { APP_ID, APP_VERSION, LICENSE_NAME, LICENSE_URL, MAZZANTI_ARTICLE_URL, MAZZANTI_VIDEO_URL, OPENVOLLEYSCOUT_URL, PAYPAL_DONATION_URL, RELEASES_URL, SOURCE_REPOSITORY } from '../config';
 import { useApp } from './app-state';
+import { UpdatePanel } from './UpdatePanel';
 
 export function InfoView() {
   const { t } = useApp();
@@ -16,6 +17,7 @@ export function InfoView() {
       </dl>
       <p>{t('infoLocal')}</p>
       <p className="muted">{t('infoUpdates')}</p>
+      <UpdatePanel />
       <h3>{t('infoCreditsTitle')}</h3>
       <p data-credit="mazzanti">{t('infoCreditsMazzanti')}</p>
       <ul>

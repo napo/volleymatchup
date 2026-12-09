@@ -11,6 +11,8 @@ export const SOURCE_REPOSITORY = 'https://github.com/napo/volleymatchup';
 export const DOCS_URL = `${SOURCE_REPOSITORY}/tree/main/docs`;
 export const ISSUES_URL = `${SOURCE_REPOSITORY}/issues`;
 export const RELEASES_URL = `${SOURCE_REPOSITORY}/releases`;
+/** Latest release (only the version and the file names are read, nothing is sent). */
+export const RELEASES_API = 'https://api.github.com/repos/napo/volleymatchup/releases/latest';
 export const LICENSE_NAME = 'GNU AGPL v3 or later (AGPL-3.0-or-later)';
 export const LICENSE_URL = 'https://www.gnu.org/licenses/agpl-3.0.html';
 /** Voluntary donation link, the same as the other projects of the author. */

@@ -1,9 +1,10 @@
 // SPDX-FileCopyrightText: 2026 Maurizio Napolitano <maurizio.napolitano@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { LANGUAGES } from '../i18n/messages';
 import type { Language } from '../i18n/messages';
-import { DOCS_URL } from '../config';
+import { APP_VERSION, DOCS_URL } from '../config';
+import { checkForUpdate, updateChecksEnabled } from '../platform/updates';
 import { AppStateProvider, useApp } from './app-state';
 import { InfoView } from './InfoView';
 import { LineupsView } from './LineupsView';
@@ -25,6 +26,14 @@ import './app.css';
 function Shell() {
   const { settings, update, t } = useApp();
   const [section, setSection] = useState<Section>('wheel');
+  const [newVersion, setNewVersion] = useState<string | null>(null);
+  // Installed apps only: ask GitHub for the number of the latest version once at start, unless the user turned it off.
+  useEffect(() => {
+    if (!updateChecksEnabled()) return;
+    let cancelled = false;
+    void checkForUpdate(APP_VERSION).then((u) => { if (!cancelled && u) setNewVersion(u.version); }).catch(() => undefined);
+    return () => { cancelled = true; };
+  }, []);
   const tabs: ReadonlyArray<[Section, string]> = [['wheel', t('navWheel')], ['teams', t('navTeams')], ['lineups', t('navLineups')], ['tactics', t('navTactics')], ['stats', t('navStats')], ['history', t('navHistory')], ['print', t('navPrint')], ['info', t('navInfo')]];
   return (
     <NavContext.Provider value={setSection}>
@@ -50,6 +59,13 @@ function Shell() {
           </label>
         </div>
       </header>
+      {newVersion && (
+        <div className="update-notice" role="status" data-update-notice="true">
+          <span>{t('upd.notice', { v: newVersion })}</span>
+          <button type="button" onClick={() => { setSection('info'); setNewVersion(null); }}>{t('upd.details')}</button>
+          <button type="button" onClick={() => setNewVersion(null)}>{t('upd.later')}</button>
+        </div>
+      )}
       <main>
         {section === 'wheel' && <WheelView />}
         {section === 'teams' && <TeamsView />}

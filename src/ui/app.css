@@ -138,3 +138,4 @@ button.danger { border-color: #a40000; color: #a40000; font-weight: 600; }
 .history-view { grid-template-columns: minmax(0, 1fr); }
 .table-wrap { overflow-x: auto; }
 .controls input[type='text'] { width: min(16rem, 100%); }
+.update-notice { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem 1rem; padding: .5rem 1rem; background: var(--selected); border-bottom: 1px solid var(--line); }
