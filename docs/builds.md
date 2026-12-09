@@ -21,13 +21,15 @@ One source, `package.json`. `npm run release:version -- <patch|minor|major|X.Y.Z
 
 - `ci.yml` (every push to `main` and every pull request): REUSE lint, version check, licences of the dependencies, typecheck, tests, build, standard board PDF/SVG as an artifact.
 - `build-apps.yml` (a `v*` tag, or by hand from Actions, then nothing is published and the packages stay as artifacts): Windows (NSIS, MSI), macOS Apple Silicon and Intel (app, dmg, ad hoc signature), Linux (AppImage, deb, rpm), Android (universal APK, debug unless the signing secrets exist). On a tag it also publishes a GitHub Release with the packages, the standard board (PDF and SVG, in Italian and English, generated from the wheel drawing by `npm run wheel:pdf`) and the notes in `docs/releases/vX.Y.Z.md` if present, plus GitHub's own summary.
-- `deploy-pages.yml` (a `v*` tag, or by hand): builds the web version with base `/volleymatchup/` and publishes it on GitHub Pages at https://napo.github.io/volleymatchup/.
+- `deploy-pages.yml` (a `v*` tag, or by hand): builds the web version (base `/`) and publishes it on GitHub Pages at https://matchup.volleyserve.it (`public/CNAME`).
 
 None of the three native builds has been run yet: the first run will show what needs fixing. iOS is not built (not a blocking requirement of the first release).
 
-## To publish the site
+## To publish the site (custom domain)
 
-In the GitHub repository: Settings, Pages, Source: "GitHub Actions". Nothing else. For a custom domain later, add `public/CNAME` and build with base `/` (remove `VITE_BASE_PATH` in the workflow).
+1. DNS of `volleyserve.it`: a `CNAME` record `matchup` pointing to `napo.github.io`.
+2. GitHub, repository Settings, Pages: Source "GitHub Actions"; Custom domain `matchup.volleyserve.it`; when the certificate is ready, tick "Enforce HTTPS".
+3. Run "Versione web" (Actions) or push a tag. Until the DNS record exists, the site built with base `/` does not work at `napo.github.io/volleymatchup/`.
 
 ## Release procedure
 

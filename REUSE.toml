@@ -39,7 +39,7 @@ SPDX-License-Identifier = "CC-BY-4.0"
 
 # Web app manifest (JSON cannot carry a header): part of the software.
 [[annotations]]
-path = ["public/manifest.webmanifest"]
+path = ["public/manifest.webmanifest", "public/CNAME"]
 precedence = "aggregate"
 SPDX-FileCopyrightText = "2026 Maurizio Napolitano <maurizio.napolitano@gmail.com>"
 SPDX-License-Identifier = "AGPL-3.0-or-later"

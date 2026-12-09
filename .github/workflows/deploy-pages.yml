@@ -4,7 +4,7 @@
 name: Versione web (GitHub Pages)
 
 # The web version follows the releases: it is published when a version tag is pushed
-# (or by hand), so https://napo.github.io/volleymatchup/ always matches the latest release.
+# (or by hand), so https://matchup.volleyserve.it always matches the latest release.
 on:
   push:
     tags: ['v*']
@@ -36,10 +36,10 @@ jobs:
         run: node scripts/check-version.mjs "$GITHUB_REF_NAME"
       - run: npm test
       - uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6
-      # Project page: the app is served from /volleymatchup/ (set a custom domain later with public/CNAME and base "/").
+      # Custom domain (public/CNAME): the app is served from the site root, base "/".
       - run: npm run build
-        env:
-          VITE_BASE_PATH: /volleymatchup/
+      - name: Dominio personalizzato
+        run: test "$(cat dist/CNAME)" = "matchup.volleyserve.it"
       - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5
         with:
           path: dist
