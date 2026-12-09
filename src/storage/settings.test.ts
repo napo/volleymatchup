@@ -28,3 +28,14 @@ describe('settings persistence', () => {
     expect(sanitizeSettings(undefined)).toEqual(defaultSettings());
   });
 });
+
+describe('default language', () => {
+  it('takes the first supported browser language and falls back to English', async () => {
+    const { pickLanguage } = await import('./settings');
+    expect(pickLanguage(['it-IT', 'en'])).toBe('it');
+    expect(pickLanguage(['fr-FR', 'it'])).toBe('it');
+    expect(pickLanguage(['fr-FR', 'de'])).toBe('en');
+    expect(pickLanguage(['EN-us'])).toBe('en');
+    expect(pickLanguage([])).toBe('en');
+  });
+});

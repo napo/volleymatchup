@@ -9,6 +9,8 @@ SPDX-License-Identifier: CC-BY-4.0
 
 ### Added
 
+- Tactical table: under ATT2/ATT3 the front-row roles (position 4, 3, 2) of each rotation, in Italian (P, O, S1, S2, C1, C2) and English (SET, OPP, OH1, OH2, MB1, MB2).
+- The language is the first supported language of the browser (English when none is set or supported); the header switch uses flags, with the language name as accessible label.
 - PWA: offline service worker generated at build time (versioned cache of every build file). A new version installs in the background and waits: the page shows "Update now" and never swaps silently. Web and PWA only, not in the Tauri apps.
 - History of choices and coach profiles (section History): record a choice from the Criteria tab with the recommended, the chosen and, later, the start really used, the reason and the engine version; local profiles; habits inferred from past choices (counts and reliability, the result is never used), declared weights and corrections, reset, export as JSON, delete.
 - "Personal" criterion: orders the starts with the weights of the requests and of the data from the coach's profile, with an explanation of where each weight comes from.

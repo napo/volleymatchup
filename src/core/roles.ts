@@ -33,6 +33,11 @@ export function roleAtPosition(position: CourtPos, setterPosition: CourtPos): Ex
   return BASE_SEQUENCE[(position - 1 + turns) % 6] as Exclude<Role, 'libero'>;
 }
 
+/** Roles in the front row for a setter in `setterPosition`, in rotation positions 4, 3, 2 (the libero never plays there). */
+export function frontRowRoles(setterPosition: CourtPos): Exclude<Role, 'libero'>[] {
+  return ([4, 3, 2] as const).map((position) => roleAtPosition(position, setterPosition));
+}
+
 /** Where a front-row role goes at the net after the exchange (4 outside, 3 middle, 2 opposite or setter). */
 export function netPositionOfRole(role: Role): NetPosition | null {
   const g = roleGroup(role);

@@ -1,8 +1,6 @@
 // SPDX-FileCopyrightText: 2026 Maurizio Napolitano <maurizio.napolitano@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { useEffect, useState } from 'react';
-import { LANGUAGES } from '../i18n/messages';
-import type { Language } from '../i18n/messages';
 import { APP_VERSION, DOCS_URL } from '../config';
 import { applyUpdate, registerWorker } from '../platform/pwa';
 import { checkForUpdate, updateChecksEnabled } from '../platform/updates';
@@ -18,6 +16,7 @@ import { TacticsView } from './TacticsView';
 import { PrintView } from './PrintView';
 import { CoachProvider } from './coach-state';
 import { HistoryView } from './HistoryView';
+import { LanguageSwitch } from './LanguageSwitch';
 import { RosterProvider } from './roster-state';
 import { TeamsView } from './TeamsView';
 import { WheelView } from './WheelView';
@@ -57,12 +56,7 @@ function Shell() {
           <a href={DOCS_URL} target="_blank" rel="noopener noreferrer" className="tool-link" data-tool="docs">{t('hdr.docs')}</a>
           <button type="button" className="tool-link" aria-current={section === 'faq' ? 'page' : undefined} onClick={() => setSection('faq')} data-nav="faq">{t('hdr.faq')}</button>
           <AccessibilityMenu />
-          <label className="lang">
-            <span className="visually-hidden">{t('language')}</span>
-            <select value={settings.language} onChange={(e) => update({ language: e.target.value as Language })}>
-              {LANGUAGES.map((l) => <option key={l} value={l}>{l === 'it' ? 'Italiano' : 'English'}</option>)}
-            </select>
-          </label>
+          <LanguageSwitch value={settings.language} onChange={(language) => update({ language })} label={t('language')} />
         </div>
       </header>
       {newVersion && (

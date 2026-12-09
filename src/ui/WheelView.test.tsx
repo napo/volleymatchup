@@ -129,7 +129,7 @@ describe('wheel and tactical table share one state', () => {
   it('switches to English', async () => {
     await open();
     fireEvent.click(document.querySelector('summary')!);
-    fireEvent.change(screen.getAllByRole('combobox').find((s) => (s as HTMLSelectElement).value === 'it')!, { target: { value: 'en' } });
+    fireEvent.click(screen.getByRole('button', { name: 'English' }));
     await waitFor(() => expect(screen.getByText('Phase 1 of 12')).toBeTruthy());
   });
 });

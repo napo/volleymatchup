@@ -29,7 +29,18 @@ export interface Settings {
   wheel: MatchupStart;
 }
 
-const defaultLanguage = (): Language => (typeof navigator !== 'undefined' && navigator.language?.toLowerCase().startsWith('it') ? 'it' : 'en');
+/** First browser language that MatchUp supports; English when none is set or none is supported. */
+export function pickLanguage(preferred: readonly string[]): Language {
+  for (const tag of preferred) {
+    const base = tag.toLowerCase().split('-')[0];
+    const found = LANGUAGES.find((l) => l === base);
+    if (found) return found;
+  }
+  return 'en';
+}
+
+const defaultLanguage = (): Language =>
+  typeof navigator === 'undefined' ? 'en' : pickLanguage([...(navigator.language ? [navigator.language] : []), ...(navigator.languages ?? [])]);
 
 export const defaultSettings = (): Settings => ({
   language: defaultLanguage(),

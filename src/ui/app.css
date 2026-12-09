@@ -139,3 +139,8 @@ button.danger { border-color: #a40000; color: #a40000; font-weight: 600; }
 .table-wrap { overflow-x: auto; }
 .controls input[type='text'] { width: min(16rem, 100%); }
 .update-notice { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem 1rem; padding: .5rem 1rem; background: var(--selected); border-bottom: 1px solid var(--line); }
+.tactical .front-roles { display: block; font-size: .7em; opacity: .85; letter-spacing: .02em; }
+.lang { display: inline-flex; gap: .25rem; }
+.lang-flag { padding: .15rem .25rem; border: 2px solid transparent; border-radius: 4px; background: transparent; line-height: 0; cursor: pointer; }
+.lang-flag svg { display: block; border: 1px solid rgba(255,255,255,.5); border-radius: 2px; }
+.lang-flag[aria-pressed="true"] { border-color: var(--brand-orange, #f2a33a); background: rgba(255,255,255,.15); }

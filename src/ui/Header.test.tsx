@@ -19,7 +19,8 @@ describe('header', () => {
     expect(docs.getAttribute('rel')).toContain('noopener');
     expect(screen.getByRole('button', { name: 'FAQ' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Accessibilità e aspetto' })).toBeTruthy();
-    expect(screen.getByRole('combobox', { name: 'Lingua' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Italiano' }).getAttribute('aria-pressed')).toBe('true');
+    expect(screen.getByRole('button', { name: 'English' }).getAttribute('aria-pressed')).toBe('false');
   });
 
   it('opens the FAQ with closed answers, and says that data stays on the device and that the app does not decide', async () => {
@@ -64,7 +65,7 @@ describe('header', () => {
 
   it('switches the language of the header', async () => {
     render(<App />);
-    fireEvent.change(await screen.findByRole('combobox', { name: 'Lingua' }), { target: { value: 'en' } });
+    fireEvent.click(await screen.findByRole('button', { name: 'English' }));
     expect(await screen.findByRole('link', { name: 'Documentation' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Accessibility and appearance' })).toBeTruthy();
   });

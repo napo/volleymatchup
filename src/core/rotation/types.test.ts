@@ -43,3 +43,17 @@ describe('rotation model', () => {
     expect([4, 3, 2].map((p) => facingNetPosition(p as 4 | 3 | 2))).toEqual([2, 3, 4]);
   });
 });
+
+describe('front row roles', () => {
+  it('lists the roles in positions 4, 3, 2 and never the libero', async () => {
+    const { frontRowRoles } = await import('../roles');
+    expect(frontRowRoles(1)).toEqual(['opposite', 'middle2', 'outside1']);
+    expect(frontRowRoles(4)).toEqual(['setter', 'middle1', 'outside2']);
+    for (const p of [1, 2, 3, 4, 5, 6] as const) {
+      const roles = frontRowRoles(p);
+      expect(new Set(roles).size).toBe(3);
+      expect(roles).not.toContain('libero');
+      expect(roles.includes('setter')).toBe(p === 4 || p === 3 || p === 2);
+    }
+  });
+});

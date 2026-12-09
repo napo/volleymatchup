@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import type { Phase, StructureClash } from '../core/clash/phases';
 import { STRUCTURE_CLASHES, countClashes, tacticalRows } from '../core/clash/phases';
+import { frontRowRoles } from '../core/roles';
 import { setterPositionOfRotation } from '../core/rotation/types';
 import type { Translate } from '../i18n/messages';
 import type { Rating } from '../storage/settings';
@@ -33,11 +34,13 @@ export function TacticalTable({ phases, selectedPhase, onSelectPhase, ratings, o
   const cell = (phase: Phase, team: 'A' | 'B') => {
     const view = phase[team];
     const selected = phase.index === selectedPhase;
+    const front = frontRowRoles(view.setterPosition).map((r) => t(`role.${r}`)).join(' ');
     return (
       <td key={`${phase.index}${team}`} className={`cell cell--${view.structure}${selected ? ' is-selected' : ''}`} data-phase={phase.index} data-team={team} data-structure={view.structure} aria-current={selected ? 'true' : undefined}>
-        <button type="button" onClick={() => onSelectPhase(phase.index)} aria-label={`${t('tableSelect')}: ${view.code}, ${rotationLabel(view.rotation)}, ${view.structure}`}>
+        <button type="button" onClick={() => onSelectPhase(phase.index)} aria-label={`${t('tableSelect')}: ${view.code}, ${rotationLabel(view.rotation)}, ${view.structure}, ${t('frontRowIs', { roles: front })}`}>
           <strong>{view.structure}</strong>
           <small>{rotationLabel(view.rotation)}</small>
+          <small className="front-roles" data-front-roles={front}>{front}</small>
         </button>
       </td>
     );
@@ -76,6 +79,7 @@ export function TacticalTable({ phases, selectedPhase, onSelectPhase, ratings, o
         <li>{t('att2Help')}</li>
         <li>{t('att3Help')}</li>
         <li>{t('attNote')}</li>
+        <li>{t('frontRolesHelp')}</li>
       </ul>
 
       <h3>{t('structureTitle')}</h3>
