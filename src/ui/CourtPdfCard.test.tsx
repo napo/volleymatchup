@@ -17,11 +17,14 @@ const open = async () => {
   render(<App />);
   fireEvent.click(await screen.findByRole('button', { name: 'Squadre' }));
   fireEvent.click(screen.getByRole('button', { name: 'Carica squadre dimostrative' }));
-  fireEvent.click(screen.getByRole('button', { name: 'Fai da te' }));
+  fireEvent.click(screen.getByRole('button', { name: 'MatchUp: vai alla rotellina' }));
+  // The export lives next to the court of the phase, in the wheel page, and nowhere else.
+  const panel = await waitFor(() => { const d = document.querySelector('[data-court-export]') as HTMLDetailsElement | null; if (!d) throw new Error('no export'); return d; });
+  panel.open = true;
   return screen.findByRole('group', { name: 'Formato' });
 };
 
-describe('courts PDF in the Print section', () => {
+describe('courts PDF next to the court of the phase', () => {
   it('offers four formats, with the booklet chosen first, and says how to fold it', async () => {
     const group = await open();
     const radios = [...group.querySelectorAll('input[type="radio"]')] as HTMLInputElement[];
@@ -42,5 +45,13 @@ describe('courts PDF in the Print section', () => {
     const pdf = downloads.find((d) => d.name.endsWith('.pdf'))!;
     expect(pdf.type).toBe('application/pdf');
     expect(pdf.size).toBeGreaterThan(5000);
+  });
+
+  it('is not in the Fai da te section: there only the wheel to cut out is made', async () => {
+    render(<App />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Fai da te' }));
+    await screen.findByRole('heading', { level: 2 });
+    expect(document.querySelector('[data-view="court-pdf"]')).toBeNull();
+    expect(document.querySelector('[data-download="courts-pdf"]')).toBeNull();
   });
 });

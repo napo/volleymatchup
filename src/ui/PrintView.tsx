@@ -8,7 +8,6 @@ import { frontRowLabel, sliceKindLabel } from '../render/wheel/roles-label';
 import { buildWheelScene } from '../render/wheel/scene';
 import type { PaletteName } from '../render/wheel/palette';
 import { useApp } from './app-state';
-import { CourtPdfCard } from './CourtPdfCard';
 
 const PALETTE_KEYS = { neutral: 'paletteNeutral', classic: 'paletteClassic', mono: 'paletteMono' } as const;
 
@@ -59,7 +58,6 @@ export function PrintView() {
         {pages.map((page, i) => <div key={i} className="page" dangerouslySetInnerHTML={{ __html: page }} />)}
       </div>
     </section>
-    <CourtPdfCard />
     </>
   );
 }

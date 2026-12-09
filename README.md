@@ -20,7 +20,7 @@ Phase 1 (wheel) is implemented and tested. The next phases are in [docs/roadmap.
 | Available now | Not yet |
 |---|---|
 | Matchup wheel: two hexagons, S/R slices, setter position, ATT2 / ATT3, the 12 phases at once | Teams, players, formations, court drawing |
-| Tactical table (BP / CP, ATT2 / ATT3) and your own rating of the four structural matchups | Tactical intentions, recommendations |
+| The four ATT2 / ATT3 combinations counted over the 12 phases, and the tactics on the main page (athlete in front of one or more opponents, structure, serve, start) marked on the wheel | Tactical intentions, recommendations |
 | "Build your own MatchUp board": two-page A4 vector PDF with assembly instructions, colour / colour-blind / black and white, editable SVG | Statistics, import from Referto Volley |
 | Italian and English, light / dark / high contrast, text size, offline, settings saved on the device | Auto-update, PWA install, Android / iOS builds |
 

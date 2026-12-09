@@ -40,7 +40,7 @@ describe('tactics section', () => {
     await go('Tattica');
     // "I want ATT3 against ATT2 in the first phase": it tells the starts apart.
     addStructure('ATT3', 'ATT2', () => { fireEvent.change(screen.getByLabelText('Quando vale'), { target: { value: 'first' } }); fireEvent.change(screen.getByLabelText('Quante fasi'), { target: { value: '1' } }); });
-    await waitFor(() => expect(screen.getAllByText(/Voglio: noi ATT3 contro loro ATT2 \(prime 1 fasi\)/).length).toBeGreaterThan(0));
+    await waitFor(() => expect(screen.getAllByText(/Favorisci: noi ATT3 contro loro ATT2 \(prime 1 fasi\)/).length).toBeGreaterThan(0));
     // the scores differ between starts: some meet the request, some do not
     tab('Confronto');
     const scores = rows().map((r) => r.querySelectorAll('td')[0]!.textContent);
@@ -67,7 +67,7 @@ describe('tactics section', () => {
     render(<App />);
     await go('Tattica');
     addStructure('ATT3', 'ATT3', () => {
-      fireEvent.click(screen.getByLabelText('Obbligatoria', { selector: 'form input' }));
+      fireEvent.click(within(document.querySelector('form') as HTMLElement).getByRole('switch', { name: /Obbligatoria/ }));
       fireEvent.change(screen.getByLabelText('Quando vale'), { target: { value: 'first' } });
       fireEvent.change(screen.getByLabelText('Quante fasi'), { target: { value: '1' } });
     });
@@ -82,9 +82,9 @@ describe('tactics section', () => {
   it('warns when two requests cannot be met together, with a must', async () => {
     render(<App />);
     await go('Tattica');
-    const first = () => { fireEvent.click(screen.getByLabelText('Obbligatoria', { selector: 'form input' })); fireEvent.change(screen.getByLabelText('Quando vale'), { target: { value: 'first' } }); fireEvent.change(screen.getByLabelText('Quante fasi'), { target: { value: '1' } }); };
+    const first = () => { fireEvent.click(within(document.querySelector('form') as HTMLElement).getByRole('switch', { name: /Obbligatoria/ })); fireEvent.change(screen.getByLabelText('Quando vale'), { target: { value: 'first' } }); fireEvent.change(screen.getByLabelText('Quante fasi'), { target: { value: '1' } }); };
     addStructure('ATT3', '', first);
-    fireEvent.click(screen.getByRole('button', { name: 'Voglio evitare' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Evita' }));
     addStructure('ATT3', '', first);
     tab('Confronto');
     await waitFor(() => expect(screen.getByRole('alert').textContent).toMatch(/obbligatorie non si possono rispettare/));
@@ -104,7 +104,7 @@ describe('tactics section', () => {
     render(<App />);
     await go('Tattica');
     tab('Richieste');
-    await waitFor(() => expect(screen.getAllByText(/Voglio: noi ATT3 contro loro qualsiasi/).length).toBeGreaterThan(0));
+    await waitFor(() => expect(screen.getAllByText(/Favorisci: noi ATT3 contro loro qualsiasi/).length).toBeGreaterThan(0));
   });
 
   it('measures player requests from the lineups, and says why when a lineup is missing', async () => {
@@ -122,10 +122,6 @@ describe('tactics section', () => {
     tab('Confronto');
     expect(rows().every((r) => /1\/1/.test(r.textContent ?? ''))).toBe(true);
     tab('Richieste');
-    fireEvent.change(screen.getByLabelText('Che cosa vuoi?'), { target: { value: 'setterAtNet' } });
-    fireEvent.change(screen.getByLabelText('Quale palleggiatore'), { target: { value: 'opp' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Aggiungi la richiesta' }));
-    await waitFor(() => expect(screen.getAllByText(/Voglio: il palleggiatore avversario a muro/).length).toBeGreaterThan(0));
   });
 
   it('uses the demo squads: our Scarano against their Pausini at the net, measured on the real lineups', async () => {
@@ -135,12 +131,11 @@ describe('tactics section', () => {
     await go('Tattica');
     tab('Richieste');
     fireEvent.change(screen.getByLabelText('Che cosa vuoi?'), { target: { value: 'matchup' } });
-    const mine = screen.getByLabelText('Mio giocatore') as HTMLSelectElement;
+    const mine = screen.getByLabelText('Atleta nostra') as HTMLSelectElement;
     fireEvent.change(mine, { target: { value: [...mine.options].find((o) => /Scarano/.test(o.textContent ?? ''))!.value } });
-    const theirs = screen.getByLabelText('Giocatore avversario') as HTMLSelectElement;
-    fireEvent.change(theirs, { target: { value: [...theirs.options].find((o) => /Pausini/.test(o.textContent ?? ''))!.value } });
+    fireEvent.click(screen.getByRole('checkbox', { name: /Pausini/ }));
     fireEvent.click(screen.getByRole('button', { name: 'Aggiungi la richiesta' }));
-    await waitFor(() => expect(screen.getAllByText(/il mio #12 Scarano contro #11 Pausini a rete/).length).toBeGreaterThan(0));
+    await waitFor(() => expect(screen.getAllByText(/la nostra #12 Scarano davanti a #11 Pausini/).length).toBeGreaterThan(0));
     tab('Confronto');
     // measurable on the lineups: every start has a score, and not every start gives the same one
     expect(rows().every((r) => /\d/.test(r.querySelectorAll('td')[0]!.textContent ?? ''))).toBe(true);
@@ -166,14 +161,13 @@ describe('tactics section', () => {
     await go('Tattica');
     tab('Richieste');
     fireEvent.change(screen.getByLabelText('Che cosa vuoi?'), { target: { value: 'matchup' } });
-    expect(document.querySelector('[data-hint="matchup"]')!.textContent).toMatch(/sempre davanti al loro n\. 5/);
-    const mine = screen.getByLabelText('Mio giocatore') as HTMLSelectElement;
+    expect(document.querySelector('[data-hint="matchup"]')!.textContent).toMatch(/davanti alla loro n\. 5 o alla loro n\. 9/);
+    const mine = screen.getByLabelText('Atleta nostra') as HTMLSelectElement;
     fireEvent.change(mine, { target: { value: [...mine.options].find((o) => /Scarano/.test(o.textContent ?? ''))!.value } });
-    const theirs = screen.getByLabelText('Giocatore avversario') as HTMLSelectElement;
-    fireEvent.change(theirs, { target: { value: [...theirs.options].find((o) => /Pausini/.test(o.textContent ?? ''))!.value } });
+    fireEvent.click(screen.getByRole('checkbox', { name: /Pausini/ }));
     fireEvent.change(screen.getByLabelText('Quanto spesso'), { target: { value: 'always' } });
     fireEvent.click(screen.getByRole('button', { name: 'Aggiungi la richiesta' }));
-    await waitFor(() => expect(screen.getAllByText(/Voglio: il mio #12 Scarano contro #11 Pausini a rete \(sempre\)/).length).toBeGreaterThan(0));
+    await waitFor(() => expect(screen.getAllByText(/Favorisci: la nostra #12 Scarano davanti a #11 Pausini \(sempre\)/).length).toBeGreaterThan(0));
     // the serve one, against their setter in P3
     fireEvent.change(screen.getByLabelText('Che cosa vuoi?'), { target: { value: 'serve' } });
     expect(document.querySelector('[data-hint="serve"]')!.textContent).toMatch(/il loro palleggiatore è in P3/);

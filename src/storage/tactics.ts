@@ -23,8 +23,12 @@ function sanitizeIntent(raw: unknown): Intent | null {
   const positions = (v: unknown): Array<1 | 2 | 3 | 4 | 5 | 6> => (Array.isArray(v) ? v.filter((x): x is 1 | 2 | 3 | 4 | 5 | 6 => [1, 2, 3, 4, 5, 6].includes(x as number)) : []);
   const att = (v: unknown): 'ATT2' | 'ATT3' | null => (v === 'ATT2' || v === 'ATT3' ? v : null);
   switch (raw.kind) {
-    case 'matchup': return { ...common, kind: 'matchup', myPlayerId: str(raw.myPlayerId), theirPlayerId: str(raw.theirPlayerId) };
-    case 'setterAtNet': return { ...common, kind: 'setterAtNet', side: raw.side === 'opp' ? 'opp' : 'own', facingPlayerId: typeof raw.facingPlayerId === 'string' ? raw.facingPlayerId : null };
+    case 'matchup': {
+      // Older records had a single `theirPlayerId`.
+      const many = Array.isArray(raw.theirPlayerIds) ? raw.theirPlayerIds.filter((x): x is string => typeof x === 'string' && x !== '') : [];
+      const ids = many.length ? [...new Set(many)] : (str(raw.theirPlayerId) ? [str(raw.theirPlayerId)] : []);
+      return { ...common, kind: 'matchup', myPlayerId: str(raw.myPlayerId), theirPlayerIds: ids };
+    }
     case 'structure': return { ...common, kind: 'structure', mine: att(raw.mine), theirs: att(raw.theirs) };
     case 'serve': return { ...common, kind: 'serve', side: raw.side === 'opp' ? 'opp' : 'own', playerId: str(raw.playerId), otherRotations: positions(raw.otherRotations) };
     default: return { ...common, kind: 'start', myPositions: positions(raw.myPositions), firstServe: raw.firstServe === 'own' || raw.firstServe === 'opp' ? raw.firstServe : null };

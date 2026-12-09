@@ -15,15 +15,15 @@ describe('settings persistence', () => {
     expect(await loadSettings()).toEqual(defaultSettings());
   });
 
-  it('keeps the wheel state and the coach ratings between sessions', async () => {
-    const settings = { ...defaultSettings(), wheel: { ra0: 3 as const, rb0: 5 as const, aServesFirst: false }, ratings: { ...defaultSettings().ratings, ATT3_ATT2: 'good' as const } };
+  it('keeps the wheel state between sessions', async () => {
+    const settings = { ...defaultSettings(), wheel: { ra0: 3 as const, rb0: 5 as const, aServesFirst: false } };
     expect(await saveSettings(settings)).toBe(true);
     await closeDatabase();
     expect(await loadSettings()).toEqual(settings);
   });
 
   it('never crashes on a damaged or older stored value', async () => {
-    await writeSetting('settings', { language: 'xx', theme: 7, wheel: { ra0: 99, rb0: 'a' }, ratings: { ATT2_ATT2: 'great' } });
+    await writeSetting('settings', { language: 'xx', theme: 7, wheel: { ra0: 99, rb0: 'a' } , ratings: { ATT2_ATT2: 'good' } });
     expect(await loadSettings()).toEqual(defaultSettings());
     expect(sanitizeSettings(undefined)).toEqual(defaultSettings());
   });

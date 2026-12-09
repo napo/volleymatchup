@@ -17,6 +17,7 @@ import { PrintView } from './PrintView';
 import { CoachProvider } from './coach-state';
 import { HistoryView } from './HistoryView';
 import { RosterProvider } from './roster-state';
+import { TacticsProvider } from './tactics-state';
 import { TeamsView } from './TeamsView';
 import { WheelView } from './WheelView';
 import './app.css';
@@ -71,5 +72,5 @@ function Shell() {
 }
 
 export function App() {
-  return <AppStateProvider><RosterProvider><CoachProvider><Shell /></CoachProvider></RosterProvider></AppStateProvider>;
+  return <AppStateProvider><RosterProvider><TacticsProvider><CoachProvider><Shell /></CoachProvider></TacticsProvider></RosterProvider></AppStateProvider>;
 }

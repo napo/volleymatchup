@@ -10,7 +10,7 @@ Four kinds of colour carry four different meanings and must never be mixed. Colo
 | Kind | What it says | Where | Default |
 |---|---|---|---|
 | Rotation identity | WHICH rotation (P1..P6) | S slices of the wheel and of the printed board | Neutral set: blue, indigo, violet, yellow, sand, grey (light tints, different in lightness as well as hue) |
-| Structure | ATT2 or ATT3 | Tactical table cells (light blue / light rose) and the ATT text | Very light tints; the word ATT2 / ATT3 is the information. No meaning of good or bad |
+| Structure | ATT2 or ATT3 | Two small squares (light blue / light rose) before each combination in the structure counts, and the ATT text | Very light tints; the word ATT2 / ATT3 is the information. No meaning of good or bad |
 | Frequency | How often a matchup is expected | Net matchup matrix (Phase 2-3), intensity of one hue | One hue, darker = more often; the number is printed in the cell |
 | Evaluation | Favourable or unfavourable, from data or from the coach's requests | Overlay on the wheel and the table (Phase 3-4), as in OpenVolleyScout's evaluation scale (teal for favourable, orange for unfavourable, in 3 steps; low reliability is pale and dashed) | Not shown until there is data or a request to show |
 
@@ -23,7 +23,7 @@ The neutral palette was chosen by hue and lightness; it has not yet been checked
 ## Semantic rules
 
 - ATT2 and ATT3 never get a positive or negative colour by themselves.
-- A coach rating (favourable, neutral, to avoid) is shown with a symbol (+, =, -) and a word, then possibly with the evaluation colour.
+- What the coach asked for is shown on the wheel next to the number of each phase with a symbol and a number (✓ = a favoured situation is present, ! = one to avoid is present), then with the evaluation colour: teal for the first, orange-red for the second. The same symbols and words are in the strip of the 12 phases and in the list of the court. The colour is never the only carrier.
 - Dark theme: the wheel and the printed pages keep their own white paper; UI chrome follows the theme.
 
 ## Brand colours of the interface

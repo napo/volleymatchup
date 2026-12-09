@@ -4,7 +4,7 @@
 import 'fake-indexeddb/auto';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { phasesOf } from '../core/clash/phases';
+import { countClashes, phasesOf } from '../core/clash/phases';
 import { DB_NAME, closeDatabase } from '../storage/db';
 import { App } from './App';
 
@@ -23,7 +23,6 @@ const chooseLanguage = async (name: string) => {
 async function open() {
   render(<App />);
   const group = await screen.findByRole('group', { name: /Rotellina matchup/ });
-  fireEvent.click(screen.getByRole('tab', { name: 'Tabella tattica' }));
   return group;
 }
 /** The phase counter under the wheel (the court shows the same counter above it). */
@@ -31,63 +30,57 @@ const wheelCounter = (text?: string) => {
   const strong = document.querySelector('[data-phase-summary] strong');
   return text === undefined ? strong : strong?.textContent === text ? strong : null;
 };
-const selectedCell = (container: HTMLElement) => container.querySelector('td.is-selected');
+const clashCounts = () => Object.fromEntries([...document.querySelectorAll('[data-clash]')].map((li) => [li.getAttribute('data-clash'), Number(li.getAttribute('data-count'))]));
 const selectedSlots = (container: HTMLElement) => [...container.querySelectorAll('.wheel-stage [data-mark="selected"]')];
 
-describe('wheel and tactical table share one state', () => {
+describe('wheel, court and structure counts share one state', () => {
   it('opens on the wheel, with the wheel as the default view and phase 1 selected', async () => {
     await open();
     expect(screen.getByRole('heading', { name: 'Rotellina matchup' })).toBeTruthy();
     expect(wheelCounter()).toBeTruthy();
-    expect(document.querySelector('[data-view="tactical-table"]')).toBeTruthy();
+    expect(document.querySelector('[data-view="tactics-panel"]')).toBeTruthy();
+    expect(document.querySelector('[data-view="tactical-table"]')).toBeNull();
     expect(document.querySelector('.wheel-stage svg')).toBeTruthy();
   });
 
-  it('shows the 6 rows x 4 columns of the example: P1 against P1, our team serving', async () => {
+  it('shows the four ATT2/ATT3 combinations with how many of the 12 phases each one has, read from the phases of the wheel', async () => {
     await open();
-    const rows = [...document.querySelectorAll('table.tactical tbody tr')];
-    expect(rows).toHaveLength(6);
-    const text = rows.map((row) => [...row.querySelectorAll('td')].map((td) => td.getAttribute('data-structure')));
-    expect(text).toEqual([
-      ['ATT3', 'ATT3', 'ATT3', 'ATT3'], ['ATT3', 'ATT3', 'ATT3', 'ATT3'], ['ATT3', 'ATT3', 'ATT3', 'ATT2'],
-      ['ATT2', 'ATT2', 'ATT2', 'ATT2'], ['ATT2', 'ATT2', 'ATT2', 'ATT2'], ['ATT2', 'ATT2', 'ATT2', 'ATT3'],
-    ]);
+    const expected = countClashes(phasesOf(0, 0, true));
+    expect(clashCounts()).toEqual(expected);
+    expect((Object.values(clashCounts()) as number[]).reduce((a, b) => a + b, 0)).toBe(12);
+    // The example of Mazzanti's board, P1 against P1 with our team serving (BP: 3,3,3,2,2,2 rows of ATT3 ...): 5 + 1 + 1 + 5.
+    expect(expected).toEqual({ ATT2_ATT2: 5, ATT2_ATT3: 1, ATT3_ATT2: 1, ATT3_ATT3: 5 });
   });
 
-  it('selecting a phase in the table updates the phase and the outlined slice of the wheel', async () => {
+  it('selecting the first phase of a combination updates the phase and the outlined slice of the wheel', async () => {
     await open();
     const phases = phasesOf(0, 0, true);
-    const target = phases[5]!; // own rotation P5 receiving, say
-    const cell = document.querySelector(`td[data-phase="${target.index}"][data-team="A"] button`)!;
-    fireEvent.click(cell);
+    const target = phases.find((p) => p.clash === 'ATT3_ATT2')!;
+    fireEvent.click(document.querySelector('[data-clash="ATT3_ATT2"] button')!);
     await waitFor(() => expect(wheelCounter(`Fase ${target.index + 1} di 12`)).toBeTruthy());
-    expect(selectedCell(document.body)?.getAttribute('data-phase')).toBe(String(target.index));
+    expect(document.querySelector('[data-clash].is-selected')?.getAttribute('data-clash')).toBe('ATT3_ATT2');
     // The outlined slices of the wheel are the pair of that phase: our code and theirs.
     const labels = selectedSlots(document.body).map((el) => el.getAttribute('data-slice'));
     expect(labels).toEqual(expect.arrayContaining([target.A.code, target.B.code]));
   });
 
-  it('selecting a slice on the wheel highlights the matching cells of the table', async () => {
+  it('selecting a slice on the wheel marks the combination of that phase', async () => {
     await open();
     const phases = phasesOf(0, 0, true);
     const target = phases[3]!;
     const slice = document.querySelector(`.wheel-stage g[data-team="B"][data-slice="${target.B.code}"]`)!;
     fireEvent.click(slice.querySelector('polygon')!);
     await waitFor(() => expect(wheelCounter(`Fase ${target.index + 1} di 12`)).toBeTruthy());
-    expect(selectedCell(document.body)?.getAttribute('data-phase')).toBe(String(target.index));
+    expect(document.querySelector('[data-clash].is-selected')?.getAttribute('data-clash')).toBe(target.clash);
   });
 
-  it('keeps the selected phase and the table in step when the first serve changes', async () => {
+  it('keeps the counts in step when the first serve changes', async () => {
     await open();
     fireEvent.click(document.querySelector('[data-first-serve="B"]')!);
     await waitFor(() => expect(document.querySelector('[data-first-serve="B"]')?.getAttribute('aria-pressed')).toBe('true'));
     const first = document.querySelector('[data-phase-summary]')!;
     expect(within(first as HTMLElement).getByText(/Noi in ricezione/)).toBeTruthy();
-    // The table is recomputed from the same 12 phases: own P1 serves against another rotation now.
-    const expected = phasesOf(0, 0, false);
-    const row = document.querySelector('tr[data-own-rotation="1"]')!;
-    const bp = expected.find((p) => p.ra === 0 && p.aServes)!;
-    expect(row.querySelector('td[data-team="B"]')?.getAttribute('data-structure')).toBe(bp.B.structure);
+    expect(clashCounts()).toEqual(countClashes(phasesOf(0, 0, false)));
   });
 
   it('turns the inner hexagon with the keyboard and the buttons, and resets', async () => {
@@ -105,13 +98,12 @@ describe('wheel and tactical table share one state', () => {
     expect(stage).toBeTruthy();
   });
 
-  it('does not give ATT2 or ATT3 a positive or negative value by itself, and keeps the coach rating separate', async () => {
+  it('does not give ATT2 or ATT3 a positive or negative value by itself: no rating and no judgement in the counts', async () => {
     await open();
-    const ratingSelects = document.querySelectorAll('.clashes select');
-    expect(ratingSelects).toHaveLength(4);
-    for (const select of ratingSelects) expect((select as HTMLSelectElement).value).toBe('none');
-    fireEvent.change(ratingSelects[2]!, { target: { value: 'good' } });
-    await waitFor(() => expect((document.querySelectorAll('.clashes select')[2] as HTMLSelectElement).value).toBe('good'));
+    expect(document.querySelectorAll('.clashes select')).toHaveLength(0);
+    const text = document.querySelector('[data-view="structure-counts"]')!.textContent!;
+    expect(text).not.toMatch(/Favorevole|Da evitare|Neutra/);
+    expect(text).toMatch(/non è favorevole in assoluto/);
   });
 
   it('remembers the choices when the app is opened again', async () => {
@@ -231,10 +223,10 @@ describe('phase sentence', () => {
 });
 
 describe('links between the wheel and the side views (stacked layout)', () => {
-  it('has links under the wheel to the court and to the table, and a link back to the wheel above them', async () => {
+  it('has links under the wheel to the court and to the tactics, and a link back to the wheel above them', async () => {
     await open();
     const links = [...document.querySelectorAll('[data-jump="down"] a')].map((a) => [a.textContent, a.getAttribute('href')]);
-    expect(links).toEqual([['Vedi il campo della fase', '#wheel-side'], ['Vedi la tabella tattica', '#wheel-side']]);
+    expect(links).toEqual([['Vedi il campo della fase', '#wheel-side'], ['Vedi la tattica', '#wheel-side']]);
     expect(document.getElementById('wheel-side')).toBeTruthy();
     expect(document.getElementById('wheel-main')?.getAttribute('data-view')).toBe('wheel');
     const back = document.querySelector('.wheel-side [data-jump-to="wheel"]') as HTMLAnchorElement;
@@ -242,15 +234,15 @@ describe('links between the wheel and the side views (stacked layout)', () => {
     expect(back.textContent).toContain('Torna alla rotellina matchup');
   });
 
-  it('opens the table when asked, and the court when asked, and slides to the section', async () => {
+  it('opens the tactics when asked, and the court when asked, and slides to the section', async () => {
     await open();
     const scrolled: string[] = [];
     Element.prototype.scrollIntoView = function scroll(this: Element) { scrolled.push(this.id); };
     fireEvent.click(document.querySelector('[data-jump-to="court"]') as HTMLElement);
     await waitFor(() => expect(scrolled).toContain('wheel-side'));
     expect(screen.getByRole('tab', { name: 'Campo della fase' }).getAttribute('aria-selected')).toBe('true');
-    fireEvent.click(document.querySelector('[data-jump-to="table"]') as HTMLElement);
-    await waitFor(() => expect(screen.getByRole('tab', { name: 'Tabella tattica' }).getAttribute('aria-selected')).toBe('true'));
+    fireEvent.click(document.querySelector('[data-jump-to="tactics"]') as HTMLElement);
+    await waitFor(() => expect(screen.getByRole('tab', { name: 'Tattica' }).getAttribute('aria-selected')).toBe('true'));
     fireEvent.click(document.querySelector('[data-jump-to="wheel"]') as HTMLElement);
     expect(scrolled).toContain('wheel-main');
   });

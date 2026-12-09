@@ -1,18 +1,16 @@
 // SPDX-FileCopyrightText: 2026 Maurizio Napolitano <maurizio.napolitano@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { ROTATING_ROLES, roleAtPosition } from '../core/roles';
+import { useEffect, useMemo, useState } from 'react';
 import type { Role } from '../core/roles';
+import { roleAtPosition } from '../core/roles';
 import { rotationIndexFromSetterPosition, setterPositionOfRotation } from '../core/rotation/types';
 import type { CourtPos, RotationIndex } from '../core/rotation/types';
 import { buildCandidates, checkCompatibility, explainCandidate } from '../core/tactics/evaluate';
 import type { Candidate, Explanation, Filter } from '../core/tactics/evaluate';
-import { INTENT_KINDS, emptyTactics } from '../core/tactics/types';
-import type { Intent, IntentKind, Preference, Priority, Scope, TacticsState } from '../core/tactics/types';
-import { makeId } from '../core/team/team';
 import { hasStats, phaseVisits, referenceCpOf, teamStatsFromData } from '../core/stats/profile';
 import { loadStats, type StatsByTeam } from '../storage/stats';
-import { loadTactics, saveTactics } from '../storage/tactics';
+import { RequestsEditor } from './RequestsEditor';
+import { useTactics, useTacticsEnv } from './tactics-state';
 import { useApp } from './app-state';
 import { useNav } from './nav';
 import { sidesOf, useRoster } from './roster-state';
@@ -23,44 +21,6 @@ import { describeIntent, reasonText } from './tactics-text';
 const POSITIONS: readonly CourtPos[] = [1, 2, 3, 4, 5, 6];
 type SortKey = 'score' | 'worst' | 'best' | 'met' | 'start';
 
-interface Draft {
-  kind: IntentKind;
-  preference: Preference;
-  priority: Priority;
-  mandatory: boolean;
-  scopeFirst: boolean;
-  scopePhases: number;
-  always: boolean;
-  note: string;
-  myPlayerId: string;
-  theirPlayerId: string;
-  side: 'own' | 'opp';
-  facingPlayerId: string;
-  mine: '' | 'ATT2' | 'ATT3';
-  theirs: '' | 'ATT2' | 'ATT3';
-  playerId: string;
-  rotations: CourtPos[];
-  firstServe: '' | 'own' | 'opp';
-}
-
-const emptyDraft = (): Draft => ({
-  kind: 'structure', preference: 'want', priority: 2, mandatory: false, scopeFirst: false, scopePhases: 4, always: false, note: '',
-  myPlayerId: '', theirPlayerId: '', side: 'own', facingPlayerId: '', mine: '', theirs: '', playerId: '', rotations: [], firstServe: '',
-});
-
-function intentFromDraft(d: Draft): Intent | null {
-  const scope: Scope = d.scopeFirst ? { kind: 'first', phases: Math.max(1, Math.min(12, d.scopePhases)) } : { kind: 'all' };
-  const coverage = d.always && d.preference === 'want' && (d.kind === 'matchup' || d.kind === 'setterAtNet' || d.kind === 'structure') ? { coverage: 'always' as const } : {};
-  const base = { id: makeId(), preference: d.preference, priority: d.priority, mandatory: d.mandatory, scope, note: d.note, ...coverage };
-  switch (d.kind) {
-    case 'matchup': return d.myPlayerId && d.theirPlayerId ? { ...base, kind: 'matchup', myPlayerId: d.myPlayerId, theirPlayerId: d.theirPlayerId } : null;
-    case 'setterAtNet': return { ...base, kind: 'setterAtNet', side: d.side, facingPlayerId: d.facingPlayerId || null };
-    case 'structure': return d.mine || d.theirs ? { ...base, kind: 'structure', mine: d.mine || null, theirs: d.theirs || null } : null;
-    case 'serve': return d.playerId ? { ...base, kind: 'serve', side: d.side, playerId: d.playerId, otherRotations: d.rotations } : null;
-    case 'start': return { ...base, kind: 'start', myPositions: d.rotations, firstServe: d.firstServe || null };
-  }
-}
-
 type TacticsTab = 'setup' | 'requests' | 'compare' | 'criteria' | 'detail';
 const TACTICS_TABS: TacticsTab[] = ['setup', 'requests', 'compare', 'criteria', 'detail'];
 
@@ -68,23 +28,15 @@ export function TacticsView() {
   const { t, settings, update } = useApp();
   const roster = useRoster();
   const goTo = useNav();
-  const [state, setState] = useState<TacticsState>(emptyTactics());
-  const loaded = useRef(false);
+  const { state, change } = useTactics();
+  const env = useTacticsEnv();
   const [oppStart, setOppStart] = useState<'' | CourtPos>('');
   const [firstServe, setFirstServe] = useState<Filter['firstServe']>('both');
-  const [draft, setDraft] = useState<Draft>(emptyDraft());
   const [sort, setSort] = useState<{ key: SortKey; desc: boolean }>({ key: 'score', desc: true });
   const [chosen, setChosen] = useState<string | null>(null);
   const [tab, setTab] = useState<TacticsTab>('setup');
   const [statsByTeam, setStatsByTeam] = useState<StatsByTeam>({});
   useEffect(() => { let c = false; void loadStats().then((s) => { if (!c) setStatsByTeam(s); }); return () => { c = true; }; }, []);
-
-  useEffect(() => {
-    let cancelled = false;
-    void loadTactics().then((s) => { if (!cancelled) { loaded.current = true; setState((cur) => (cur.intents.length || cur.notes ? cur : s)); } });
-    return () => { cancelled = true; };
-  }, []);
-  const change = (next: TacticsState): void => { setState(next); void saveTactics(next); };
 
   const { own, opp } = sidesOf(roster, null, 1);
   const teamA = useMemo(() => (statsByTeam[roster.pick.ownTeamId] ? teamStatsFromData(statsByTeam[roster.pick.ownTeamId]!.data) : null), [statsByTeam, roster.pick.ownTeamId]);
@@ -108,16 +60,7 @@ export function TacticsView() {
   const compat = useMemo(() => checkCompatibility(state.intents, ctx, filter), [state.intents, ctx, filter]);
   const explained = useMemo(() => new Map(candidates.map((c) => [c, explainCandidate(c, candidates, state.intents)] as const)), [candidates, state.intents]);
 
-  const nameOf = (side: 'own' | 'opp', id: string): string => {
-    const team = side === 'own' ? own.team : opp.team;
-    const p = team?.players.find((x) => x.id === id);
-    return p ? `#${p.jersey}${p.label ? ` ${p.label}` : ''}` : id || '?';
-  };
-  const playersOf = (side: 'own' | 'opp'): Array<{ id: string; text: string }> => {
-    const lineup = side === 'own' ? own.lineup : opp.lineup;
-    if (!lineup) return [];
-    return ROTATING_ROLES.flatMap((r) => (lineup.assignment[r] ? [{ id: lineup.assignment[r]!, text: `${nameOf(side, lineup.assignment[r]!)} (${t(`role.${r}`)})` }] : []));
-  };
+  const { nameOf } = env;
   const label = (id: string): string => { const i = state.intents.find((x) => x.id === id); return i ? describeIntent(i, t, nameOf) : id; };
   const startText = (c: Candidate): string => t('startText', { n: setterPositionOfRotation(c.ra0), who: c.aServesFirst ? t('firstOwn') : t('firstOpp') });
   const keyOf = (c: Candidate): string => `${c.ra0}-${c.aServesFirst}`;
@@ -147,14 +90,6 @@ export function TacticsView() {
   const resolvedAny = candidates.some((c) => c.score !== null);
   const resolvedCount = state.intents.length - (detail?.unresolved.length ?? 0);
   const f1 = (x: number | null): string => (x === null ? t('notMeasurable') : String(x));
-  const set = <K extends keyof Draft>(key: K, value: Draft[K]): void => setDraft((d) => ({ ...d, [key]: value }));
-  const togglePos = (p: CourtPos): void => setDraft((d) => ({ ...d, rotations: d.rotations.includes(p) ? d.rotations.filter((x) => x !== p) : [...d.rotations, p].sort() as CourtPos[] }));
-  const players = (side: 'own' | 'opp', value: string, onChange: (v: string) => void, anyOption: boolean) => (
-    <select value={value} onChange={(e) => onChange(e.target.value)}>
-      <option value="">{anyOption ? t('fieldAny') : '-'}</option>
-      {playersOf(side).map((p) => <option key={p.id} value={p.id}>{p.text}</option>)}
-    </select>
-  );
   const explainLines = (e: Explanation): string[] => {
     const lines: string[] = [t('explainMet', { n: e.met.length, total: state.intents.length - e.unresolved.length })];
     if (e.bestFor.length) lines.push(t('explainBestFor', { list: e.bestFor.map(label).join('; ') }));
@@ -204,88 +139,8 @@ export function TacticsView() {
 
       {tab === 'requests' && (
       <section className="card">
-        <h2>{t('intentFormTitle')}</h2>
-        <form onSubmit={(e) => { e.preventDefault(); const i = intentFromDraft(draft); if (i) { change({ ...state, intents: [...state.intents, i] }); setDraft({ ...emptyDraft(), kind: draft.kind }); } }}>
-          <div className="controls">
-            <label>{t('intentType')}
-              <select value={draft.kind} onChange={(e) => set('kind', e.target.value as IntentKind)}>{INTENT_KINDS.map((k) => <option key={k} value={k}>{t(`kind.${k}`)}</option>)}</select>
-            </label>
-            <div role="group" aria-label={`${t('prefWant')} / ${t('prefAvoid')}`} className="segmented">
-              <button type="button" aria-pressed={draft.preference === 'want'} onClick={() => set('preference', 'want')}>{t('prefWant')}</button>
-              <button type="button" aria-pressed={draft.preference === 'avoid'} onClick={() => set('preference', 'avoid')}>{t('prefAvoid')}</button>
-            </div>
-          </div>
-          <p className="muted" data-hint={draft.kind}>{t(`kindHint.${draft.kind}`)}</p>
-          <div className="controls">
-            {draft.kind === 'matchup' && <>
-              <label>{t('fieldMyPlayer')}{players('own', draft.myPlayerId, (v) => set('myPlayerId', v), false)}</label>
-              <label>{t('fieldTheirPlayer')}{players('opp', draft.theirPlayerId, (v) => set('theirPlayerId', v), false)}</label>
-            </>}
-            {draft.kind === 'setterAtNet' && <>
-              <label>{t('fieldSide')}<select value={draft.side} onChange={(e) => set('side', e.target.value as 'own' | 'opp')}><option value="own">{t('sideOwn')}</option><option value="opp">{t('sideOpp')}</option></select></label>
-              <label>{t('fieldFacing')}{players(draft.side === 'own' ? 'opp' : 'own', draft.facingPlayerId, (v) => set('facingPlayerId', v), true)}</label>
-            </>}
-            {draft.kind === 'structure' && <>
-              <label>{t('fieldMyStructure')}<select value={draft.mine} onChange={(e) => set('mine', e.target.value as Draft['mine'])}><option value="">{t('fieldAny')}</option><option value="ATT2">{t('att2')}</option><option value="ATT3">{t('att3')}</option></select></label>
-              <label>{t('fieldTheirStructure')}<select value={draft.theirs} onChange={(e) => set('theirs', e.target.value as Draft['theirs'])}><option value="">{t('fieldAny')}</option><option value="ATT2">{t('att2')}</option><option value="ATT3">{t('att3')}</option></select></label>
-            </>}
-            {draft.kind === 'serve' && <>
-              <label>{t('fieldServerSide')}<select value={draft.side} onChange={(e) => { set('side', e.target.value as 'own' | 'opp'); set('playerId', ''); }}><option value="own">{t('sideOwn')}</option><option value="opp">{t('sideOpp')}</option></select></label>
-              <label>{t('fieldServer')}{players(draft.side, draft.playerId, (v) => set('playerId', v), false)}</label>
-            </>}
-            {draft.kind === 'start' && (
-              <label>{t('fieldFirstServe')}<select value={draft.firstServe} onChange={(e) => set('firstServe', e.target.value as Draft['firstServe'])}><option value="">{t('firstAny')}</option><option value="own">{t('firstOwn')}</option><option value="opp">{t('firstOpp')}</option></select></label>
-            )}
-          </div>
-          {(draft.kind === 'serve' || draft.kind === 'start') && (
-            <fieldset className="controls">
-              <legend>{draft.kind === 'serve' ? t(draft.side === 'own' ? 'fieldOtherRotationsOwn' : 'fieldOtherRotationsOpp') : t('fieldMyPositions')}</legend>
-              {POSITIONS.map((p) => <label key={p} className="check"><input type="checkbox" checked={draft.rotations.includes(p)} onChange={() => togglePos(p)} />{t('rotation', { n: p })}</label>)}
-            </fieldset>
-          )}
-          <div className="controls">
-            <label>{t('priorityLabel')}
-              <select value={draft.priority} onChange={(e) => set('priority', Number(e.target.value) as Priority)}><option value={1}>{t('priorityHigh')}</option><option value={2}>{t('priorityMid')}</option><option value={3}>{t('priorityLow')}</option></select>
-            </label>
-            <label className="check"><input type="checkbox" checked={draft.mandatory} onChange={(e) => set('mandatory', e.target.checked)} />{t('intentMandatory')}</label>
-            {draft.preference === 'want' && (draft.kind === 'matchup' || draft.kind === 'setterAtNet' || draft.kind === 'structure') && (
-              <label>{t('howOften')}
-                <select value={draft.always ? 'always' : 'some'} onChange={(e) => set('always', e.target.value === 'always')}>
-                  <option value="some">{t('howOftenSome')}</option><option value="always">{t('howOftenAlways')}</option>
-                </select>
-              </label>
-            )}
-            <label>{t('scopeLabel')}
-              <select value={draft.scopeFirst ? 'first' : 'all'} onChange={(e) => set('scopeFirst', e.target.value === 'first')}><option value="all">{t('scopeAll')}</option><option value="first">{t('scopeFirst')}</option></select>
-            </label>
-            {draft.scopeFirst && <label>{t('scopeFirstN')}<input type="number" min={1} max={12} className="narrow" value={draft.scopePhases} onChange={(e) => set('scopePhases', Number(e.target.value) || 1)} /></label>}
-            <label>{t('intentNote')}<input value={draft.note} onChange={(e) => set('note', e.target.value)} /></label>
-            <button type="submit" className="primary">{t('intentAdd')}</button>
-          </div>
-        </form>
-
-        {state.intents.length === 0 ? <p>{t('intentNone')}</p> : (
-          <ol className="intents">
-            {state.intents.map((i, n) => {
-              const patch = (p: Partial<Intent>): void => change({ ...state, intents: state.intents.map((x) => (x.id === i.id ? ({ ...x, ...p } as Intent) : x)) });
-              const result = selected?.evals[0]?.items[n];
-              const tag = !result ? '' : !result.resolved ? `${t('unresolvedTag')}: ${reasonText(t, result.reason)}` : (selected!.metIn[n]! * 2 >= selected!.evals.length ? t('metTag') : t('unmetTag'));
-              return (
-                <li key={i.id}>
-                  <p><strong>{describeIntent(i, t, nameOf)}</strong>{i.note && <span className="muted"> - {i.note}</span>}{tag && <span className="muted"> [{tag}]</span>}</p>
-                  <div className="controls">
-                    <label>{t('priorityLabel')}
-                      <select value={i.priority} onChange={(e) => patch({ priority: Number(e.target.value) as Priority })}><option value={1}>{t('priorityHigh')}</option><option value={2}>{t('priorityMid')}</option><option value={3}>{t('priorityLow')}</option></select>
-                    </label>
-                    <label className="check"><input type="checkbox" checked={i.mandatory} onChange={(e) => patch({ mandatory: e.target.checked })} />{t('intentMandatory')}</label>
-                    <button type="button" aria-label={t('intentDelete', { n: n + 1 })} onClick={() => change({ ...state, intents: state.intents.filter((x) => x.id !== i.id) })}>x</button>
-                  </div>
-                </li>
-              );
-            })}
-          </ol>
-        )}
-
+        <h2>{t('tacticsTitle')}</h2>
+        <RequestsEditor extra={(
         <details>
           <summary>{t('weightsTitle')}</summary>
           <p className="muted">{t('weightsHelp')}</p>
@@ -305,11 +160,7 @@ export function TacticsView() {
           {!canWeigh && <p className="muted">{t('phaseWeightNeedStats')}</p>}
           {state.phaseWeighting === 'visits' && !canWeigh && <p className="muted">{t('phaseWeightFellBack')}</p>}
         </details>
-        <details>
-          <summary>{t('notesTitle')}</summary>
-          <p className="muted">{t('notesHelp')}</p>
-          <textarea rows={4} className="notes" aria-label={t('notesTitle')} value={state.notes} onChange={(e) => change({ ...state, notes: e.target.value })} />
-        </details>
+        )} />
       </section>
       )}
 

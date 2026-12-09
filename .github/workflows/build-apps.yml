@@ -39,14 +39,6 @@ jobs:
             os: windows-latest
             target: x86_64-pc-windows-msvc
             bundles: nsis,msi
-          # One universal app (Apple Silicon and Intel together) built by a single job. It runs on an Intel runner
-          # (macos-13): the arm64 pool (macos-latest) left the job without a runner until the 15 minute limit, three times.
-          # An Intel runner builds both architectures with the two Rust targets below.
-          - name: macOS-universal
-            os: macos-13
-            target: universal-apple-darwin
-            rust_targets: aarch64-apple-darwin,x86_64-apple-darwin
-            bundles: app,dmg
           - name: Linux-x64
             os: ubuntu-22.04
             target: x86_64-unknown-linux-gnu
@@ -94,6 +86,53 @@ jobs:
           name: MatchUp-${{ matrix.name }}
           if-no-files-found: error
           path: desktop-dist/*
+
+  # macOS is a job of its own: the release of the other platforms does not wait for a macOS runner (the Intel pool was retired and
+  # the arm64 one is scarce, see docs/builds.md). One universal app, Apple Silicon and Intel together, built on an arm64 runner with
+  # the two Rust targets. When it finishes, `release-macos` adds it to the release and writes latest.json again.
+  desktop-macos:
+    name: Desktop · macOS-universal
+    needs: version
+    timeout-minutes: 60
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+        with:
+          node-version: 22
+          cache: npm
+      - uses: dtolnay/rust-toolchain@b725eda525362e7cf34af9a7243cac1e3f01a7ec # stable
+        with:
+          toolchain: stable
+          targets: aarch64-apple-darwin,x86_64-apple-darwin
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        with:
+          workspaces: src-tauri -> target
+          key: universal-apple-darwin
+      - run: npm ci
+      - run: npm test
+      - name: Build installer
+        shell: bash
+        run: |
+          # Updater files (signatures) only when the signing key is available
+          extra=()
+          if [ -z "$TAURI_SIGNING_PRIVATE_KEY" ]; then extra=(--config '{"bundle":{"createUpdaterArtifacts":false}}'); fi
+          npm run desktop:build -- --target universal-apple-darwin --bundles app,dmg "${extra[@]}" --ci -- --locked
+        env:
+          # Ad hoc signature: a usable macOS app without Apple notarisation
+          APPLE_SIGNING_IDENTITY: '-'
+          # Signature of the automatic updates (key kept in ~/.tauri-keys, see docs/builds.md)
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+      - name: Raccogli pacchetti e file di aggiornamento
+        shell: bash
+        run: node scripts/collect-desktop.mjs universal-apple-darwin
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: MatchUp-macOS-universal
+          if-no-files-found: error
+          path: desktop-dist/*
+
 
   android:
     name: Android · APK
@@ -222,3 +261,34 @@ jobs:
           generate_release_notes: true
           draft: false
           prerelease: false
+
+  release-macos:
+    name: Release su GitHub · macOS
+    if: always() && startsWith(github.ref, 'refs/tags/v') && needs.release.result == 'success' && needs.desktop-macos.result == 'success'
+    needs: [release, desktop-macos]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: MatchUp-macOS-universal
+          path: macos-assets
+      - name: Aggiungi macOS alla release e riscrivi latest.json
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p release-files
+          find macos-assets/ -type f \( -name "*.dmg" -o -name "*.app.tar.gz" -o -name "*.sig" \) -exec cp {} release-files/ \;
+          # The signatures of the packages already published, and an empty file for each package so that the manifest sees them all.
+          gh release download "$GITHUB_REF_NAME" --pattern '*.sig' --dir release-files --clobber || true
+          for name in $(gh release view "$GITHUB_REF_NAME" --json assets -q '.assets[].name'); do
+            [ -e "release-files/$name" ] || : > "release-files/$name"
+          done
+          if ls release-files/*.sig >/dev/null 2>&1; then
+            node scripts/updater-manifest.mjs release-files "$GITHUB_REF_NAME"
+          fi
+          upload=()
+          for f in release-files/*.dmg release-files/*.app.tar.gz release-files/*_universal.app.tar.gz.sig release-files/latest.json; do
+            [ -s "$f" ] && upload+=("$f")
+          done
+          gh release upload "$GITHUB_REF_NAME" "${upload[@]}" --clobber

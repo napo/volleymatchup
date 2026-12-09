@@ -9,7 +9,10 @@ SPDX-License-Identifier: CC-BY-4.0
 
 ### Changed
 
-- The PDF export of the 12 courts is also in the court panel of the wheel page ("Export the 12 courts as PDF"), with the same format choice as in Print.
+- Tactics on the main page, next to the wheel: the tab "Tactics" (or "Campo della fase" to see the court) lists what the coach asked for, in how many of the 12 phases of the start in the wheel it happens and in which ones, and a window opens to add or change the requests. The wheel marks the phases (✓ a favoured situation is present, ! one to avoid, with the number of requests), the court of the phase lists the requests that happen in it, and the default is neutral: no request is pre-entered. A request "athlete in front of one or more opposing athletes" holds when mine faces any of them and shows the count of each one over the 12 phases. Favor / Avoid replace "I want / I want to avoid"; "Must" is a switch; the text says "atleta" (athlete) in Italian.
+- The tactical table is gone: the four ATT2 / ATT3 combinations are counted over the 12 phases instead (no rating, no judgement), and the rating of the coach on the four combinations is removed with it. The request "setter blocking" is removed (it is covered by the athlete in front of another one); saved requests of that kind are skipped when read, and a saved matchup request with one opponent is read as a list of one.
+- The PDF of the courts is only next to the court of the phase (not in "Fai da te"). The Print section is renamed "Fai da te" ("Build it").
+- macOS is a job of its own, on an arm64 runner, and the release of Windows, Linux and Android does not wait for it: when it ends well it adds the dmg and the updater archive to the release. The Intel runner (`macos-13`) is retired and a job asking for it stayed queued.
 - Italian: the wheel, the printable board, the legends and the texts say B (battuta) and R (ricezione) instead of S and R, and "battuta" instead of "servizio" ("noi in battuta su P1 - avversari in ricezione su P1"); English keeps S and R. The code of the slice in the data and in the SVG layer names stays S/R.
 - Header: the current section is marked as in VolleyReport and Referto Volley, with a thin bar under the entry (the other entries slightly dimmer) instead of a filled shape with an orange shadow; in the hamburger menu the current entry has a bar on its left.
 
@@ -17,7 +20,7 @@ SPDX-License-Identifier: CC-BY-4.0
 
 - Header on one line: the logo leads to the wheel (no "Rotellina" entry), the entries run left to right and the ones that do not fit, documentation and FAQ included, go in a hamburger menu before the accessibility button. How many fit is measured, not guessed from the screen width (`src/ui/header-fit.ts`). Closes with Escape or a tap outside; the button marks the current section when it is inside.
 - macOS: a single universal app (Apple Silicon and Intel) built by one job, replacing the two separate macOS jobs; `latest.json` lists it for both architectures. Not run yet on GitHub.
-- Courts PDF in Print: the courts of the 12 phases as a booklet to print and fold (A4 landscape sheets, one A5 page for each phase, with cover, keys and notes), A4 portrait, A4 landscape or the A5 pages in reading order; editable SVGs too.
+- Courts PDF, next to the court of the phase on the wheel page ("Export the 12 courts as PDF"): the courts of the 12 phases as a booklet to print and fold (A4 landscape sheets, one A5 page for each phase, with cover, keys and notes), A4 portrait, A4 landscape or the A5 pages in reading order; editable SVGs too.
 - Stacked layout (phone): links under the wheel slide to the court and to the table, and a link above them goes back to the wheel; the wheel stays first. Hidden when the views are side by side.
 - The language is a drop-down with flag and code (IT, EN) as in VolleyReport, closing on a choice, Escape or a tap elsewhere.
 - Court sheets (not yet reachable from the interface): the builder that places the courts of the 12 phases on A4 pages, with its tests.

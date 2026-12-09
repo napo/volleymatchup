@@ -113,6 +113,12 @@ export interface WheelSceneOptions {
   description?: string;
   /** Show the order of play (1..12) on the rim of the outer hexagon. */
   phaseNumbers?: boolean;
+  /**
+   * For each phase (index 0..11): how many requests of the coach show their situation there, the ones asked for
+   * (want, written ✓) and the ones to avoid (avoid, written !). Drawn next to the phase number: a symbol and a number as well as a colour.
+   * Needs `phaseNumbers`.
+   */
+  marks?: ReadonlyArray<{ want: number; avoid: number }>;
 }
 
 export const WHEEL_SCENE_SIZE = { width: 190, height: 166 } as const;
@@ -135,7 +141,7 @@ export function buildWheelScene(options: WheelSceneOptions): Scene {
     codeAt: 0.8, structureAt: 0.6, selectedSlice: innerSlice(selected), startSlice: innerSlice(alignment.startSlot), edge: 0.4,
   });
   const children: Node[] = [{ kind: 'rect', x: 0, y: 0, width: WHEEL_SCENE_SIZE.width, height: WHEEL_SCENE_SIZE.height, fill: palette.paper }, outer, inner];
-  if (options.phaseNumbers) children.push(phaseNumbers(alignment, cx, cy, palette));
+  if (options.phaseNumbers) children.push(phaseNumbers(alignment, cx, cy, palette, options.marks));
   return {
     width: WHEEL_SCENE_SIZE.width,
     height: WHEEL_SCENE_SIZE.height,
@@ -145,11 +151,21 @@ export function buildWheelScene(options: WheelSceneOptions): Scene {
   };
 }
 
-/** Order of play on the rim of the outer hexagon. */
-function phaseNumbers(alignment: Alignment, cx: number, cy: number, palette: WheelPalette): Node {
-  const nodes: Node[] = alignment.phaseSlots.map((slot, index) => {
+/** Order of play on the rim of the outer hexagon, with the marks of the coach's requests when given. */
+function phaseNumbers(alignment: Alignment, cx: number, cy: number, palette: WheelPalette, marks?: ReadonlyArray<{ want: number; avoid: number }>): Node {
+  const nodes: Node[] = alignment.phaseSlots.map((slot, index): Node => {
     const [x, y] = polar(cx, cy, OUTER_RADIUS * 0.93, slot * 30 + 15);
-    return { kind: 'text', x: round(x), y: round(y + 1.2), text: String(index + 1), size: 3.4, anchor: 'middle', fill: palette.muted, attrs: { 'data-phase': index + 1 } };
+    const m = marks?.[index];
+    const want = m?.want ?? 0;
+    const avoid = m?.avoid ?? 0;
+    const tail = `${want ? `\u2713${want > 1 ? want : ''}` : ''}${avoid ? `${want ? ' ' : ''}!${avoid > 1 ? avoid : ''}` : ''}`;
+    if (!tail) return { kind: 'text', x: round(x), y: round(y + 1.2), text: String(index + 1), size: 3.4, anchor: 'middle', fill: palette.muted, attrs: { 'data-phase': index + 1 } };
+    // A longer text grows away from the wheel, so it does not cover the labels of the slices.
+    const dx = x - cx;
+    const anchor: 'start' | 'middle' | 'end' = dx > 25 ? 'start' : dx < -25 ? 'end' : 'middle';
+    const shift = anchor === 'start' ? -2 : anchor === 'end' ? 2 : 0;
+    const fill = want && !avoid ? palette.good : avoid && !want ? palette.bad : palette.ink;
+    return { kind: 'text', x: round(x + shift), y: round(y + 1.2), text: `${index + 1}${tail}`, size: 3.4, anchor, bold: true, fill, attrs: { 'data-phase': index + 1, 'data-want': want, 'data-avoid': avoid } };
   });
   return group('Order of play', nodes);
 }

@@ -6,7 +6,7 @@ import { netPairs } from '../court/netpairs';
 import { ROTATING_ROLES, roleAtPosition } from '../roles';
 import type { Role } from '../roles';
 import { ROTATION_INDEXES } from '../rotation/types';
-import { buildCandidates, checkCompatibility, evaluateStart, explainCandidate, measureIntent } from './evaluate';
+import { buildCandidates, checkCompatibility, evaluateStart, explainCandidate, matchupBreakdown, measureIntent, phaseSituations, readRequests } from './evaluate';
 import type { TacticsContext } from './evaluate';
 import type { Intent } from './types';
 
@@ -27,29 +27,62 @@ describe('measuring the intentions on the 72 starts', () => {
   it('a matchup intention counts the phases where the two players meet at the net: every phase has three pairs, so all combinations add up to 36', () => {
     for (const s of allStarts().filter((_, k) => k % 7 === 0)) {
       let total = 0;
-      for (const a of ROTATING_ROLES) for (const b of ROTATING_ROLES) total += measureIntent(mk({ kind: 'matchup', myPlayerId: `m-${a}`, theirPlayerId: `t-${b}` }), s, phasesFor(s), ctx).count;
+      for (const a of ROTATING_ROLES) for (const b of ROTATING_ROLES) total += measureIntent(mk({ kind: 'matchup', myPlayerId: `m-${a}`, theirPlayerIds: [`t-${b}`] }), s, phasesFor(s), ctx).count;
       expect(total).toBe(36);
     }
   });
   it('matches a hand count of the net pairs', () => {
     const s = { ra0: 0 as const, rb0: 0 as const, aServesFirst: true };
     const hand = phasesFor(s).filter((p) => netPairs(p.A.setterPosition, p.B.setterPosition).some((x) => x.a.role === 'outside1' && x.b.role === 'opposite')).length;
-    expect(measureIntent(mk({ kind: 'matchup', myPlayerId: 'm-outside1', theirPlayerId: 't-opposite' }), s, phasesFor(s), ctx).count).toBe(hand);
+    expect(measureIntent(mk({ kind: 'matchup', myPlayerId: 'm-outside1', theirPlayerIds: ['t-opposite'] }), s, phasesFor(s), ctx).count).toBe(hand);
   });
-  it('their setter at the net happens exactly in their ATT2 phases, mine in my ATT2 phases', () => {
-    for (const s of allStarts()) {
-      const ph = phasesFor(s);
-      expect(measureIntent(mk({ kind: 'setterAtNet', side: 'opp', facingPlayerId: null }), s, ph, ctx).count).toBe(ph.filter((p) => p.B.structure === 'ATT2').length);
-      expect(measureIntent(mk({ kind: 'setterAtNet', side: 'own', facingPlayerId: null }), s, ph, ctx).count).toBe(ph.filter((p) => p.A.structure === 'ATT2').length);
-    }
-  });
-  it('their setter at the net faces my outside hitter: the setter blocks in 2, in front of the outside hitter in 4', () => {
-    // A setter at the net is always in 2 and faces the outside hitter in 4 of the other team.
+  it('several opponents: the request holds when my athlete faces any of them, and the breakdown adds up to the same phases', () => {
     for (const s of allStarts().filter((_, k) => k % 5 === 0)) {
       const ph = phasesFor(s);
-      const outside = measureIntent(mk({ kind: 'setterAtNet', side: 'opp', facingPlayerId: 'm-outside1' }), s, ph, ctx).count + measureIntent(mk({ kind: 'setterAtNet', side: 'opp', facingPlayerId: 'm-outside2' }), s, ph, ctx).count;
-      expect(outside).toBe(ph.filter((p) => p.B.structure === 'ATT2').length);
+      const two = mk({ kind: 'matchup', myPlayerId: 'm-outside1', theirPlayerIds: ['t-opposite', 't-middle1'] });
+      const together = measureIntent(two, s, ph, ctx);
+      const parts = matchupBreakdown(two, ph, ctx)!;
+      expect(parts.map((x) => x.playerId)).toEqual(['t-opposite', 't-middle1']);
+      // two different athletes of the same team never stand in front of mine in the same phase: the counts add up
+      expect(parts.reduce((acc, x) => acc + x.holds.length, 0)).toBe(together.count);
+      expect([...parts.flatMap((x) => x.holds)].sort((x, y) => x - y)).toEqual(together.holds);
+      for (const x of parts) expect(x.holds).toEqual(measureIntent(mk({ kind: 'matchup', myPlayerId: 'm-outside1', theirPlayerIds: [x.playerId] }), s, ph, ctx).holds);
     }
+  });
+  it('an athlete of mine faces all six of theirs over the cycle only through the pairs of the net: 12 phases, 3 pairs each', () => {
+    const s = { ra0: 0 as const, rb0: 0 as const, aServesFirst: true };
+    const all = ROTATING_ROLES.map((r) => `t-${r}`);
+    const total = ROTATING_ROLES.reduce((acc, a) => acc + measureIntent(mk({ kind: 'matchup', myPlayerId: `m-${a}`, theirPlayerIds: all }), s, phasesFor(s), ctx).count, 0);
+    expect(total).toBe(36);
+  });
+  it('the phases of a start list the requests whose situation happens there, from the same measure', () => {
+    for (const s of allStarts().filter((_, k) => k % 9 === 0)) {
+      const want = mk({ kind: 'structure', mine: 'ATT3', theirs: 'ATT2' });
+      const avoid = mk({ kind: 'structure', mine: 'ATT2', theirs: null, preference: 'avoid' });
+      const ph = phasesFor(s);
+      const marks = phaseSituations([want, avoid], s, ctx);
+      expect(marks).toHaveLength(12);
+      expect(marks.filter((m) => m.want.includes(want.id)).map((m) => m.index)).toEqual(measureIntent(want, s, ph, ctx).holds);
+      expect(marks.filter((m) => m.avoid.includes(avoid.id)).map((m) => m.index)).toEqual(ph.filter((p) => p.A.structure === 'ATT2').map((p) => p.index));
+      // a request is on one side only
+      for (const m of marks) { expect(m.want).not.toContain(avoid.id); expect(m.avoid).not.toContain(want.id); }
+    }
+  });
+  it('reading the requests gives the same numbers as measuring them one by one', () => {
+    const s = { ra0: 2 as const, rb0: 4 as const, aServesFirst: false };
+    const list = [mk({ kind: 'matchup', myPlayerId: 'm-outside1', theirPlayerIds: ['t-opposite', 't-middle2'] }), mk({ kind: 'structure', mine: 'ATT2', theirs: null })];
+    const read = readRequests(list, s, ctx);
+    expect(read).toHaveLength(2);
+    list.forEach((intent, n) => expect(read[n]!.result).toEqual(measureIntent(intent, s, phasesFor(s), ctx)));
+    expect(read[0]!.parts).toHaveLength(2);
+    expect(read[1]!.parts).toBeNull();
+  });
+  it('a request that cannot be measured, and a request about the start, mark no phase', () => {
+    const s = { ra0: 0 as const, rb0: 0 as const, aServesFirst: true };
+    const open = mk({ kind: 'matchup', myPlayerId: 'm-outside1', theirPlayerIds: ['t-opposite'] });
+    const start = mk({ kind: 'start', myPositions: [1], firstServe: null });
+    const marks = phaseSituations([open, start], s, { own: ctx.own, opp: null });
+    expect(marks.every((m) => m.want.length === 0 && m.avoid.length === 0)).toBe(true);
   });
   it('every service phase has one server: the six players serve a total of 6 times per cycle', () => {
     for (const s of allStarts().filter((_, k) => k % 5 === 0)) {
@@ -89,13 +122,12 @@ describe('measuring the intentions on the 72 starts', () => {
 describe('missing data', () => {
   const s = { ra0: 0 as const, rb0: 0 as const, aServesFirst: true };
   it('says why an intention cannot be measured, and it takes no part in the index', () => {
-    const noOpp = measureIntent(mk({ kind: 'matchup', myPlayerId: 'm-outside1', theirPlayerId: 't-opposite' }), s, phasesFor(s), { own: ctx.own, opp: null });
+    const noOpp = measureIntent(mk({ kind: 'matchup', myPlayerId: 'm-outside1', theirPlayerIds: ['t-opposite'] }), s, phasesFor(s), { own: ctx.own, opp: null });
     expect(noOpp).toMatchObject({ resolved: false, reason: 'oppLineupMissing', met: null, fraction: null });
     expect(measureIntent(mk({ kind: 'serve', side: 'own', playerId: 'm-libero', otherRotations: [] }), s, phasesFor(s), ctx).reason).toBe('playerIsLibero');
     expect(measureIntent(mk({ kind: 'serve', side: 'own', playerId: 'nobody', otherRotations: [] }), s, phasesFor(s), ctx).reason).toBe('playerNotInLineup');
-    expect(measureIntent(mk({ kind: 'setterAtNet', side: 'own', facingPlayerId: 't-outside1' }), s, phasesFor(s), { own: ctx.own, opp: null }).reason).toBe('oppLineupMissing');
-    // a setter at the net needs no lineup when no hitter is named
-    expect(measureIntent(mk({ kind: 'setterAtNet', side: 'own', facingPlayerId: null }), s, phasesFor(s), { own: null, opp: null }).resolved).toBe(true);
+    expect(measureIntent(mk({ kind: 'matchup', myPlayerId: 'm-outside1', theirPlayerIds: [] }), s, phasesFor(s), ctx).reason).toBe('noPlayerGiven');
+    expect(measureIntent(mk({ kind: 'matchup', myPlayerId: 'm-outside1', theirPlayerIds: ['t-opposite', 'nobody'] }), s, phasesFor(s), ctx).reason).toBe('playerNotInLineup');
   });
   it('works with no intention and with no lineup at all: structure and start intentions need none', () => {
     expect(evaluateStart(s, [], { own: null, opp: null })).toMatchObject({ score: null, allowed: true });
@@ -103,14 +135,14 @@ describe('missing data', () => {
     expect(e.score).not.toBeNull();
   });
   it('an intention that cannot be measured does not make a start fail a must', () => {
-    const e = evaluateStart(s, [mk({ kind: 'matchup', myPlayerId: 'x', theirPlayerId: 'y', mandatory: true })], { own: null, opp: null });
+    const e = evaluateStart(s, [mk({ kind: 'matchup', myPlayerId: 'x', theirPlayerIds: ['y'], mandatory: true })], { own: null, opp: null });
     expect(e.allowed).toBe(true);
     expect(e.items[0]!.resolved).toBe(false);
   });
 });
 
 describe('alternatives', () => {
-  const intents = [mk({ kind: 'structure', mine: 'ATT3', theirs: 'ATT2', priority: 1 }), mk({ kind: 'setterAtNet', side: 'opp', facingPlayerId: null, priority: 3 })];
+  const intents = [mk({ kind: 'structure', mine: 'ATT3', theirs: 'ATT2', priority: 1 }), mk({ kind: 'matchup', myPlayerId: 'm-outside1', theirPlayerIds: ['t-opposite'], priority: 3 })];
   it('with the opponent start unknown the six starts of the opponent are all considered', () => {
     const c = buildCandidates(intents, ctx, { oppStart: null, firstServe: 'both' });
     expect(c).toHaveLength(12);

@@ -87,21 +87,16 @@ export function measureIntent(intent: Intent, start: MatchupStart, phases: reado
   if (intent.kind === 'matchup') {
     if (!ctx.own) return unresolved(id, 'ownLineupMissing');
     if (!ctx.opp) return unresolved(id, 'oppLineupMissing');
-    const mine = roleOf(ctx.own, intent.myPlayerId); const theirs = roleOf(ctx.opp, intent.theirPlayerId);
+    if (intent.theirPlayerIds.length === 0) return unresolved(id, 'noPlayerGiven');
+    const mine = roleOf(ctx.own, intent.myPlayerId);
     if ('reason' in mine) return unresolved(id, mine.reason);
-    if ('reason' in theirs) return unresolved(id, theirs.reason);
-    holds = (p) => netPairs(p.A.setterPosition, p.B.setterPosition).some((pair) => pair.a.role === mine.role && pair.b.role === theirs.role);
-  } else if (intent.kind === 'setterAtNet') {
-    let facing: Role | null = null;
-    if (intent.facingPlayerId) {
-      // side own: the facing player is theirs; side opp: he is mine.
-      const map = intent.side === 'own' ? ctx.opp : ctx.own;
-      if (!map) return unresolved(id, intent.side === 'own' ? 'oppLineupMissing' : 'ownLineupMissing');
-      const r = roleOf(map, intent.facingPlayerId);
+    const theirs: Role[] = [];
+    for (const playerId of intent.theirPlayerIds) {
+      const r = roleOf(ctx.opp, playerId);
       if ('reason' in r) return unresolved(id, r.reason);
-      facing = r.role;
+      theirs.push(r.role);
     }
-    holds = (p) => netPairs(p.A.setterPosition, p.B.setterPosition).some((pair) => (intent.side === 'own' ? pair.a.isSetter && (!facing || pair.b.role === facing) : pair.b.isSetter && (!facing || pair.a.role === facing)));
+    holds = (p) => netPairs(p.A.setterPosition, p.B.setterPosition).some((pair) => pair.a.role === mine.role && theirs.includes(pair.b.role));
   } else if (intent.kind === 'structure') {
     holds = (p) => (intent.mine === null || p.A.structure === intent.mine) && (intent.theirs === null || p.B.structure === intent.theirs);
   } else {
@@ -140,6 +135,53 @@ export function evaluateStart(start: MatchupStart, intents: readonly Intent[], c
   });
   const violatedMandatory = intents.filter((intent, n) => intent.mandatory && items[n]!.met === false).map((i) => i.id);
   return { start, items, score: total > 0 ? Math.round((sum / total) * 1000) / 10 : null, allowed: violatedMandatory.length === 0, violatedMandatory };
+}
+
+// --- What the coach asked, read on the 12 phases of one start ----------------------------------
+
+/**
+ * For a matchup request with several opponents: in which phases my athlete faces each one (0..11),
+ * in the order of `theirPlayerIds`. Null when it cannot be measured (lineup missing, athlete not in the lineup).
+ */
+export function matchupBreakdown(intent: Intent, phases: readonly Phase[], ctx: TacticsContext): Array<{ playerId: string; holds: number[] }> | null {
+  if (intent.kind !== 'matchup' || !ctx.own || !ctx.opp) return null;
+  const mine = roleOf(ctx.own, intent.myPlayerId);
+  if ('reason' in mine) return null;
+  const out: Array<{ playerId: string; holds: number[] }> = [];
+  for (const playerId of intent.theirPlayerIds) {
+    const r = roleOf(ctx.opp, playerId);
+    if ('reason' in r) return null;
+    out.push({ playerId, holds: phases.filter((p) => netPairs(p.A.setterPosition, p.B.setterPosition).some((pair) => pair.a.role === mine.role && pair.b.role === r.role)).map((p) => p.index) });
+  }
+  return out;
+}
+
+/** One request read on the 12 phases of a start: the measure, and for a matchup request the phases of each opponent. */
+export interface RequestReading { intent: Intent; result: IntentResult; parts: Array<{ playerId: string; holds: number[] }> | null }
+
+export function readRequests(intents: readonly Intent[], start: MatchupStart, ctx: TacticsContext): RequestReading[] {
+  const phases = phasesOf(start.ra0, start.rb0, start.aServesFirst);
+  return intents.map((intent) => ({ intent, result: measureIntent(intent, start, phases, ctx), parts: matchupBreakdown(intent, phases, ctx) }));
+}
+
+/**
+ * The 12 phases of a start, each with the requests whose situation happens there. `want`: the situation
+ * the coach asked for is present; `avoid`: the situation to avoid is present. A request that cannot be
+ * measured, or that is about the start itself ('start'), marks no phase. The numbers come from `measureIntent`:
+ * nothing is computed twice.
+ */
+export interface PhaseSituation { index: number; want: string[]; avoid: string[] }
+
+export function phaseSituations(intents: readonly Intent[], start: MatchupStart, ctx: TacticsContext): PhaseSituation[] {
+  const phases = phasesOf(start.ra0, start.rb0, start.aServesFirst);
+  const out: PhaseSituation[] = phases.map((p) => ({ index: p.index, want: [], avoid: [] }));
+  for (const intent of intents) {
+    if (intent.kind === 'start') continue;
+    const result = measureIntent(intent, start, phases, ctx);
+    if (!result.resolved) continue;
+    for (const index of result.holds) (intent.preference === 'want' ? out[index]!.want : out[index]!.avoid).push(intent.id);
+  }
+  return out;
 }
 
 // --- The table of alternatives -----------------------------------------------------------------

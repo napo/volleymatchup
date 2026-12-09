@@ -26,4 +26,16 @@ describe('tactics storage', () => {
   it('never turns the notes into intentions', () => {
     expect(sanitizeTactics({ notes: 'voglio il 7 davanti al 12' }).intents).toEqual([]);
   });
+
+  it('reads an old matchup request with one opponent, drops the removed setter request, and keeps a list of opponents without repeats', () => {
+    const common = { priority: 2, mandatory: false, scope: { kind: 'all' }, note: '', preference: 'want' };
+    const state = sanitizeTactics({ intents: [
+      { id: 'a', kind: 'matchup', myPlayerId: 'm', theirPlayerId: 't', ...common },
+      { id: 'b', kind: 'setterAtNet', side: 'opp', facingPlayerId: null, ...common },
+      { id: 'c', kind: 'matchup', myPlayerId: 'm', theirPlayerIds: ['x', 'y', 'x', 7, ''], ...common },
+    ] });
+    expect(state.intents.map((i) => i.id)).toEqual(['a', 'c']);
+    expect(state.intents[0]).toMatchObject({ kind: 'matchup', theirPlayerIds: ['t'] });
+    expect(state.intents[1]).toMatchObject({ kind: 'matchup', theirPlayerIds: ['x', 'y'] });
+  });
 });

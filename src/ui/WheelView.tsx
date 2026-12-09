@@ -17,7 +17,10 @@ import { PhaseSentence } from './PhaseSentence';
 import { CourtPdfCard } from './CourtPdfCard';
 import { PhaseCourt } from './PhaseCourt';
 import { frontRowLabel, sliceKindLabel } from '../render/wheel/roles-label';
-import { TacticalTable } from './TacticalTable';
+import { TacticsPanel } from './TacticsPanel';
+import { describeIntent } from './tactics-text';
+import { phaseSituations } from '../core/tactics/evaluate';
+import { useTactics, useTacticsEnv } from './tactics-state';
 
 const DEFAULT_START: MatchupStart = { ra0: 0, rb0: 0, aServesFirst: true };
 /** Below this turn a press on the wheel is a tap, not a drag. */
@@ -41,6 +44,13 @@ export function WheelView() {
   const alignment = useMemo(() => alignmentOf(start), [start]);
   const phase = phases[selectedPhase] ?? phases[0]!;
 
+  // The requests of the coach, read on the 12 phases of this start: the wheel marks where each one happens.
+  const { state: tactics } = useTactics();
+  const env = useTacticsEnv();
+  const situations = useMemo(() => phaseSituations(tactics.intents, start, env.ctx), [tactics.intents, start, env.ctx]);
+  const marks = useMemo(() => situations.map((s) => ({ want: s.want.length, avoid: s.avoid.length })), [situations]);
+  const anyMarks = marks.some((m) => m.want > 0 || m.avoid > 0);
+
   const svg = useMemo(() => sceneToSvg(buildWheelScene({
     start,
     selectedPhase,
@@ -50,7 +60,8 @@ export function WheelView() {
     title: t('wheelTitle'),
     description: t('wheelDescription'),
     phaseNumbers: true,
-  }), { physicalSize: false }), [start, selectedPhase, settings.palette, t]);
+    marks,
+  }), { physicalSize: false }), [start, selectedPhase, settings.palette, t, marks]);
 
   // The inner hexagon turns to its new place instead of jumping (not with "no animations", nor where the browser cannot animate).
   const lastOffset = useRef<number | null>(null);
@@ -127,7 +138,7 @@ export function WheelView() {
     }
   };
 
-  const [side, setSide] = useState<'court' | 'table'>('court');
+  const [side, setSide] = useState<'court' | 'tactics'>('court');
   const rotationOptions = (team: 'ra0' | 'rb0') => ROTATION_INDEXES.map((r) => <option key={`${team}${r}`} value={r}>{t('rotation', { n: setterPositionOfRotation(r) })}</option>);
   /** Slides to an element; the motion is skipped when the user asked for none. */
   const slideTo = (id: string) => {
@@ -136,7 +147,7 @@ export function WheelView() {
     el.scrollIntoView?.({ behavior: settings.still ? 'auto' : 'smooth', block: 'start' });
     el.focus({ preventScroll: true });
   };
-  const go = (event: { preventDefault: () => void }, which: 'court' | 'table') => { event.preventDefault(); setSide(which); setTimeout(() => slideTo('wheel-side'), 0); };
+  const go = (event: { preventDefault: () => void }, which: 'court' | 'tactics') => { event.preventDefault(); setSide(which); setTimeout(() => slideTo('wheel-side'), 0); };
   const backToWheel = (event: { preventDefault: () => void }) => { event.preventDefault(); slideTo('wheel-main'); };
   const kindText = phase.aServes ? t('phaseOwnServes') : t('phaseOwnReceives');
 
@@ -194,9 +205,10 @@ export function WheelView() {
           <button type="button" onClick={() => setSelectedPhase((selectedPhase + 1) % 12)} aria-label={t('phaseNext')} data-phase-nav="next">{'→'}</button>
         </div>
         {/* Stacked layout only (phone, narrow tablet): the court and the table are below, these links slide there. */}
+        {anyMarks && <p className="muted" data-marks-legend="true">{t('wheelMarksLegend')}</p>}
         <nav className="jump-links" aria-label={t('jumpLabel')} data-jump="down">
           <a href="#wheel-side" onClick={(e) => go(e, 'court')} data-jump-to="court">{t('jumpCourt')}</a>
-          <a href="#wheel-side" onClick={(e) => go(e, 'table')} data-jump-to="table">{t('jumpTable')}</a>
+          <a href="#wheel-side" onClick={(e) => go(e, 'tactics')} data-jump-to="tactics">{t('jumpTactic')}</a>
         </nav>
       </section>
 
@@ -204,7 +216,7 @@ export function WheelView() {
         <p className="back-to-wheel"><a href="#wheel-main" onClick={backToWheel} data-jump-to="wheel">{'↑ '}{t('jumpWheel')}</a></p>
         <div role="tablist" aria-label={t('wheelSideTabs')} className="subtabs">
           <button type="button" role="tab" id="ws-court" aria-selected={side === 'court'} aria-pressed={side === 'court'} aria-controls="ws-court-panel" data-tab="court" onClick={() => setSide('court')}>{t('phaseCourtTitle')}</button>
-          <button type="button" role="tab" id="ws-table" aria-selected={side === 'table'} aria-pressed={side === 'table'} aria-controls="ws-table-panel" data-tab="tactical-table" onClick={() => setSide('table')}>{t('tableTitle')}</button>
+          <button type="button" role="tab" id="ws-tactics" aria-selected={side === 'tactics'} aria-pressed={side === 'tactics'} aria-controls="ws-tactics-panel" data-tab="tactics" onClick={() => setSide('tactics')}>{t('tacticPanelTitle')}</button>
         </div>
         <div role="tabpanel" id="ws-court-panel" aria-labelledby="ws-court" hidden={side !== 'court'}>
           <PhaseCourt
@@ -215,21 +227,27 @@ export function WheelView() {
             onPrevious={() => setSelectedPhase((selectedPhase + 11) % 12)}
             onNext={() => setSelectedPhase((selectedPhase + 1) % 12)}
           />
+          {tactics.intents.length > 0 && (
+            <section className="card" data-view="phase-requests" aria-label={t('tacticPhaseTitle')}>
+              <h3>{t('tacticPhaseTitle')}</h3>
+              <ul className="phase-requests">
+                {tactics.intents.filter((i) => i.kind !== 'start').map((i) => {
+                  const here = situations[selectedPhase]!;
+                  const on = here.want.includes(i.id) || here.avoid.includes(i.id);
+                  return on ? <li key={i.id} data-on={i.preference}><span aria-hidden="true">{i.preference === 'want' ? '\u2713' : '!'} </span>{describeIntent(i, t, env.nameOf)} <span className="muted">({t(i.preference === 'want' ? 'stateWant' : 'stateAvoid')})</span></li> : null;
+                })}
+              </ul>
+              {situations[selectedPhase]!.want.length + situations[selectedPhase]!.avoid.length === 0 && <p className="muted">{t('tacticPhaseNone')}</p>}
+            </section>
+          )}
           {/* The export is where the courts are: the PDF with the courts of the 12 phases, in the format chosen here. */}
           <details className="court-export" data-court-export>
             <summary>{t('courtsExport')}</summary>
-            <CourtPdfCard compact />
+            <CourtPdfCard />
           </details>
         </div>
-        <div role="tabpanel" id="ws-table-panel" aria-labelledby="ws-table" hidden={side !== 'table'}>
-          <TacticalTable
-            phases={phases}
-            selectedPhase={selectedPhase}
-            onSelectPhase={setSelectedPhase}
-            ratings={settings.ratings}
-            onRate={(clash, rating) => update({ ratings: { ...settings.ratings, [clash]: rating } })}
-            t={t}
-          />
+        <div role="tabpanel" id="ws-tactics-panel" aria-labelledby="ws-tactics" hidden={side !== 'tactics'}>
+          <TacticsPanel phases={phases} selectedPhase={selectedPhase} onSelectPhase={setSelectedPhase} />
         </div>
       </div>
     </div>

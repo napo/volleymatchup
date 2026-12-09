@@ -46,6 +46,6 @@ The coach can see the habits, correct two of them, switch the personalisation of
 
 ## Limits
 
-- Only two criteria (requests and data) are weighed. Structure preferences (for example ATT3 against ATT2) and setter-at-the-net preferences are not inferred yet: the tactical index already includes them when the coach writes them as requests.
+- Only two criteria (requests and data) are weighed. Structure preferences (for example ATT3 against ATT2) and athlete-in-front preferences are not inferred yet: the tactical index already includes them when the coach writes them as requests.
 - Habits are counts, not causes. With few choices they say little: the screen says "few cases".
 - The history is not part of a backup file yet (there is no full archive of the app).

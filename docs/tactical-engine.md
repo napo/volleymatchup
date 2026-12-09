@@ -5,7 +5,7 @@ SPDX-License-Identifier: CC-BY-4.0
 
 # Tactical engine (Phase 3)
 
-Section **Tactics** ("Quale tattica vuoi adottare?"). It compares the 72 theoretical starts with what the coach asks for. It uses **geometry only**: the 12 phases, the lineups and the net matchups. It uses no statistics (Phase 4) and it never decides: the final choice is the coach's.
+The requests are written and read on the **main page** too: next to the wheel, the "Tactics" tab lists them with how many of the 12 phases of the start in the wheel show each one and which ones (a strip of 12), and a window opens to add or change them. The wheel marks each phase with ✓ (a favoured situation is present) or ! (one to avoid is present) and the court of the phase lists the requests that happen in it. The numbers are `measureIntent` read on the phases of the wheel (`readRequests`, `phaseSituations`): no second formula. Section **Tactics** ("Quale tattica vuoi adottare?"). It compares the 72 theoretical starts with what the coach asks for. It uses **geometry only**: the 12 phases, the lineups and the net matchups. It uses no statistics (Phase 4) and it never decides: the final choice is the coach's.
 
 Code: `src/core/tactics/` (pure TypeScript), `src/storage/tactics.ts`, `src/ui/TacticsView.tsx`.
 
@@ -15,8 +15,7 @@ Plain data records. Every request has a preference (**want** or **avoid**), a pr
 
 | Kind | What it says | Needs a lineup |
 |---|---|---|
-| `matchup` | my player against their player at the net (after the exchange of roles) | yes, both |
-| `setterAtNet` | my or their setter blocks, optionally facing a named hitter | only to name the hitter |
+| `matchup` | my athlete in front of one or more of theirs at the net (after the exchange of roles); it holds when my athlete faces any of those listed, and the count of each one is kept | yes, both |
 | `structure` | my and/or their ATT2/ATT3 | no |
 | `serve` | a player serves, optionally against given rotations of the other team | yes (the server's team) |
 | `start` | my setter starts in given positions, and/or who serves first | no |

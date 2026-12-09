@@ -28,14 +28,12 @@ interface Base {
   note: string;
 }
 
-/** My player and their player face each other at the net, after the exchange of roles (a block/attack matchup). */
-export interface MatchupIntent extends Base { kind: 'matchup'; myPlayerId: string; theirPlayerId: string }
-
 /**
- * A setter is at the net. side 'own': my setter blocks; the optional player is THEIR hitter he faces.
- * side 'opp': their setter blocks; the optional player is MY hitter facing him.
+ * My athlete faces one or more of their athletes at the net, after the exchange of roles (a block/attack matchup).
+ * With several opponents the request holds in a phase when my athlete faces ANY of them; the count of each one
+ * stays available (see `matchupBreakdown`).
  */
-export interface SetterAtNetIntent extends Base { kind: 'setterAtNet'; side: 'own' | 'opp'; facingPlayerId: string | null }
+export interface MatchupIntent extends Base { kind: 'matchup'; myPlayerId: string; theirPlayerIds: string[] }
 
 /** Structure of the front row (ATT2 / ATT3) of mine and/or theirs. No value is attached to a structure: the coach says what he wants. */
 export interface StructureIntent extends Base { kind: 'structure'; mine: AttackStructure | null; theirs: AttackStructure | null }
@@ -49,9 +47,9 @@ export interface ServeIntent extends Base { kind: 'serve'; side: 'own' | 'opp'; 
 /** How the set starts: my setter in one of these positions, and/or who serves first. */
 export interface StartIntent extends Base { kind: 'start'; myPositions: CourtPos[]; firstServe: 'own' | 'opp' | null }
 
-export type Intent = MatchupIntent | SetterAtNetIntent | StructureIntent | ServeIntent | StartIntent;
+export type Intent = MatchupIntent | StructureIntent | ServeIntent | StartIntent;
 export type IntentKind = Intent['kind'];
-export const INTENT_KINDS: readonly IntentKind[] = ['matchup', 'setterAtNet', 'structure', 'serve', 'start'];
+export const INTENT_KINDS: readonly IntentKind[] = ['matchup', 'structure', 'serve', 'start'];
 
 export interface Weights { 1: number; 2: number; 3: number }
 export const DEFAULT_WEIGHTS: Weights = { 1: 3, 2: 2, 3: 1 };

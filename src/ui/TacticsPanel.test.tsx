@@ -1,0 +1,124 @@
+// @vitest-environment jsdom
+// SPDX-FileCopyrightText: 2026 Maurizio Napolitano <maurizio.napolitano@gmail.com>
+// SPDX-License-Identifier: AGPL-3.0-or-later
+import 'fake-indexeddb/auto';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { DB_NAME, closeDatabase } from '../storage/db';
+import { loadTactics } from '../storage/tactics';
+import { App } from './App';
+
+beforeEach(() => { Object.defineProperty(navigator, 'language', { value: 'it-IT', configurable: true }); });
+afterEach(async () => { cleanup(); await closeDatabase(); indexedDB.deleteDatabase(DB_NAME); });
+
+const loadDemo = async () => {
+  fireEvent.click(await screen.findByRole('button', { name: 'Squadre' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Carica squadre dimostrative' }));
+  fireEvent.click(screen.getByRole('button', { name: 'MatchUp: vai alla rotellina' }));
+  fireEvent.click(await screen.findByRole('tab', { name: 'Tattica' }));
+};
+const openEditor = async () => {
+  fireEvent.click(await screen.findByRole('button', { name: 'Aggiungi o modifica le richieste' }));
+  return screen.findByRole('dialog', { name: 'Le tue richieste' });
+};
+const marks = () => [...document.querySelectorAll('.wheel-stage text[data-want]')].map((n) => ({ phase: Number(n.getAttribute('data-phase')), want: Number(n.getAttribute('data-want')), avoid: Number(n.getAttribute('data-avoid')) }));
+
+describe('the tactics on the main page', () => {
+  it('is the default start: no request, nothing pre-entered, the wheel shows no mark, the structure counts are there', async () => {
+    render(<App />);
+    fireEvent.click(await screen.findByRole('tab', { name: 'Tattica' }));
+    expect(document.querySelector('[data-view="tactics-panel"] [data-empty]')).toBeTruthy();
+    expect(document.querySelectorAll('[data-request]')).toHaveLength(0);
+    expect(marks()).toHaveLength(0);
+    expect(document.querySelector('[data-marks-legend]')).toBeNull();
+    expect(document.querySelectorAll('[data-clash]')).toHaveLength(4);
+    const state = await loadTactics();
+    expect(state.intents).toEqual([]);
+  });
+
+  it('opens a window to write the requests, closes it with Escape and gives the focus back', async () => {
+    render(<App />);
+    fireEvent.click(await screen.findByRole('tab', { name: 'Tattica' }));
+    const opener = await screen.findByRole('button', { name: 'Aggiungi o modifica le richieste' });
+    opener.focus();
+    const dialog = await openEditor();
+    expect(dialog.getAttribute('aria-modal')).toBe('true');
+    expect(within(dialog).getByRole('button', { name: 'Evita' })).toBeTruthy();
+    expect(within(dialog).getByRole('button', { name: 'Favorisci' })).toBeTruthy();
+    expect(within(dialog).getByRole('switch', { name: /Obbligatoria/ }).getAttribute('aria-checked')).toBe('false');
+    expect(within(dialog).queryByText(/palleggiatore a muro/i)).toBeNull();
+    fireEvent.keyDown(dialog, { key: 'Escape' });
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(document.activeElement).toBe(opener);
+  });
+
+  it('a request of the structure marks on the wheel the phases where it happens, with a symbol, and counts them over the 12', async () => {
+    render(<App />);
+    fireEvent.click(await screen.findByRole('tab', { name: 'Tattica' }));
+    const dialog = await openEditor();
+    fireEvent.change(within(dialog).getByLabelText('La mia struttura'), { target: { value: 'ATT3' } });
+    fireEvent.change(within(dialog).getByLabelText('La loro struttura'), { target: { value: 'ATT2' } });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Aggiungi la richiesta' }));
+    // P1 against P1, our team serving: ATT3 against ATT2 happens in 1 phase of the 12
+    await waitFor(() => expect(marks()).toHaveLength(1));
+    expect(marks()[0]).toMatchObject({ want: 1, avoid: 0 });
+    expect(document.querySelector('.wheel-stage text[data-want="1"]')!.textContent).toContain('✓');
+    expect(document.querySelector('[data-marks-legend]')).toBeTruthy();
+    expect(within(dialog).getByText('1 fase su 12')).toBeTruthy();
+    // the strip of the request lists the phase, and clicking it chooses the phase of the wheel and of the court
+    const cell = dialog.querySelector('[data-phase-cell][data-on="true"] button') as HTMLElement;
+    fireEvent.click(cell);
+    const phase = marks()[0]!.phase;
+    await waitFor(() => expect(document.querySelector('[data-phase-summary] strong')!.textContent).toBe(`Fase ${phase} di 12`));
+    // and the court says it, in words, for that phase
+    expect(document.querySelector('[data-view="phase-requests"] li[data-on="want"]')).toBeTruthy();
+  });
+
+  it('marks a situation to avoid with ! and not with the mark of the ones asked for', async () => {
+    render(<App />);
+    fireEvent.click(await screen.findByRole('tab', { name: 'Tattica' }));
+    const dialog = await openEditor();
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Evita' }));
+    fireEvent.change(within(dialog).getByLabelText('La mia struttura'), { target: { value: 'ATT2' } });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Aggiungi la richiesta' }));
+    await waitFor(() => expect(marks().length).toBeGreaterThan(0));
+    expect(marks().every((m) => m.avoid === 1 && m.want === 0)).toBe(true);
+    expect(document.querySelector('.wheel-stage text[data-avoid="1"]')!.textContent).toContain('!');
+    expect(document.querySelector('.wheel-stage text[data-avoid="1"]')!.textContent).not.toContain('✓');
+  });
+
+  it('my athlete in front of one or more opponents: the count of each one and of all together, on the real lineups', async () => {
+    render(<App />);
+    await loadDemo();
+    const dialog = await openEditor();
+    fireEvent.change(within(dialog).getByLabelText('Che cosa vuoi?'), { target: { value: 'matchup' } });
+    const mine = within(dialog).getByLabelText('Atleta nostra') as HTMLSelectElement;
+    fireEvent.change(mine, { target: { value: [...mine.options].find((o) => /Scarano/.test(o.textContent ?? ''))!.value } });
+    const boxes = within(dialog).getAllByRole('checkbox').filter((b) => b.closest('fieldset')?.querySelector('legend')?.textContent === 'Avversarie (una o più)');
+    expect(boxes.length).toBeGreaterThanOrEqual(5);
+    fireEvent.click(boxes[0]!); fireEvent.click(boxes[1]!);
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Aggiungi la richiesta' }));
+    const request = await waitFor(() => { const r = dialog.querySelector('[data-request]'); if (!r) throw new Error('no request'); return r as HTMLElement; });
+    const together = Number(request.getAttribute('data-count'));
+    const parts = [...request.querySelectorAll('[data-breakdown] li')].map((li) => Number(/(\d+) su 12/.exec(li.textContent ?? '')![1]));
+    expect(parts).toHaveLength(2);
+    // two different opponents are never in front of the same athlete in the same phase: the counts add up
+    expect(parts[0]! + parts[1]!).toBe(together);
+    expect(marks().reduce((a, m) => a + m.want, 0)).toBe(together);
+  });
+
+  it('keeps the requests after reopening the app', async () => {
+    render(<App />);
+    fireEvent.click(await screen.findByRole('tab', { name: 'Tattica' }));
+    const dialog = await openEditor();
+    fireEvent.change(within(dialog).getByLabelText('La mia struttura'), { target: { value: 'ATT3' } });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Aggiungi la richiesta' }));
+    await waitFor(() => expect(document.querySelectorAll('[data-request]').length).toBeGreaterThan(0));
+    await waitFor(async () => expect((await loadTactics()).intents).toHaveLength(1));
+    cleanup();
+    await closeDatabase();
+    render(<App />);
+    fireEvent.click(await screen.findByRole('tab', { name: 'Tattica' }));
+    await waitFor(() => expect(document.querySelectorAll('[data-view="tactics-panel"] [data-request]').length).toBe(1));
+  });
+});

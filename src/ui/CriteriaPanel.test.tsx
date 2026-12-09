@@ -2,7 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Maurizio Napolitano <maurizio.napolitano@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import 'fake-indexeddb/auto';
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { sample } from '../core/stats/test-data';
 import { DB_NAME, closeDatabase } from '../storage/db';
@@ -78,7 +78,7 @@ describe('criteria tab', () => {
   it('keeps a start that misses a must at the bottom for every criterion', async () => {
     await withStats();
     await withDemo();
-    addStructure(() => fireEvent.click(screen.getByLabelText('Obbligatoria', { selector: 'form input' })));
+    addStructure(() => fireEvent.click(within(document.querySelector('form') as HTMLElement).getByRole('switch', { name: /Obbligatoria/ })));
     tab('Criteri');
     await waitFor(() => expect(screen.queryByText(/Mancano i dati/)).toBeNull());
     for (const name of ['Secondo le mie richieste', 'Secondo i dati', 'Miglior compromesso', 'Più robusta (caso peggiore)']) {
