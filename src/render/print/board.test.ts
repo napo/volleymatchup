@@ -74,14 +74,13 @@ describe('printable board', () => {
     expect(names).toContain('Fastener open');
   });
 
-  it('states the ATT2/ATT3 meaning and the credit to Mazzanti and Bregoli without implying their approval', () => {
+  it('states the ATT2/ATT3 meaning and the idea of Mazzanti; Bregoli and the non-affiliation notice are in the About page', () => {
     const [p1] = buildBoardScenes({ t });
     const all = collect(p1).filter((n) => n.kind === 'text').map((n) => (n as Extract<Node, { kind: 'text' }>).text).join(' ');
     expect(all).toContain('ATT2 = palleggiatore in prima linea');
     expect(all).toContain('ATT3 = palleggiatore in seconda linea');
     expect(all).toContain('Mazzanti');
-    expect(all).toContain('Bregoli');
-    expect(all).toMatch(/progetto indipendente, non affiliato/);
+    expect(all).not.toContain('Bregoli');
   });
 
   it('uses only greys and black in the black and white version', () => {
