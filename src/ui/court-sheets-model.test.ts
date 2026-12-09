@@ -10,7 +10,7 @@ import { sidesOf } from './roster-state';
 const { teams, lineups } = demoSetup();
 const pick = { ownTeamId: teams[0]!.id, ownLineupId: lineups.find((l) => l.teamId === teams[0]!.id)!.id, oppTeamId: teams[1]!.id, oppLineupId: lineups.find((l) => l.teamId === teams[1]!.id)!.id };
 const start = { ra0: 0, rb0: 0, aServesFirst: true } as const;
-const build = (format: SheetFormat, lang: 'it' | 'en' = 'it') => courtPdfScenes({ phases: phasesOf(0, 0, true), t: translator(lang), format, start, ownName: 'Hollywood Blockers', oppName: 'Melodic Spikers', sidesOf: (a, b) => sidesOf({ teams, lineups, pick }, a, b) });
+const build = (format: SheetFormat, lang: 'it' | 'en' = 'it') => courtPdfScenes({ date: '09/12/2026', phases: phasesOf(0, 0, true), t: translator(lang), format, start, ownName: 'Hollywood Blockers', oppName: 'Melodic Spikers', sidesOf: (a, b) => sidesOf({ teams, lineups, pick }, a, b) });
 
 describe('courts PDF formats', () => {
   it('offers the booklet first', () => { expect(SHEET_FORMATS[0]).toBe('booklet'); });
@@ -34,6 +34,36 @@ describe('courts PDF formats', () => {
   });
 
   it('draws the players of the chosen lineups on the courts', () => {
-    expect(JSON.stringify(build('booklet-reading')[2])).toContain('Fogliati');
+    expect(JSON.stringify(build('booklet-reading')[3])).toContain('Fogliati');
+  });
+
+  it('puts the header and the footer on every page, and the logo, the address and the idea on the cover of the booklet', () => {
+    const texts = (page: unknown) => (JSON.stringify(page).match(/"text":"[^"]*"/g) ?? []).map((x) => x.slice(8, -1));
+    const header = "MatchUp - l'arte degli incastri nella pallavolo - da un'idea di Davide Mazzanti";
+    for (const f of ['portrait', 'landscape'] as const) {
+      for (const page of build(f)) {
+        expect(texts(page)).toContain(header);
+        expect(texts(page).some((x) => x.startsWith('Creato con MatchUp il 09/12/2026 - un lavoro di napo'))).toBe(true);
+        expect(texts(page).some((x) => x.includes('https://matchup.volleyserve.it'))).toBe(true);
+        expect(texts(page).some((x) => x.includes('Software libero'))).toBe(true);
+      }
+    }
+    const pages = build('booklet-reading');
+    expect(pages).toHaveLength(16);
+    // The cover: the logo as vector drawing, the address, the sentence of the idea; no header.
+    const cover = texts(pages[0]);
+    expect(cover).not.toContain(header);
+    expect(cover).toContain('https://matchup.volleyserve.it');
+    expect(cover.join(' ')).toContain('Davide Mazzanti: due esagoni concentrici');
+    expect(JSON.stringify(pages[0]).match(/"kind":"(poly|path|circle|line)"/g)!.length).toBeGreaterThan(20);
+    // Every page with content, from the second one, has the header; the footer is in all.
+    for (const page of pages.slice(1)) expect(texts(page)).toContain(header);
+    for (const page of pages) expect(texts(page).some((x) => x.startsWith('Creato con MatchUp'))).toBe(true);
+  });
+
+  it('writes the header and the footer in English when the language is English', () => {
+    const all = JSON.stringify(build('portrait', 'en'));
+    expect(all).toContain('MatchUp - the art of matchups in volleyball - from an idea by Davide Mazzanti');
+    expect(all).toContain('Created with MatchUp on 09/12/2026 - a work by napo');
   });
 });

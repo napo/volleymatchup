@@ -252,7 +252,11 @@ describe('links between the wheel and the side views (stacked layout)', () => {
     fireEvent.click(screen.getByRole('tab', { name: 'Campo della fase' }));
     const panel = document.querySelector('[data-court-export]') as HTMLDetailsElement;
     expect(panel).toBeTruthy();
-    expect(panel.querySelector('summary')?.textContent).toBe('Esporta i 12 campi in PDF');
+    expect(panel.querySelector('summary')?.getAttribute('aria-label')).toBe('Esporta i 12 campi in PDF');
+    // The icon sits to the right of "Mostra le descrizioni" in the same row of controls.
+    const row = panel.parentElement!;
+    expect(row.querySelector('input[type="checkbox"]')).toBeTruthy();
+    expect(row.lastElementChild).toBe(panel);
     expect(document.querySelector('#ws-court-panel')?.contains(panel)).toBe(true);
     fireEvent.click(panel.querySelector('summary')!);
     expect(panel.querySelector('[data-download="courts-pdf"]')).toBeTruthy();

@@ -14,7 +14,6 @@ import { INNER_RADIUS, WHEEL_SCENE_SIZE, buildWheelScene } from '../render/wheel
 export const TURN_MS = 380;
 import { useApp } from './app-state';
 import { PhaseSentence } from './PhaseSentence';
-import { CourtPdfCard } from './CourtPdfCard';
 import { PhaseCourt } from './PhaseCourt';
 import { frontRowLabel, sliceKindLabel } from '../render/wheel/roles-label';
 import { TacticsPanel } from './TacticsPanel';
@@ -240,11 +239,6 @@ export function WheelView() {
               {situations[selectedPhase]!.want.length + situations[selectedPhase]!.avoid.length === 0 && <p className="muted">{t('tacticPhaseNone')}</p>}
             </section>
           )}
-          {/* The export is where the courts are: the PDF with the courts of the 12 phases, in the format chosen here. */}
-          <details className="court-export" data-court-export>
-            <summary>{t('courtsExport')}</summary>
-            <CourtPdfCard />
-          </details>
         </div>
         <div role="tabpanel" id="ws-tactics-panel" aria-labelledby="ws-tactics" hidden={side !== 'tactics'}>
           <TacticsPanel phases={phases} selectedPhase={selectedPhase} onSelectPhase={setSelectedPhase} />

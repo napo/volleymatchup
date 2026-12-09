@@ -180,10 +180,11 @@ button.danger { border-color: #a40000; color: #a40000; font-weight: 600; }
 .wheel-side:focus { outline: none; }
 /* Side by side, both views are in sight: the links are only for the stacked layout. */
 @media (min-width: 760px) { .jump-links, .back-to-wheel { display: none; } }
-.court-export { margin-top: .75rem; border: 1px solid var(--line); border-radius: .5rem; background: var(--card); }
-.court-export > summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; padding: .35rem .8rem; font-weight: 700; color: var(--accent); }
-.court-export[open] > summary { border-bottom: 1px solid var(--line); }
-.court-export > [data-view='court-pdf'] { padding: .75rem; display: grid; gap: .6rem; }
+.court-export { position: relative; margin-left: auto; }
+.court-export > summary { list-style: none; cursor: pointer; min-width: 44px; min-height: 44px; display: flex; align-items: center; justify-content: center; border: 1px solid var(--line); border-radius: .5rem; background: var(--card); color: var(--accent); }
+.court-export > summary::-webkit-details-marker { display: none; }
+.court-export[open] > summary { background: var(--selected); outline: 2px solid var(--accent); outline-offset: -2px; }
+.court-export > [data-view='court-pdf'] { position: absolute; right: 0; top: calc(100% + .3rem); z-index: 5; width: min(22rem, 90vw); padding: .75rem; display: grid; gap: .6rem; border: 1px solid var(--line); border-radius: .5rem; background: var(--card); box-shadow: 0 4px 16px rgba(0, 0, 0, .25); }
 
 /* Requests of the coach: the strip of the 12 phases, the marks, the window. The mark is a symbol and a word as well as a colour. */
 .requests { list-style: none; padding: 0; display: grid; gap: .6rem; }
@@ -205,7 +206,7 @@ button.danger { border-color: #a40000; color: #a40000; font-weight: 600; }
 .inline-editor { border-top: 2px solid var(--line); margin-top: .75rem; padding-top: .5rem; }
 .swatch { display: inline-block; width: .9rem; height: .9rem; border: 1px solid var(--line); border-radius: .2rem; margin-right: .2rem; vertical-align: -.1rem; }
 .swatch--ATT2 { background: var(--att2); } .swatch--ATT3 { background: var(--att3); }
-@media (max-width: 40rem) { /* The 12 phases by rotation of ours: Px, then the phase where we receive and the one where we serve. */
+/* The 12 phases by rotation of ours: Px, then the phase where we receive and the one where we serve. */
 .phase-grid { list-style: none; padding: 0; margin: .3rem 0; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 4px; }
 .phase-grid .rot { display: grid; gap: 2px; text-align: center; border: 1px solid var(--line); border-radius: .4rem; padding: 2px; }
 .rot-name { font-size: .8rem; font-weight: 700; }

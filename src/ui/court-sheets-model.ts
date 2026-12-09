@@ -5,7 +5,9 @@ import type { Role } from '../core/roles';
 import { setterPositionOfRotation } from '../core/rotation/types';
 import type { Moment, SchemeChoice } from '../core/schemes/schemes';
 import type { Translate } from '../i18n/messages';
+import { APP_URL } from '../config';
 import { buildBookletPages, imposeBooklet } from '../render/print/court-booklet';
+import type { BrandStrings } from '../render/print/brand';
 import { SHEET_LANDSCAPE, buildCourtSheets, type SheetRow } from '../render/print/court-sheets';
 import { buildWheelScene } from '../render/wheel/scene';
 import { frontRowLabel, sliceKindLabel } from '../render/wheel/roles-label';
@@ -40,6 +42,13 @@ export interface CourtSheetInput {
   sidesOf: (ownSetter: Phase['A']['setterPosition'], oppSetter: Phase['B']['setterPosition']) => { own: SideModel; opp: SideModel };
   t: Translate;
   orientation?: Orientation;
+  /** Date written in the footer (already formatted for the language); absent: the date of today. */
+  date?: string;
+}
+
+/** What every page carries: the header, the footer (where the file comes from) and the cover sentence. */
+export function brandStrings(t: Translate, date?: string): BrandStrings {
+  return { header: t('brand.header'), created: t('brand.created', { date: date ?? new Date().toLocaleDateString() }), url: APP_URL, free: t('brand.free'), license: t('brand.license'), credit: t('print.credit') };
 }
 
 /** One row for each phase of the wheel, with the courts of SHEET_MOMENTS. The courts are the ones of the screen (buildCourt). */
@@ -60,7 +69,7 @@ export function courtSheetRows({ phases, sidesOf, t, orientation = 'horizontal' 
 
 export function courtSheetScenes(input: CourtSheetInput): Scene[] {
   const { t } = input;
-  return buildCourtSheets(courtSheetRows(input), { heading: t('sheets.heading'), note: t('sheets.note'), pageOf: (page, pages) => t('sheets.page', { page, pages }) });
+  return buildCourtSheets(courtSheetRows(input), { heading: t('sheets.heading'), note: t('sheets.note'), pageOf: (page, pages) => t('sheets.page', { page, pages }), brand: brandStrings(t, input.date) });
 }
 
 export type SheetFormat = 'portrait' | 'landscape' | 'booklet' | 'booklet-reading';
@@ -77,12 +86,14 @@ export interface CourtPdfInput extends CourtSheetInput {
 export function courtPdfScenes(input: CourtPdfInput): Scene[] {
   const { t, format } = input;
   const rows = courtSheetRows(input);
+  const brand = brandStrings(t, input.date);
   const pageOf = (page: number, pages: number) => t('sheets.page', { page, pages });
-  if (format === 'portrait') return buildCourtSheets(rows, { heading: t('sheets.heading'), note: t('sheets.note'), pageOf });
-  if (format === 'landscape') return buildCourtSheets(rows, { heading: t('sheets.heading'), note: t('sheets.note'), pageOf, rowsPerPage: 2, page: SHEET_LANDSCAPE });
+  if (format === 'portrait') return buildCourtSheets(rows, { heading: t('sheets.heading'), note: t('sheets.note'), pageOf, brand });
+  if (format === 'landscape') return buildCourtSheets(rows, { heading: t('sheets.heading'), note: t('sheets.note'), pageOf, rowsPerPage: 2, page: SHEET_LANDSCAPE, brand });
   const wheel = buildWheelScene({ start: input.start, structureLabel: (s) => t(s === 'ATT2' ? 'att2' : 'att3'), kindLabel: sliceKindLabel(t), rolesLabel: frontRowLabel(t) });
   const pages = buildBookletPages(rows, {
     heading: 'MatchUp',
+    brand,
     wheel,
     cover: {
       subtitle: t('booklet.coverSub'),

@@ -25,6 +25,7 @@ export function CourtPdfCard() {
   const input = useMemo(() => ({
     phases: phasesOf(settings.wheel.ra0, settings.wheel.rb0, settings.wheel.aServesFirst),
     t,
+    date: new Date().toLocaleDateString(settings.language),
     format,
     start: settings.wheel,
     ownName: own.team?.name ?? null,

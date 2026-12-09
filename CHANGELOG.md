@@ -9,6 +9,9 @@ SPDX-License-Identifier: CC-BY-4.0
 
 ### Changed
 
+- Courts PDF: the export is a PDF icon to the right of "Mostra le descrizioni" in the phase court. Every page has the header (MatchUp - the art of matchups in volleyball - from an idea by Davide Mazzanti) and the footer (logo, date, address, free software, AGPL licence, "a work by napo"); the booklet starts with a cover with the logo, the address and the sentence of the idea. The logo is drawn as vectors (`npm run logo:gen`).
+- A request is read by rotation of ours: Px with the phase where we receive and the one where we serve. A request of the serve is read only where we serve, with the rotation of the opponents.
+- Fixed: a stray `@media` in `app.css` broke the build.
 - The requests are written in the "Tactics" tab itself, below the list, and not in a window: the wheel and the court beside it change as the requests are added or removed.
 - Requests can name a role (P, O, S1, S2, C1, C2) when there is no list of athletes: they are measured without a team or a lineup and keep working when a lineup is chosen later. With a lineup the athletes are named with jersey, name and role ("#7 Rossi (S1)"). The request types read "Atleta in prima linea rispetto a" ("Front-row player against") and "Atleta in battuta" ("Player serving"); the team of the server is "La mia" / "Quella avversaria", and the rotation is "Sulla rotazione avversaria" (for our server) or "Sulla nostra rotazione" (for theirs).
 
