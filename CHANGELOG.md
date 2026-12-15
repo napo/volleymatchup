@@ -5,6 +5,23 @@ SPDX-License-Identifier: CC-BY-4.0
 
 # Changelog
 
+## 0.3.0 - 2026-12-15
+
+### Added
+
+- Archive of matches. Every import is kept on the device as one record per match and team, with the date and the source. The counts of a team are summed (never averaged as rates), with the sample always in view, and the sum can be limited to the latest 3, 5 or 10 matches.
+- The same match imported twice is detected and the app asks whether to replace it. The counts saved by the earlier versions become one match each, with the date unknown.
+- A file with two teams (Data Volley, Tiebreak Tech, scoresheet) archives the team you chose and, when it can be read, the other one too. The other one stays out of every analysis until you match its name to a team.
+- New tab "Matches and names" in Statistics: the list of the archived matches, the names written in the files matched to your teams (the app only suggests, you decide) and the trend of each rotation match by match.
+- The date of the match is read from the file when it says it, and can be changed.
+- Tactics: when there are no data, it says where to get them (Referto Volley, which cleans the scoresheet, or a Data Volley file) and offers to import them. Nothing contacts a server.
+- Tactics: advisor for the matchup requests, check of the conflicts between requests and clearer explanations of each candidate.
+- FAQ: why to go through Referto Volley instead of importing the scoresheet, and what happens to the imported data.
+
+### Changed
+
+- The local database is at version 3 (a new store for the matches). Older data are kept and migrated.
+
 ## 0.2.1 - 2026-12-09
 
 ### Changed
