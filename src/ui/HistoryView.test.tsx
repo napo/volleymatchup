@@ -138,6 +138,7 @@ describe('history and profile', () => {
 describe('recording a choice and the personal criterion', () => {
   const addStructure = (): void => {
     tab('Richieste');
+    fireEvent.change(screen.getByLabelText('Che cosa vuoi?'), { target: { value: 'structure' } });
     fireEvent.change(screen.getByLabelText('La mia struttura'), { target: { value: 'ATT3' } });
     fireEvent.change(screen.getByLabelText('La loro struttura'), { target: { value: 'ATT2' } });
     fireEvent.change(screen.getByLabelText('Quando vale'), { target: { value: 'first' } });

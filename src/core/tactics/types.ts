@@ -33,7 +33,19 @@ interface Base {
  * With several opponents the request holds in a phase when my athlete faces ANY of them; the count of each one
  * stays available (see `matchupBreakdown`).
  */
-export interface MatchupIntent extends Base { kind: 'matchup'; myPlayerId: string; theirPlayerIds: string[] }
+/** A number of times, 'max' (as many as possible) or null (not asked). */
+export type MatchupCount = number | 'max' | null;
+
+export interface MatchupIntent extends Base {
+  kind: 'matchup'; myPlayerId: string; theirPlayerIds: string[];
+  /**
+   * How many times the matchup happens, separately in the phases where we serve (BP) and where we receive (CP); null: not asked;
+   * 'max': as many times as possible (the most this matchup can happen in a start, in that kind of phase).
+   * With a count the request is "exactly this many times" (a want) or "not this combination" (an avoid); `coverage` does not apply.
+   * Without it the request is the old one: at least once (or in every phase), or never.
+   */
+  counts?: { serve: MatchupCount; receive: MatchupCount };
+}
 
 /** Structure of the front row (ATT2 / ATT3) of mine and/or theirs. No value is attached to a structure: the coach says what he wants. */
 export interface StructureIntent extends Base { kind: 'structure'; mine: AttackStructure | null; theirs: AttackStructure | null }

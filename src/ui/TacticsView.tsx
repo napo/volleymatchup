@@ -1,14 +1,14 @@
 // SPDX-FileCopyrightText: 2026 Maurizio Napolitano <maurizio.napolitano@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import type { Role } from '../core/roles';
 import { roleAtPosition } from '../core/roles';
 import { rotationIndexFromSetterPosition, setterPositionOfRotation } from '../core/rotation/types';
 import type { CourtPos, RotationIndex } from '../core/rotation/types';
+import { MatchupConflicts } from './MatchupConflicts';
 import { buildCandidates, checkCompatibility, explainCandidate } from '../core/tactics/evaluate';
 import type { Candidate, Explanation, Filter } from '../core/tactics/evaluate';
-import { hasStats, phaseVisits, referenceCpOf, teamStatsFromData } from '../core/stats/profile';
-import { loadStats, type StatsByTeam } from '../storage/stats';
+import { useStatsWeighting } from './use-stats-weighting';
 import { RequestsEditor } from './RequestsEditor';
 import { useTactics, useTacticsEnv } from './tactics-state';
 import { useApp } from './app-state';
@@ -16,7 +16,8 @@ import { useNav } from './nav';
 import { sidesOf, useRoster } from './roster-state';
 import { CriteriaPanel } from './CriteriaPanel';
 import { TeamPicker } from './TeamPicker';
-import { describeIntent, reasonText } from './tactics-text';
+import { describeIntent } from './tactics-text';
+import { explainLines } from './explain-lines';
 
 const POSITIONS: readonly CourtPos[] = [1, 2, 3, 4, 5, 6];
 type SortKey = 'score' | 'worst' | 'best' | 'met' | 'start';
@@ -35,25 +36,9 @@ export function TacticsView() {
   const [sort, setSort] = useState<{ key: SortKey; desc: boolean }>({ key: 'score', desc: true });
   const [chosen, setChosen] = useState<string | null>(null);
   const [tab, setTab] = useState<TacticsTab>('setup');
-  const [statsByTeam, setStatsByTeam] = useState<StatsByTeam>({});
-  useEffect(() => { let c = false; void loadStats().then((s) => { if (!c) setStatsByTeam(s); }); return () => { c = true; }; }, []);
+  const { canWeigh, weighByVisits, phaseWeight } = useStatsWeighting(state.phaseWeighting);
 
   const { own, opp } = sidesOf(roster, null, 1);
-  const teamA = useMemo(() => (statsByTeam[roster.pick.ownTeamId] ? teamStatsFromData(statsByTeam[roster.pick.ownTeamId]!.data) : null), [statsByTeam, roster.pick.ownTeamId]);
-  const teamB = useMemo(() => (statsByTeam[roster.pick.oppTeamId] ? teamStatsFromData(statsByTeam[roster.pick.oppTeamId]!.data) : null), [statsByTeam, roster.pick.oppTeamId]);
-  const canWeigh = hasStats(teamA) && hasStats(teamB);
-  const weighByVisits = state.phaseWeighting === 'visits' && canWeigh;
-  const phaseWeight = useMemo(() => {
-    if (!weighByVisits || !hasStats(teamA) || !hasStats(teamB)) return undefined;
-    const m = referenceCpOf(teamA, teamB);
-    const cache = new Map<string, number[]>();
-    return (s: { ra0: RotationIndex; rb0: RotationIndex; aServesFirst: boolean }): readonly number[] => {
-      const k = `${s.ra0}-${s.rb0}-${s.aServesFirst}`;
-      let v = cache.get(k);
-      if (!v) { v = phaseVisits(teamA, teamB, s.ra0, s.rb0, s.aServesFirst, m); cache.set(k, v); }
-      return v;
-    };
-  }, [weighByVisits, teamA, teamB]);
   const ctx = useMemo(() => ({ own: own.lineup?.assignment ?? null, opp: opp.lineup?.assignment ?? null, ...(phaseWeight ? { phaseWeight } : {}) }), [own.lineup, opp.lineup, phaseWeight]);
   const filter: Filter = useMemo(() => ({ oppStart: oppStart === '' ? null : (rotationIndexFromSetterPosition(oppStart) as RotationIndex), firstServe }), [oppStart, firstServe]);
   const candidates = useMemo(() => buildCandidates(state.intents, ctx, filter, state.weights), [state.intents, state.weights, ctx, filter]);
@@ -90,17 +75,7 @@ export function TacticsView() {
   const resolvedAny = candidates.some((c) => c.score !== null);
   const resolvedCount = state.intents.length - (detail?.unresolved.length ?? 0);
   const f1 = (x: number | null): string => (x === null ? t('notMeasurable') : String(x));
-  const explainLines = (e: Explanation): string[] => {
-    const lines: string[] = [t('explainMet', { n: e.met.length, total: state.intents.length - e.unresolved.length })];
-    if (e.bestFor.length) lines.push(t('explainBestFor', { list: e.bestFor.map(label).join('; ') }));
-    for (const w of e.worseFor) lines.push(t('explainWorse', { name: label(w.id), gap: w.gap }));
-    if (e.neutral.length) lines.push(t('explainNeutral', { list: e.neutral.map(label).join('; ') }));
-    if (e.unresolved.length) lines.push(t('explainUnresolved', { list: e.unresolved.map((id) => `${label(id)} (${reasonText(t, candidates[0]?.evals[0]?.items.find((i) => i.id === id)?.reason ?? null)})`).join('; ') }));
-    if (e.violatedMandatory.length) lines.push(t('explainMust', { list: e.violatedMandatory.map(label).join('; ') }));
-    lines.push(e.nonDominated ? t('explainPareto') : t('explainDominated'));
-    for (const [id, ph] of Object.entries(e.decisivePhases)) lines.push(t('explainPhases', { name: label(id), phases: ph.join(', ') }));
-    return lines;
-  };
+  const lines = (e: Explanation): string[] => explainLines(t, e, state.intents, candidates, nameOf);
 
   return (
     <div className="tactics-view">
@@ -177,6 +152,8 @@ export function TacticsView() {
         )}
       </section>
 
+      <MatchupConflicts intents={state.intents} ctx={ctx} filter={filter} label={label} />
+
       <section className="card">
         <h2>{t('startsTitle')}</h2>
         <p className="muted">{t('tableHelp')}</p>
@@ -228,7 +205,7 @@ export function TacticsView() {
             ))}
           </tbody></table>
           <h3>{t('explainTitle')}</h3>
-          {state.intents.length === 0 ? <p>{t('compatNone')}</p> : <ul>{explainLines(detail).map((l, n) => <li key={n}>{l}</li>)}</ul>}
+          {state.intents.length === 0 ? <p>{t('compatNone')}</p> : <ul>{lines(detail).map((l, n) => <li key={n}>{l}</li>)}</ul>}
           <p className="muted">{t('explainIndexNote')} {resolvedCount < 0 ? '' : t('detailChoice')}</p>
           <p className="muted">{weighByVisits ? t('phaseWeightedNote') : t('phaseEqualNote')}</p>
           <div className="buttons">

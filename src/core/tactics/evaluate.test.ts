@@ -302,3 +302,28 @@ describe('"always" and the serve against a rotation', () => {
   });
 });
 const ROLE_AT_P1 = (setterPosition: 1 | 2 | 3 | 4 | 5 | 6): Role => roleAtPosition(1, setterPosition);
+
+describe('matchup with counts per kind of phase', () => {
+  const mk = (counts: { serve: number | null; receive: number | null }, preference: 'want' | 'avoid' = 'want'): Intent => ({
+    id: 'm', kind: 'matchup', preference, priority: 1, mandatory: false, scope: { kind: 'all' }, note: '', myPlayerId: 'role:setter', theirPlayerIds: ['role:setter'], counts,
+  });
+  const starts = ROTATION_INDEXES.flatMap((ra0) => ROTATION_INDEXES.flatMap((rb0) => [true, false].map((aServesFirst) => ({ ra0, rb0, aServesFirst }))));
+  const seen = (start: (typeof starts)[number]): { serve: number; receive: number } => {
+    const phases = phasesOf(start.ra0, start.rb0, start.aServesFirst);
+    const r = measureIntent({ ...mk({ serve: null, receive: null }) } as Intent, start, phases, { own: null, opp: null });
+    return { serve: phases.filter((p) => p.aServes && r.holds.includes(p.index)).length, receive: phases.filter((p) => !p.aServes && r.holds.includes(p.index)).length };
+  };
+  it('never meets a player more than 3 times in the 6 phases of a kind, nor 6 times in all, against one opponent', () => {
+    for (const s of starts) { const c = seen(s); expect(c.serve).toBeLessThanOrEqual(3); expect(c.receive).toBeLessThanOrEqual(3); expect(c.serve + c.receive).toBeLessThanOrEqual(5); }
+  });
+  it('is met when the numbers match exactly, partly credited when close, and inverted for an avoid', () => {
+    for (const s of starts) {
+      const c = seen(s); const phases = phasesOf(s.ra0, s.rb0, s.aServesFirst); const ctx = { own: null, opp: null };
+      const exact = measureIntent(mk({ serve: c.serve, receive: c.receive }), s, phases, ctx);
+      expect(exact.met).toBe(true); expect(exact.fraction).toBe(1);
+      expect(measureIntent(mk({ serve: c.serve, receive: c.receive }, 'avoid'), s, phases, ctx).met).toBe(false);
+      const off = measureIntent(mk({ serve: c.serve + 1, receive: null }), s, phases, ctx);
+      expect(off.met).toBe(false); expect(off.fraction).toBeCloseTo(1 - 1 / 3);
+    }
+  });
+});

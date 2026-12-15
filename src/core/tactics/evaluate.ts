@@ -17,7 +17,7 @@ import { ROTATING_ROLES, roleAtPosition } from '../roles';
 import type { Role } from '../roles';
 import { ROTATION_INDEXES, setterPositionOfRotation } from '../rotation/types';
 import type { RotationIndex } from '../rotation/types';
-import type { Intent, Weights } from './types';
+import type { Intent, MatchupIntent, Weights } from './types';
 import { DEFAULT_WEIGHTS } from './types';
 
 /** Who plays each role in a lineup (player ids). Null: no lineup chosen for that team. */
@@ -80,11 +80,42 @@ function scopedPhases(intent: Intent, phases: readonly Phase[]): Phase[] {
   return intent.scope.kind === 'all' ? [...phases] : phases.slice(0, Math.max(1, Math.min(12, Math.floor(intent.scope.phases))));
 }
 
+const maxCache = new Map<string, { serve: number; receive: number }>();
+/**
+ * The most times a matchup can happen in one start, in the phases where we serve and in the ones where we receive,
+ * looking at the first `scopeLength` phases and at every start. Pure geometry, so it is kept.
+ */
+export function maxMatchupSeen(mine: Role, theirs: readonly Role[], scopeLength: number): { serve: number; receive: number } {
+  const key = `${mine}|${[...theirs].sort().join(',')}|${scopeLength}`;
+  const known = maxCache.get(key);
+  if (known) return known;
+  const best = { serve: 0, receive: 0 };
+  for (const aServesFirst of [true, false]) for (const ra0 of ROTATION_INDEXES) for (const rb0 of ROTATION_INDEXES) {
+    const seen = { serve: 0, receive: 0 };
+    for (const p of phasesOf(ra0, rb0, aServesFirst).slice(0, scopeLength)) {
+      if (netPairs(p.A.setterPosition, p.B.setterPosition).some((pair) => pair.a.role === mine && theirs.includes(pair.b.role))) seen[p.aServes ? 'serve' : 'receive'] += 1;
+    }
+    best.serve = Math.max(best.serve, seen.serve); best.receive = Math.max(best.receive, seen.receive);
+  }
+  maxCache.set(key, best);
+  return best;
+}
+
+/** The most times a matchup request can happen in one start (see `maxMatchupSeen`); null when it cannot be measured. */
+export function maxCountsOf(intent: MatchupIntent, ctx: TacticsContext, scopeLength: number): { serve: number; receive: number } | null {
+  const mine = roleOf(ctx.own, intent.myPlayerId, 'ownLineupMissing');
+  if ('reason' in mine) return null;
+  const theirs: Role[] = [];
+  for (const id of intent.theirPlayerIds) { const r = roleOf(ctx.opp, id, 'oppLineupMissing'); if ('reason' in r) return null; theirs.push(r.role); }
+  return maxMatchupSeen(mine.role, theirs, scopeLength);
+}
+
 /** Measure one intention on one start. */
 export function measureIntent(intent: Intent, start: MatchupStart, phases: readonly Phase[], ctx: TacticsContext): IntentResult {
   const id = intent.id;
   const scope = scopedPhases(intent, phases);
   let holds: (p: Phase) => boolean;
+  let mineRole: Role | null = null; let theirRoles: Role[] = [];
 
   if (intent.kind === 'start') {
     const ok = (intent.myPositions.length === 0 || intent.myPositions.includes(setterPositionOfRotation(start.ra0)))
@@ -103,6 +134,7 @@ export function measureIntent(intent: Intent, start: MatchupStart, phases: reado
       if ('reason' in r) return unresolved(id, r.reason);
       theirs.push(r.role);
     }
+    mineRole = mine.role; theirRoles = theirs;
     holds = (p) => netPairs(p.A.setterPosition, p.B.setterPosition).some((pair) => pair.a.role === mine.role && theirs.includes(pair.b.role));
   } else if (intent.kind === 'structure') {
     holds = (p) => (intent.mine === null || p.A.structure === intent.mine) && (intent.theirs === null || p.B.structure === intent.theirs);
@@ -119,6 +151,17 @@ export function measureIntent(intent: Intent, start: MatchupStart, phases: reado
   }
 
   const hit = scope.filter(holds).map((p) => p.index);
+  const counts = intent.kind === 'matchup' ? intent.counts : undefined;
+  if (counts && (counts.serve !== null || counts.receive !== null)) {
+    // A number of times for the phases where we serve and for the ones where we receive: the closer to what was asked, the better.
+    const seen = { serve: scope.filter((p) => p.aServes && hit.includes(p.index)).length, receive: scope.filter((p) => !p.aServes && hit.includes(p.index)).length };
+    const asked = (['serve', 'receive'] as const).filter((k) => counts[k] !== null);
+    const target = (k: 'serve' | 'receive'): number => (counts[k] === 'max' ? maxMatchupSeen(mineRole!, theirRoles, scope.length)[k] : (counts[k] as number));
+    const exact = asked.every((k) => seen[k] === target(k));
+    const closeness = asked.reduce((a, k) => a + Math.max(0, 1 - Math.abs(seen[k] - target(k)) / 3), 0) / asked.length;
+    const want = intent.preference === 'want';
+    return { id, resolved: true, reason: null, holds: hit, scoped: scope.length, count: hit.length, met: want ? exact : !exact, fraction: want ? closeness : exact ? 0 : 1 };
+  }
   // Equal phases, unless the weights of the phases are given and not all zero in the scope.
   const w = ctx.phaseWeight?.(start) ?? null;
   const scopeWeight = w ? scope.reduce((a, p) => a + (w[p.index] ?? 0), 0) : 0;

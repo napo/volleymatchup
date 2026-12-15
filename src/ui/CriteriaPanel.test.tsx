@@ -17,6 +17,7 @@ const tab = (name: string) => fireEvent.click(screen.getByRole('tab', { name: ne
 const rows = () => [...document.querySelectorAll('table[data-table="criteria"] tbody tr')];
 const addStructure = (extra?: () => void) => {
   tab('Richieste');
+  fireEvent.change(screen.getByLabelText('Che cosa vuoi?'), { target: { value: 'structure' } });
   fireEvent.change(screen.getByLabelText('La mia struttura'), { target: { value: 'ATT3' } });
   fireEvent.change(screen.getByLabelText('La loro struttura'), { target: { value: 'ATT2' } });
   fireEvent.change(screen.getByLabelText('Quando vale'), { target: { value: 'first' } });
@@ -32,7 +33,7 @@ const withDemo = async () => {
 };
 const withStats = async () => {
   const entry = (name: string, cp: number, bp: number, weak?: number) => ({ data: sample(name, cp, bp, 25, weak ?? null), origin: 'manual' as const, savedAt: '' });
-  await saveStats({ 'demo-hollywood-blockers': entry('Hollywood Blockers', 0.62, 0.4, 3), 'demo-melodic-spikers': entry('Melodic Spikers', 0.58, 0.38) });
+  await saveStats({ 'demo-hollywood-blockers': entry('Hollywood Blockers', 0.62, 0.4, 3), 'demo-melodic-spikers': entry('Melodic Spikers', 0.58, 0.38)});
 };
 
 describe('criteria tab', () => {
@@ -102,6 +103,7 @@ describe('phase weighting by expected visits', () => {
     await withStats();
     await withDemo();
     tab('Richieste');
+    fireEvent.change(screen.getByLabelText('Che cosa vuoi?'), { target: { value: 'structure' } });
     fireEvent.change(screen.getByLabelText('La mia struttura'), { target: { value: 'ATT3' } });
     fireEvent.change(screen.getByLabelText('La loro struttura'), { target: { value: 'ATT2' } });
     fireEvent.click(screen.getByRole('button', { name: 'Aggiungi la richiesta' }));

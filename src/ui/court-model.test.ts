@@ -51,15 +51,15 @@ describe('no overlaps on the court', () => {
     });
     return { dots, caps };
   };
-  it('keeps every token at least one diameter from the others, in every pair of rotations, moment and orientation', () => {
+  it('keeps every token (with its ring and halo) clear of the others, in every pair of rotations, moment and orientation', () => {
     let worst = Infinity;
     for (const o of ['vertical', 'horizontal'] as const) for (const moment of ['start', 'attack', 'block', 'counter', 'rotation'] as const) for (const aServes of [true, false])
-      for (const sa of [1, 2, 3, 4, 5, 6] as CourtPos[]) for (const sb of [1, 2, 3, 4, 5, 6] as CourtPos[]) {
-        const b = buildCourt({ moment, aServes, own: model(sa), opp: model(sb), orientation: o, liberoOn: true, captions: true, pairsOn: true, selection: null, labels });
+      for (const sa of [1, 2, 3, 4, 5, 6] as CourtPos[]) for (const sb of [1, 2, 3, 4, 5, 6] as CourtPos[]) for (const pairsOn of [true, false]) {
+        const b = buildCourt({ moment, aServes, own: model(sa), opp: model(sb), orientation: o, liberoOn: true, captions: true, pairsOn, selection: null, labels });
         const { dots } = gather(b.scene as never);
         for (let i = 0; i < dots.length; i += 1) for (let j = i + 1; j < dots.length; j += 1) worst = Math.min(worst, Math.hypot(dots[i]!.x - dots[j]!.x, dots[i]!.y - dots[j]!.y));
       }
-    expect(worst).toBeGreaterThanOrEqual(2 * 15.5);
+    expect(worst).toBeGreaterThanOrEqual(2 * (15.5 + 6));
   });
   it('keeps the captions off the tokens in most cases', () => {
     let bad = 0; let total = 0;

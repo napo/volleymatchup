@@ -1,0 +1,40 @@
+// SPDX-FileCopyrightText: 2026 Maurizio Napolitano <maurizio.napolitano@gmail.com>
+// SPDX-License-Identifier: AGPL-3.0-or-later
+import { useEffect, useMemo, useState } from 'react';
+import type { MatchupStart } from '../core/clash/phases';
+import { hasStats, phaseVisits, referenceCpOf, teamStatsFromData } from '../core/stats/profile';
+import { loadStats } from '../storage/stats';
+import type { StatsByTeam } from '../storage/stats';
+import { useRoster } from './roster-state';
+
+export interface StatsWeighting {
+  /** Both teams of the match have data (from DataVolley files or match sheets), so the phases can be weighed by expected visits. */
+  canWeigh: boolean;
+  /** The coach asked for the weighing and it is possible. */
+  weighByVisits: boolean;
+  /** The weight of each of the 12 phases of a start, when the weighing is on. */
+  phaseWeight: ((start: MatchupStart) => readonly number[]) | undefined;
+}
+
+/** The data of the two teams of the match, and the weight of the phases they allow (an estimate, never an observed count). */
+export function useStatsWeighting(phaseWeighting: 'equal' | 'visits'): StatsWeighting {
+  const roster = useRoster();
+  const [statsByTeam, setStatsByTeam] = useState<StatsByTeam>({});
+  useEffect(() => { let c = false; void loadStats().then((s) => { if (!c) setStatsByTeam(s); }); return () => { c = true; }; }, []);
+  const teamA = useMemo(() => (statsByTeam[roster.pick.ownTeamId] ? teamStatsFromData(statsByTeam[roster.pick.ownTeamId]!.data) : null), [statsByTeam, roster.pick.ownTeamId]);
+  const teamB = useMemo(() => (statsByTeam[roster.pick.oppTeamId] ? teamStatsFromData(statsByTeam[roster.pick.oppTeamId]!.data) : null), [statsByTeam, roster.pick.oppTeamId]);
+  const canWeigh = hasStats(teamA) && hasStats(teamB);
+  const weighByVisits = phaseWeighting === 'visits' && canWeigh;
+  const phaseWeight = useMemo(() => {
+    if (!weighByVisits || !hasStats(teamA) || !hasStats(teamB)) return undefined;
+    const m = referenceCpOf(teamA, teamB);
+    const cache = new Map<string, number[]>();
+    return (s: MatchupStart): readonly number[] => {
+      const k = `${s.ra0}-${s.rb0}-${s.aServesFirst}`;
+      let v = cache.get(k);
+      if (!v) { v = phaseVisits(teamA, teamB, s.ra0, s.rb0, s.aServesFirst, m); cache.set(k, v); }
+      return v;
+    };
+  }, [weighByVisits, teamA, teamB]);
+  return { canWeigh, weighByVisits, phaseWeight };
+}

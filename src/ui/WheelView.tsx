@@ -1,6 +1,6 @@
 // SPDX-FileCopyrightText: 2026 Maurizio Napolitano <maurizio.napolitano@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import { useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { KeyboardEvent, PointerEvent as ReactPointerEvent } from 'react';
 import { phasesOf } from '../core/clash/phases';
 import type { MatchupStart } from '../core/clash/phases';
@@ -17,6 +17,7 @@ import { PhaseSentence } from './PhaseSentence';
 import { PhaseCourt } from './PhaseCourt';
 import { frontRowLabel, sliceKindLabel } from '../render/wheel/roles-label';
 import { TacticsPanel } from './TacticsPanel';
+import { TacticsAdvisor } from './TacticsAdvisor';
 import { describeIntent } from './tactics-text';
 import { phaseSituations } from '../core/tactics/evaluate';
 import { useTactics, useTacticsEnv } from './tactics-state';
@@ -30,10 +31,28 @@ interface Drag { pointerId: number; startAngle: number; base: MatchupStart; step
 /** Angle of a point around the centre, clockwise from the top, in degrees. */
 const angleOf = (x: number, y: number): number => (Math.atan2(x, -y) * 180) / Math.PI;
 
+/** True on a phone-sized screen: the wheel is then drawn with larger labels. */
+function useCompactScreen(): boolean {
+  const query = '(max-width: 600px)';
+  const [compact, setCompact] = useState(() => typeof window.matchMedia === 'function' && window.matchMedia(query).matches);
+  useEffect(() => {
+    if (typeof window.matchMedia !== 'function') return;
+    const mq = window.matchMedia(query);
+    const on = () => setCompact(mq.matches);
+    mq.addEventListener('change', on);
+    return () => mq.removeEventListener('change', on);
+  }, []);
+  return compact;
+}
+
 export function WheelView() {
   const { settings, update, t } = useApp();
   const [selectedPhase, setSelectedPhase] = useState(0);
   const [live, setLive] = useState<MatchupStart | null>(null);
+  const [helpOpen, setHelpOpen] = useState(false);
+  const [advisorOpen, setAdvisorOpen] = useState(false);
+  const [notice, setNotice] = useState<MatchupStart | null>(null);
+  const closeAdvisor = useCallback(() => setAdvisorOpen(false), []);
   const drag = useRef<Drag | null>(null);
   const suppressClick = useRef(false);
   const stage = useRef<HTMLDivElement>(null);
@@ -50,17 +69,18 @@ export function WheelView() {
   const marks = useMemo(() => situations.map((s) => ({ want: s.want.length, avoid: s.avoid.length })), [situations]);
   const anyMarks = marks.some((m) => m.want > 0 || m.avoid > 0);
 
+  const compact = useCompactScreen();
   const svg = useMemo(() => sceneToSvg(buildWheelScene({
-    start,
+    start, compact,
     selectedPhase,
     palette: settings.palette,
     structureLabel: (structure) => t(structure === 'ATT2' ? 'att2' : 'att3'),
-    kindLabel: sliceKindLabel(t), rolesLabel: frontRowLabel(t),
+    kindLabel: sliceKindLabel(t), lineLabel: (slice) => frontRowLabel(t)(slice.setterPosition),
     title: t('wheelTitle'),
     description: t('wheelDescription'),
     phaseNumbers: true,
     marks,
-  }), { physicalSize: false }), [start, selectedPhase, settings.palette, t, marks]);
+  }), { physicalSize: false }), [start, compact, selectedPhase, settings.palette, t, marks]);
 
   // The inner hexagon turns to its new place instead of jumping (not with "no animations", nor where the browser cannot animate).
   const lastOffset = useRef<number | null>(null);
@@ -153,7 +173,19 @@ export function WheelView() {
   return (
     <div className="wheel-view">
       <section className="card" id="wheel-main" aria-labelledby="wheel-title" data-view="wheel">
-        <h2 id="wheel-title">{t('wheelTitle')}</h2>
+        <div className="title-row">
+          <h2 id="wheel-title">{t('wheelTitle')}</h2>
+          <button type="button" className="advisor-open" title={t('advisorHint')} aria-label={t('advisorHint')} aria-haspopup="dialog" onClick={() => { setNotice(null); setAdvisorOpen(true); }} data-open-advisor="true">
+            <span aria-hidden="true">{'⚙ '}</span>{t('advisorButton')}
+          </button>
+        </div>
+        {notice && (
+          <p className="notice" role="status" data-advisor-notice="true">
+            {t('advisorDone', { a: setterPositionOfRotation(notice.ra0), b: setterPositionOfRotation(notice.rb0), who: notice.aServesFirst ? t('firstOwn') : t('firstOpp') })}
+            {' '}<button type="button" onClick={() => setNotice(null)}>{t('advisorDoneClose')}</button>
+          </p>
+        )}
+        {advisorOpen && <TacticsAdvisor onApply={(next) => { setStart(next); setNotice(next); }} onClose={closeAdvisor} />}
         <div className="controls">
           <label>{t('startOwn')}
             <select value={settings.wheel.ra0} onChange={(e) => setStart({ ...settings.wheel, ra0: Number(e.target.value) as RotationIndex })} data-start-select="A">{rotationOptions('ra0')}</select>
@@ -190,8 +222,9 @@ export function WheelView() {
           <button type="button" onClick={() => turn(-1)} data-turn="back" aria-label={t('turnBack')}>{'↺'}<span className="visually-hidden">{t('turnBack')}</span></button>
           <button type="button" onClick={() => turn(1)} data-turn="forward" aria-label={t('turnForward')}>{'↻'}<span className="visually-hidden">{t('turnForward')}</span></button>
           <button type="button" onClick={reset} data-reset="true">{t('reset')}</button>
+          <button type="button" className="help-toggle" onClick={() => setHelpOpen(!helpOpen)} aria-expanded={helpOpen} aria-controls="wheel-help" aria-label={t('wheelHelpToggle')} title={t('wheelHelpToggle')} data-help-toggle="true">?</button>
         </div>
-        <p className="muted">{t('wheelHelp')}</p>
+        {helpOpen && <p id="wheel-help" className="muted" role="note">{t('wheelHelp')}</p>}
 
         <div className="phase-nav">
           <button type="button" onClick={() => setSelectedPhase((selectedPhase + 11) % 12)} aria-label={t('phasePrev')} data-phase-nav="previous">{'←'}</button>
@@ -199,7 +232,7 @@ export function WheelView() {
             <p><strong>{t('phaseCounter', { n: selectedPhase + 1, total: 12 })}</strong></p>
             <p><PhaseSentence ownServes={phase.aServes} ownSetter={phase.A.setterPosition} oppSetter={phase.B.setterPosition} /></p>
             <p>{kindText}</p>
-            <p data-structures={`${phase.A.structure}-${phase.B.structure}`}>{`${phase.A.structure} / ${phase.B.structure}: ${t(`clash_${phase.clash}` as never)}`}</p>
+            <p data-structures={`${phase.A.structure}-${phase.B.structure}`}>{t('clashPlain', { a: phase.A.structure === 'ATT3' ? 3 : 2, b: phase.B.structure === 'ATT3' ? 3 : 2 })}</p>
           </div>
           <button type="button" onClick={() => setSelectedPhase((selectedPhase + 1) % 12)} aria-label={t('phaseNext')} data-phase-nav="next">{'→'}</button>
         </div>

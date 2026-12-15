@@ -31,6 +31,10 @@ export interface HexagonOptions {
   startSlice?: number | null;
   /** Text of the structure under the code, by structure: "ATT2" / "ATT3". */
   structureLabel: (structure: SliceSpec['structure']) => string;
+  /** Replaces the structure text under the code with a text of the slice (for example its front-row roles). */
+  lineLabel?: (slice: SliceSpec) => string;
+  /** Room for that text, in scene units: a longer text is drawn smaller. */
+  lineWidth?: number;
   /** Letter shown for serving and receiving slices (default: the neutral S and R). The code of the slice in the data stays S/R. */
   kindLabel?: (kind: SliceKind) => string;
   /** Front-row roles of a rotation, written under the structure (optional: the mini wheel has none). */
@@ -79,10 +83,13 @@ export function hexagonNode(options: HexagonOptions): Node {
     const parts: Node[] = [{ kind: 'poly', points, fill, stroke: palette.line, strokeWidth: edge }];
     // A drawing too small to be read (the mini wheel of the instructions) has no labels.
     if (options.codeSize > 0) {
+      // A long text is made smaller so it stays inside the slice (and off the other hexagon): about 0.6 of its size per character.
+      const lineText = options.lineLabel ? options.lineLabel(slice) : options.structureLabel(slice.structure);
+      const lineSize = options.lineLabel ? Math.min(options.structureSize, (options.lineWidth ?? Infinity) / (lineText.length * 0.6)) : options.structureSize;
       parts.push(
         { kind: 'text', x: round(tx), y: round(ty + options.codeSize * 0.35), text: `${(options.kindLabel ?? ((k: SliceKind) => k))(slice.kind)}${slice.setterPosition}`, size: options.codeSize, anchor: 'middle', bold: true, fill: palette.ink },
-        { kind: 'text', x: round(sx), y: round(sy + options.structureSize * 0.35), text: options.structureLabel(slice.structure), size: options.structureSize, anchor: 'middle', bold: true, fill: palette.muted },
       );
+      if (options.structureSize > 0) parts.push({ kind: 'text', x: round(sx), y: round(sy + lineSize * 0.35), text: lineText, size: lineSize, anchor: 'middle', bold: true, fill: palette.muted });
       if (withRoles) {
         parts.push({ kind: 'text', x: round(rx), y: round(ry), text: options.rolesLabel!(slice.setterPosition), size: rolesSize, anchor: 'middle', fill: palette.muted, attrs: { 'data-front-roles': slice.setterPosition } });
       }
@@ -104,6 +111,8 @@ export interface WheelSceneOptions {
   selectedPhase?: number | null;
   palette?: PaletteName;
   structureLabel: (structure: SliceSpec['structure']) => string;
+  /** On the screen: the text under the code of each slice, instead of ATT2 / ATT3 (for example the front-row roles "P C1 S2"). */
+  lineLabel?: (slice: SliceSpec) => string;
   /** Letter shown for serving and receiving slices (default S and R). */
   kindLabel?: (kind: SliceKind) => string;
   /** Front-row roles under ATT2/ATT3 on every slice, when given. */
@@ -113,6 +122,10 @@ export interface WheelSceneOptions {
   description?: string;
   /** Show the order of play (1..12) on the rim of the outer hexagon. */
   phaseNumbers?: boolean;
+  /** Small screens: larger labels, and no front-row roles line (too small to read there). */
+  compact?: boolean;
+  /** Only the code (B1, R3) in each slice, larger: the second line (structure or roles) is hidden. */
+  codeOnly?: boolean;
   /**
    * For each phase (index 0..11): how many requests of the coach show their situation there, the ones asked for
    * (want, written ✓) and the ones to avoid (avoid, written !). Drawn next to the phase number: a symbol and a number as well as a colour.
@@ -127,21 +140,23 @@ export const WHEEL_SCENE_SIZE = { width: 190, height: 166 } as const;
 export function buildWheelScene(options: WheelSceneOptions): Scene {
   const palette = PALETTES[options.palette ?? 'neutral'];
   const alignment = alignmentOf(options.start);
+  const compact = options.compact === true;
+  const codeOnly = options.codeOnly === true;
   const cx = WHEEL_SCENE_SIZE.width / 2;
   const cy = WHEEL_SCENE_SIZE.height / 2;
   const selected = options.selectedPhase !== undefined && options.selectedPhase !== null ? alignment.phaseSlots[options.selectedPhase] ?? null : null;
-  const common = { palette, structureLabel: options.structureLabel, ...(options.kindLabel ? { kindLabel: options.kindLabel } : {}), ...(options.rolesLabel ? { rolesLabel: options.rolesLabel } : {}), cx, cy };
+  const common = { palette, structureLabel: options.structureLabel, ...(options.lineLabel ? { lineLabel: options.lineLabel } : {}), ...(options.kindLabel ? { kindLabel: options.kindLabel } : {}), ...(options.rolesLabel ? { rolesLabel: options.rolesLabel } : {}), cx, cy };
   const outer = hexagonNode({
-    ...common, name: 'Outer', team: 'B', radius: OUTER_RADIUS, codeSize: 7, structureSize: 3.4, rolesSize: 2.8, codeAt: 0.86, structureAt: 0.74,
+    ...common, name: 'Outer', team: 'B', lineWidth: 25, radius: OUTER_RADIUS, codeSize: codeOnly ? (compact ? 11 : 9) : compact ? 8 : 7, structureSize: codeOnly ? 0 : options.lineLabel ? (compact ? 4.6 : 3.8) : compact ? 4.2 : 3.4, rolesSize: compact ? 0 : 2.8, codeAt: codeOnly ? 0.78 : 0.86, structureAt: codeOnly ? 0.78 : 0.74,
     selectedSlice: selected, startSlice: alignment.startSlot,
   });
   const innerSlice = (slot: number | null): number | null => (slot === null ? null : mod12(slot - alignment.offset));
   const inner = hexagonNode({
-    ...common, name: 'Inner', team: 'A', radius: INNER_RADIUS, offset: alignment.offset, codeSize: 6, structureSize: 3, rolesSize: 2.6,
-    codeAt: 0.8, structureAt: 0.6, selectedSlice: innerSlice(selected), startSlice: innerSlice(alignment.startSlot), edge: 0.4,
+    ...common, name: 'Inner', team: 'A', lineWidth: 17, radius: INNER_RADIUS, offset: alignment.offset, codeSize: codeOnly ? (compact ? 11 : 8) : compact ? 8.5 : 6, structureSize: codeOnly ? 0 : options.lineLabel ? (compact ? 4.6 : 3.6) : compact ? 5 : 3, rolesSize: compact ? 0 : 2.6,
+    codeAt: codeOnly ? 0.62 : compact ? 0.82 : 0.8, structureAt: codeOnly ? 0.62 : compact ? 0.58 : 0.6, selectedSlice: innerSlice(selected), startSlice: innerSlice(alignment.startSlot), edge: 0.4,
   });
   const children: Node[] = [{ kind: 'rect', x: 0, y: 0, width: WHEEL_SCENE_SIZE.width, height: WHEEL_SCENE_SIZE.height, fill: palette.paper }, outer, inner];
-  if (options.phaseNumbers) children.push(phaseNumbers(alignment, cx, cy, palette, options.marks));
+  if (options.phaseNumbers) children.push(phaseNumbers(alignment, cx, cy, palette, options.marks, compact ? 5.6 : 3.4));
   return {
     width: WHEEL_SCENE_SIZE.width,
     height: WHEEL_SCENE_SIZE.height,
@@ -152,20 +167,20 @@ export function buildWheelScene(options: WheelSceneOptions): Scene {
 }
 
 /** Order of play on the rim of the outer hexagon, with the marks of the coach's requests when given. */
-function phaseNumbers(alignment: Alignment, cx: number, cy: number, palette: WheelPalette, marks?: ReadonlyArray<{ want: number; avoid: number }>): Node {
+function phaseNumbers(alignment: Alignment, cx: number, cy: number, palette: WheelPalette, marks?: ReadonlyArray<{ want: number; avoid: number }>, size = 3.4): Node {
   const nodes: Node[] = alignment.phaseSlots.map((slot, index): Node => {
     const [x, y] = polar(cx, cy, OUTER_RADIUS * 0.93, slot * 30 + 15);
     const m = marks?.[index];
     const want = m?.want ?? 0;
     const avoid = m?.avoid ?? 0;
     const tail = `${want ? `\u2713${want > 1 ? want : ''}` : ''}${avoid ? `${want ? ' ' : ''}!${avoid > 1 ? avoid : ''}` : ''}`;
-    if (!tail) return { kind: 'text', x: round(x), y: round(y + 1.2), text: String(index + 1), size: 3.4, anchor: 'middle', fill: palette.muted, attrs: { 'data-phase': index + 1 } };
+    if (!tail) return { kind: 'text', x: round(x), y: round(y + 1.2), text: String(index + 1), size, anchor: 'middle', fill: palette.muted, attrs: { 'data-phase': index + 1 } };
     // A longer text grows away from the wheel, so it does not cover the labels of the slices.
     const dx = x - cx;
     const anchor: 'start' | 'middle' | 'end' = dx > 25 ? 'start' : dx < -25 ? 'end' : 'middle';
     const shift = anchor === 'start' ? -2 : anchor === 'end' ? 2 : 0;
     const fill = want && !avoid ? palette.good : avoid && !want ? palette.bad : palette.ink;
-    return { kind: 'text', x: round(x + shift), y: round(y + 1.2), text: `${index + 1}${tail}`, size: 3.4, anchor, bold: true, fill, attrs: { 'data-phase': index + 1, 'data-want': want, 'data-avoid': avoid } };
+    return { kind: 'text', x: round(x + shift), y: round(y + 1.2), text: `${index + 1}${tail}`, size, anchor, bold: true, fill, attrs: { 'data-phase': index + 1, 'data-want': want, 'data-avoid': avoid } };
   });
   return group('Order of play', nodes);
 }

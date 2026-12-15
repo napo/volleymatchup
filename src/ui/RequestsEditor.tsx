@@ -9,6 +9,7 @@ import type { Intent, IntentKind, Preference, Priority, Scope } from '../core/ta
 import { makeId } from '../core/team/team';
 import { useApp } from './app-state';
 import { RequestSummary } from './RequestSummary';
+import { describeIntent } from './tactics-text';
 import { Switch } from './Switch';
 import { TeamPicker } from './TeamPicker';
 import { useTactics, useTacticsEnv } from './tactics-state';
@@ -32,19 +33,39 @@ interface Draft {
   playerId: string;
   rotations: CourtPos[];
   firstServe: '' | 'own' | 'opp';
+  /** Times a matchup happens in the phases where we receive / serve ('' = any). */
+  countReceive: string;
+  countServe: string;
 }
 
 const emptyDraft = (): Draft => ({
-  kind: 'structure', preference: 'want', priority: 2, mandatory: false, scopeFirst: false, scopePhases: 4, always: false, note: '',
-  myPlayerId: '', theirPlayerIds: [], side: 'own', mine: '', theirs: '', playerId: '', rotations: [], firstServe: '',
+  kind: 'matchup', preference: 'want', priority: 2, mandatory: false, scopeFirst: false, scopePhases: 4, always: false, note: '',
+  myPlayerId: '', theirPlayerIds: [], side: 'own', mine: '', theirs: '', playerId: '', rotations: [], firstServe: '', countReceive: '', countServe: '',
 });
+
+/** The form filled with what an existing request says, to change it. */
+function draftFromIntent(i: Intent): Draft {
+  const d: Draft = { ...emptyDraft(), kind: i.kind, preference: i.preference, priority: i.priority, mandatory: i.mandatory, note: i.note, always: i.coverage === 'always', scopeFirst: i.scope.kind === 'first', scopePhases: i.scope.kind === 'first' ? i.scope.phases : 4 };
+  switch (i.kind) {
+    case 'matchup': return { ...d, myPlayerId: i.myPlayerId, theirPlayerIds: [...i.theirPlayerIds], countReceive: i.counts?.receive == null ? '' : String(i.counts.receive), countServe: i.counts?.serve == null ? '' : String(i.counts.serve) };
+    case 'structure': return { ...d, mine: i.mine ?? '', theirs: i.theirs ?? '' };
+    case 'serve': return { ...d, side: i.side, playerId: i.playerId, rotations: [...i.otherRotations] };
+    case 'start': return { ...d, rotations: [...i.myPositions], firstServe: i.firstServe ?? '' };
+  }
+}
+
+const parseCount = (v: string): number | 'max' | null => (v === '' ? null : v === 'max' ? 'max' : Number(v));
 
 function intentFromDraft(d: Draft): Intent | null {
   const scope: Scope = d.scopeFirst ? { kind: 'first', phases: Math.max(1, Math.min(12, d.scopePhases)) } : { kind: 'all' };
   const coverage = d.always && d.preference === 'want' && (d.kind === 'matchup' || d.kind === 'structure') ? { coverage: 'always' as const } : {};
   const base = { id: makeId(), preference: d.preference, priority: d.priority, mandatory: d.mandatory, scope, note: d.note, ...coverage };
   switch (d.kind) {
-    case 'matchup': return d.myPlayerId && d.theirPlayerIds.length > 0 ? { ...base, kind: 'matchup', myPlayerId: d.myPlayerId, theirPlayerIds: d.theirPlayerIds } : null;
+    case 'matchup': {
+      if (!d.myPlayerId || d.theirPlayerIds.length === 0) return null;
+      const counts = d.countReceive !== '' || d.countServe !== '' ? { counts: { serve: parseCount(d.countServe), receive: parseCount(d.countReceive) } } : {};
+      return { ...base, kind: 'matchup', myPlayerId: d.myPlayerId, theirPlayerIds: d.theirPlayerIds, ...counts };
+    }
     case 'structure': return d.mine || d.theirs ? { ...base, kind: 'structure', mine: d.mine || null, theirs: d.theirs || null } : null;
     case 'serve': return d.playerId ? { ...base, kind: 'serve', side: d.side, playerId: d.playerId, otherRotations: d.rotations } : null;
     case 'start': return { ...base, kind: 'start', myPositions: d.rotations, firstServe: d.firstServe || null };
@@ -55,11 +76,23 @@ function intentFromDraft(d: Draft): Intent | null {
  * The form of the requests and the list of the ones already made, each read on the 12 phases of the start in the wheel.
  * Used in the window of the main page and in the Requests tab of the Tactics section. `extra` is rendered at the bottom.
  */
-export function RequestsEditor({ extra, onSelectPhase, selectedPhase }: { extra?: ReactNode; onSelectPhase?: (index: number) => void; selectedPhase?: number }) {
+export interface FixedCase { kind: IntentKind; side?: 'own' | 'opp' }
+
+/** `fixed`: the form is for one case only (the wizard chooses it), so the type and the side are not asked again. */
+export function RequestsEditor({ extra, onSelectPhase, selectedPhase, fixed, showList = true, listOnly = false, onAdded, edit, onOpen }: { extra?: ReactNode; onSelectPhase?: (index: number) => void; selectedPhase?: number; fixed?: FixedCase; showList?: boolean; listOnly?: boolean; onAdded?: () => void; edit?: Intent; onOpen?: (intent: Intent) => void }) {
   const { t, settings } = useApp();
   const { state, change } = useTactics();
   const env = useTacticsEnv();
-  const [draft, setDraft] = useState<Draft>(emptyDraft());
+  const start = (): Draft => ({ ...emptyDraft(), ...(fixed ? { kind: fixed.kind, side: fixed.side ?? 'own' } : {}) });
+  const [draft, setDraft] = useState<Draft>(edit ? draftFromIntent(edit) : start());
+  // In the wizard (`fixed`) the form is split in blocks, one at a time: who, how many times (matchups only), then the details.
+  const blocked = fixed !== undefined;
+  const blocks: readonly string[] = !blocked ? ['all'] : draft.kind === 'matchup' ? ['who', 'howmany', 'details'] : ['what', 'details'];
+  const [blockNo, setBlockNo] = useState(0);
+  const block = blocks[Math.min(blockNo, blocks.length - 1)]!;
+  const first = blocks[0]!;
+  const lastBlock = blockNo >= blocks.length - 1;
+  const inBlock = (name: string): boolean => !blocked || block === name;
   const readings = useMemo(() => readRequests(state.intents, settings.wheel, env.ctx), [state.intents, settings.wheel, env.ctx]);
   const set = <K extends keyof Draft>(key: K, value: Draft[K]): void => setDraft((d) => ({ ...d, [key]: value }));
   const togglePos = (p: CourtPos): void => setDraft((d) => ({ ...d, rotations: d.rotations.includes(p) ? d.rotations.filter((x) => x !== p) : [...d.rotations, p].sort() as CourtPos[] }));
@@ -74,72 +107,118 @@ export function RequestsEditor({ extra, onSelectPhase, selectedPhase }: { extra?
 
   return (
     <div className="requests-editor" data-view="requests">
-      {(!env.hasOwnLineup || !env.hasOppLineup) && <p className="muted">{t('tacticsNeedLineup')}</p>}
-      <details>
+      {!listOnly && <>
+      {(!env.hasOwnLineup || !env.hasOppLineup) && inBlock(first) && <p className="muted">{t('tacticsNeedLineup')}</p>}
+      {inBlock(first) && <details>
         <summary>{t('lineupOwn')} / {t('lineupOpponent')}</summary>
         <TeamPicker />
-      </details>
+      </details>}
 
-      <h3>{t('intentFormTitle')}</h3>
-      <form onSubmit={(e) => { e.preventDefault(); const i = intentFromDraft(draft); if (i) { change({ ...state, intents: [...state.intents, i] }); setDraft({ ...emptyDraft(), kind: draft.kind }); } }}>
-        <div className="controls">
+      {!blocked && <h3>{t('intentFormTitle')}</h3>}
+      <form onSubmit={(e) => {
+        e.preventDefault();
+        if (!lastBlock) { setBlockNo(blockNo + 1); return; }
+        const made = intentFromDraft(draft); const i = made && edit ? ({ ...made, id: edit.id } as Intent) : made;
+        if (i) { change({ ...state, intents: edit ? state.intents.map((x) => (x.id === edit.id ? i : x)) : [...state.intents, i] }); setDraft({ ...start(), kind: draft.kind, side: draft.side }); onAdded?.(); }
+      }}>
+        {blocked && <p className="muted" data-block-step={block}>{t('blockStep', { n: blockNo + 1, total: blocks.length })}</p>}
+        {!fixed && <div className="controls">
           <label>{t('intentType')}
             <select value={draft.kind} onChange={(e) => set('kind', e.target.value as IntentKind)}>{INTENT_KINDS.map((k) => <option key={k} value={k}>{t(`kind.${k}`)}</option>)}</select>
           </label>
-          <div role="group" aria-label={`${sentence('want')} / ${sentence('avoid')}`} className="segmented">
-            <button type="button" aria-pressed={draft.preference === 'want'} onClick={() => set('preference', 'want')}>{sentence('want')}</button>
-            <button type="button" aria-pressed={draft.preference === 'avoid'} onClick={() => set('preference', 'avoid')}>{sentence('avoid')}</button>
+        </div>}
+        {inBlock(first) && <>
+          <div className="controls">
+            <div role="group" aria-label={`${sentence('want')} / ${sentence('avoid')}`} className="segmented">
+              <button type="button" aria-pressed={draft.preference === 'want'} onClick={() => set('preference', 'want')}>{sentence('want')}</button>
+              <button type="button" aria-pressed={draft.preference === 'avoid'} onClick={() => set('preference', 'avoid')}>{sentence('avoid')}</button>
+            </div>
           </div>
-        </div>
-        <p className="muted" data-hint={draft.kind}>{t(`kindHint.${draft.kind}`)}</p>
+          {blocked
+            ? <details><summary>{t('hintToggle')}</summary><p className="muted" data-hint={draft.kind}>{t(`kindHint.${draft.kind}`)}</p></details>
+            : <p className="muted" data-hint={draft.kind}>{t(`kindHint.${draft.kind}`)}</p>}
+        </>}
+        {draft.kind === 'matchup' && inBlock('howmany') && <p className="muted" data-count-hint="true">{t('fieldCountHint')}</p>}
         <div className="controls">
-          {draft.kind === 'matchup' && <>
+          {draft.kind === 'matchup' && inBlock('who') && <>
             <label>{t('fieldMyPlayer')}{players('own', draft.myPlayerId, (v) => set('myPlayerId', v))}</label>
             <fieldset className="controls">
               <legend>{t('fieldTheirPlayers')}</legend>
               {env.playersOf('opp').map((p) => <label key={p.id} className="check"><input type="checkbox" checked={draft.theirPlayerIds.includes(p.id)} onChange={() => toggleTheirs(p.id)} />{p.text}</label>)}
             </fieldset>
           </>}
-          {draft.kind === 'structure' && <>
+          {draft.kind === 'matchup' && inBlock('howmany') && <>
+            <label>{t('fieldCountReceive')}
+              <select value={draft.countReceive} onChange={(e) => set('countReceive', e.target.value)} data-count="receive">
+                <option value="">{t('fieldCountAny')}</option><option value="max">{t('fieldCountMax')}</option>{[0, 1, 2, 3, 4, 5, 6].map((n) => <option key={n} value={n}>{n}</option>)}
+              </select>
+            </label>
+            <label>{t('fieldCountServe')}
+              <select value={draft.countServe} onChange={(e) => set('countServe', e.target.value)} data-count="serve">
+                <option value="">{t('fieldCountAny')}</option><option value="max">{t('fieldCountMax')}</option>{[0, 1, 2, 3, 4, 5, 6].map((n) => <option key={n} value={n}>{n}</option>)}
+              </select>
+            </label>
+          </>}
+          {draft.kind === 'structure' && inBlock(first) && <>
             <label>{t('fieldMyStructure')}<select value={draft.mine} onChange={(e) => set('mine', e.target.value as Draft['mine'])}><option value="">{t('fieldAny')}</option><option value="ATT2">{t('att2')}</option><option value="ATT3">{t('att3')}</option></select></label>
             <label>{t('fieldTheirStructure')}<select value={draft.theirs} onChange={(e) => set('theirs', e.target.value as Draft['theirs'])}><option value="">{t('fieldAny')}</option><option value="ATT2">{t('att2')}</option><option value="ATT3">{t('att3')}</option></select></label>
           </>}
-          {draft.kind === 'serve' && <>
-            <label>{t('fieldServerSide')}<select value={draft.side} onChange={(e) => { set('side', e.target.value as 'own' | 'opp'); set('playerId', ''); }}><option value="own">{t('sideOwn')}</option><option value="opp">{t('sideOpp')}</option></select></label>
+          {draft.kind === 'serve' && inBlock(first) && <>
+            {!fixed?.side && <label>{t('fieldServerSide')}<select value={draft.side} onChange={(e) => { set('side', e.target.value as 'own' | 'opp'); set('playerId', ''); }}><option value="own">{t('sideOwn')}</option><option value="opp">{t('sideOpp')}</option></select></label>}
             <label>{t('fieldServer')}{players(draft.side, draft.playerId, (v) => set('playerId', v))}</label>
           </>}
-          {draft.kind === 'start' && (
+          {draft.kind === 'start' && inBlock(first) && (
             <label>{t('fieldFirstServe')}<select value={draft.firstServe} onChange={(e) => set('firstServe', e.target.value as Draft['firstServe'])}><option value="">{t('firstAny')}</option><option value="own">{t('firstOwn')}</option><option value="opp">{t('firstOpp')}</option></select></label>
           )}
         </div>
-        {(draft.kind === 'serve' || draft.kind === 'start') && (
+        {(draft.kind === 'serve' || draft.kind === 'start') && inBlock(first) && (
           <fieldset className="controls">
             <legend>{draft.kind === 'serve' ? t(draft.side === 'own' ? 'fieldOtherRotationsOwn' : 'fieldOtherRotationsOpp') : t('fieldMyPositions')}</legend>
             {POSITIONS.map((p) => <label key={p} className="check"><input type="checkbox" checked={draft.rotations.includes(p)} onChange={() => togglePos(p)} />{t('rotation', { n: p })}</label>)}
           </fieldset>
         )}
-        <div className="controls">
-          <label>{t('priorityLabel')}
-            <select value={draft.priority} onChange={(e) => set('priority', Number(e.target.value) as Priority)}><option value={1}>{t('priorityHigh')}</option><option value={2}>{t('priorityMid')}</option><option value={3}>{t('priorityLow')}</option></select>
-          </label>
-          <Switch checked={draft.mandatory} onChange={(v) => set('mandatory', v)} label={t('intentMandatory')} yes={t('yes')} no={t('no')} />
-          {draft.preference === 'want' && (draft.kind === 'matchup' || draft.kind === 'structure') && (
+        {draft.preference === 'want' && (draft.kind === 'structure' || (draft.kind === 'matchup' && draft.countReceive === '' && draft.countServe === '')) && inBlock(draft.kind === 'matchup' ? 'howmany' : 'details') && (
+          <div className="controls">
             <label>{t('howOften')}
               <select value={draft.always ? 'always' : 'some'} onChange={(e) => set('always', e.target.value === 'always')}>
                 <option value="some">{t('howOftenSome')}</option><option value="always">{t('howOftenAlways')}</option>
               </select>
             </label>
-          )}
-          <label>{t('scopeLabel')}
-            <select value={draft.scopeFirst ? 'first' : 'all'} onChange={(e) => set('scopeFirst', e.target.value === 'first')}><option value="all">{t('scopeAll')}</option><option value="first">{t('scopeFirst')}</option></select>
-          </label>
-          {draft.scopeFirst && <label>{t('scopeFirstN')}<input type="number" min={1} max={12} className="narrow" value={draft.scopePhases} onChange={(e) => set('scopePhases', Number(e.target.value) || 1)} /></label>}
-          <label>{t('intentNote')}<input value={draft.note} onChange={(e) => set('note', e.target.value)} /></label>
-          <button type="submit" className="primary">{t('intentAdd')}</button>
+          </div>
+        )}
+        {inBlock('details') && (
+          <div className="controls">
+            <label>{t('priorityLabel')}
+              <select value={draft.priority} onChange={(e) => set('priority', Number(e.target.value) as Priority)}><option value={1}>{t('priorityHigh')}</option><option value={2}>{t('priorityMid')}</option><option value={3}>{t('priorityLow')}</option></select>
+            </label>
+            <Switch checked={draft.mandatory} onChange={(v) => set('mandatory', v)} label={t('intentMandatory')} yes={t('yes')} no={t('no')} />
+            <label>{t('scopeLabel')}
+              <select value={draft.scopeFirst ? 'first' : 'all'} onChange={(e) => set('scopeFirst', e.target.value === 'first')}><option value="all">{t('scopeAll')}</option><option value="first">{t('scopeFirst')}</option></select>
+            </label>
+            {draft.scopeFirst && <label>{t('scopeFirstN')}<input type="number" min={1} max={12} className="narrow" value={draft.scopePhases} onChange={(e) => set('scopePhases', Number(e.target.value) || 1)} /></label>}
+            <label>{t('intentNote')}<input value={draft.note} onChange={(e) => set('note', e.target.value)} /></label>
+          </div>
+        )}
+        <div className="controls">
+          {blocked && blockNo > 0 && <button type="button" onClick={() => setBlockNo(blockNo - 1)} data-block-back="true">{t('advisorBack')}</button>}
+          {lastBlock
+            ? <button type="submit" className="primary">{t(edit ? 'intentSave' : 'intentAdd')}</button>
+            : <button type="submit" className="primary" data-block-next="true">{t('advisorNextStep')}</button>}
         </div>
       </form>
 
-      {state.intents.length === 0 ? <p>{t('intentNone')}</p> : (
+      </>}
+
+      {listOnly && onOpen ? (state.intents.length === 0 ? <p>{t('intentNone')}</p> : (
+        <ul className="intent-list" data-intent-list="true">
+          {state.intents.map((i, n) => (
+            <li key={i.id}>
+              <button type="button" className="intent-open" onClick={() => onOpen(i)} data-intent-open={i.id}>{describeIntent(i, t, env.nameOf)}</button>
+              <button type="button" aria-label={t('intentDelete', { n: n + 1 })} onClick={() => change({ ...state, intents: state.intents.filter((x) => x.id !== i.id) })}>{t('intentDeleteShort')}</button>
+            </li>
+          ))}
+        </ul>
+      )) : !showList ? null : state.intents.length === 0 ? <p>{t('intentNone')}</p> : (
         <ol className="intents">
           {readings.map((reading, n) => {
             const i = reading.intent;
@@ -161,11 +240,11 @@ export function RequestsEditor({ extra, onSelectPhase, selectedPhase }: { extra?
       )}
 
       {extra}
-      <details>
+      {!listOnly && !blocked && <details>
         <summary>{t('notesTitle')}</summary>
         <p className="muted">{t('notesHelp')}</p>
         <textarea rows={4} className="notes" aria-label={t('notesTitle')} value={state.notes} onChange={(e) => change({ ...state, notes: e.target.value })} />
-      </details>
+      </details>}
     </div>
   );
 }

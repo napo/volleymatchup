@@ -174,7 +174,8 @@ interface Box { x0: number; y0: number; x1: number; y1: number }
 
 /** Tokens of one team never touch: pushed apart, then kept inside their half court. The server stays where he is. */
 function separate(orientation: Orientation, placed: Placed[], clearance: number): void {
-  const MIN = 2 * DOT_R + 10;
+  // Two haloed tokens (radius DOT_R + 6) must not touch either.
+  const MIN = 2 * (DOT_R + 6) + 2;
   for (let iter = 0; iter < 120; iter += 1) {
     let moved = false;
     for (let i = 0; i < placed.length; i += 1) {
@@ -315,7 +316,8 @@ export function buildCourtScene(options: CourtOptions): Scene {
   }
   nodes.push(group('court', court));
 
-  const clearance = pairs.length > 0 ? (vertical ? 17 : 26) : 2;
+  // Without tags the two teams still keep their rings and halos (up to DOT_R + 6) off each other across the net.
+  const clearance = pairs.length > 0 ? (vertical ? 17 : 26) : 8;
   const sides: ReadonlyArray<readonly [Side, CourtSideInput | null | undefined]> = [['B', options.b], ['A', options.a]];
   const placed: Placed[] = [];
   for (const [side, input] of sides) {

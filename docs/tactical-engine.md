@@ -15,7 +15,7 @@ Plain data records. Every request has a preference (**want** or **avoid**), a pr
 
 | Kind | What it says | Needs a lineup |
 |---|---|---|
-| `matchup` | my athlete in front of one or more of theirs at the net (after the exchange of roles); it holds when my athlete faces any of those listed, and the count of each one is kept | yes, both |
+| `matchup` | athlete against athlete: mine in front of one or more of theirs at the net (after the exchange of roles); it holds when my athlete faces any of those listed, and the count of each one is kept | yes, both |
 | `structure` | my and/or their ATT2/ATT3 | no |
 | `serve` | a player serves, optionally against given rotations of the other team | yes (the server's team) |
 | `start` | my setter starts in given positions, and/or who serves first | no |
