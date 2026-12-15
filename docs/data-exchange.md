@@ -5,7 +5,7 @@ SPDX-License-Identifier: CC-BY-4.0
 
 # Data exchange
 
-Status: the reader of the contract and of `.zrv` archives is **implemented in Phase 4** (`src/core/stats/exchange.ts`, `src/exchange/`). A players check for `.zrv` is there; the full MatchUp archive is not done yet.
+Status: the reader of the contract and of `.zrv` archives is **implemented in Phase 4** (`src/core/stats/exchange.ts`, `src/exchange/`). A players check for `.zrv` is there. The archive of matches is implemented; the full export (ZIP with all the collections) is not.
 
 ## Referto Volley (`.zrv`)
 
@@ -39,9 +39,20 @@ The reader limits the size (for example 64 KB after decompression), validates ag
 
 The user checks the match between teams, players and rotations before anything feeds the engine.
 
-## MatchUp archive (planned)
+## Archive of matches (implemented)
 
-A ZIP with `manifest.json` (`format`, `version`, `engineVersion`), one JSON per collection and the schema; versioned with tested migrations. Also JSON and CSV exports.
+Every import is stored as one **match record per team**, in the `matches` store of the local database (IndexedDB, version 3). Nothing leaves the device.
+
+- Record: team of MatchUp (empty while the name is not matched), the team name as written in the file, the opponent name, the source (`dvw`, `tiebreak`, `referto`, `zrv`, `json`, `manual`, `earlier`), the date of the match (or unknown), the import time and the counts in the contract above. No data about single players.
+- **Sum, not average.** The counts of the matches of a team are summed (`sumRotations`); a rate is always won / rallies of the sum. The sample (matches, sets, rallies) always travels with the data. The user can limit the sum to the latest 3, 5 or 10 matches; matches without a date come after the dated ones. Pairings are summed only when every record has them.
+- **Same match twice.** Same day, same team name and the same counts in every rotation count as the same match: the app asks whether to replace it, it never adds it twice by itself. Typed counts are one record per team and replace the previous ones.
+- **Two teams in a file** (Data Volley, Tiebreak Tech, scoresheet): the team chosen by the user is stored and, if it can be read without asking anything more, the other team too. The other one stays out of every analysis until its name is matched to a team.
+- **Names.** A name written in a file becomes a team of MatchUp only when the user decides (Statistics, "Matches and names"); the app may suggest a team from the similarity of the name, nothing is matched by itself. The match is saved and applies to the next imports; it can be undone, and the records of that name wait again. A record without a team is in no analysis.
+- **History.** For each rotation the won / played of each match is shown, match by match, with the number of rallies.
+- **Counts saved before the archive** (one entry per team in the settings) become one match each, with the date unknown (source `earlier`, or `manual`), the first time the archive is read.
+- **No network.** The tactics screen only suggests where the data can be obtained (Referto Volley, or a Data Volley file) with a plain link the user may click; MatchUp itself never contacts Referto Volley. The scoresheet is not imported raw as the preferred route because it needs cleaning, which Referto Volley does.
+
+A ZIP with all the collections (`manifest.json`, one JSON per collection, schema and tested migrations) is still planned.
 
 ## What the importer does (Phase 4)
 
@@ -51,7 +62,7 @@ A ZIP with `manifest.json` (`format`, `version`, `engineVersion`), one JSON per 
 - **Transformation** (stated on screen): for the team read, each rally of the file with a reliable rebuild (`ricostruzione_affidabile = si`) and a known `P` of that team counts one rally played, and one won if `vinto_da` is that team, in BP or CP. For the opponent the phase is turned around (its BP is the CP of the file). Rallies not reliable or without `P` are left out and counted as excluded. Nothing is taken as individual efficiency.
 - **Check before use**: the user sees the team name in the file against the team chosen, the sample, the rallies left out, whether the rallies were rebuilt, and the counts per rotation, and confirms. Nothing is stored before.
 - **Manual entry**: the same counts typed by hand, labelled as typed by hand.
-- Data are kept in the local settings store by team (`stats`), validated again when read.
+- Data are kept in the local **archive of matches** (see below), validated again when read.
 
 ## Players check and CSV (Phase 4)
 

@@ -1,0 +1,87 @@
+// SPDX-FileCopyrightText: 2026 Maurizio Napolitano <maurizio.napolitano@gmail.com>
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+import 'fake-indexeddb/auto';
+import { afterEach, describe, expect, it } from 'vitest';
+import { sample } from '../core/stats/test-data';
+import { closeDatabase, DB_NAME, writeSetting, readSetting } from './db';
+import { addMatch, deleteMatch, listMatches, loadAliases, makeRecord, matchName, saveMatch, teamOfName, unmatchName } from './matches';
+import { loadStats, savePeriod } from './stats';
+
+afterEach(async () => { await closeDatabase(); indexedDB.deleteDatabase(DB_NAME); });
+
+const day = (d: string | null) => d === null ? null : d;
+const rec = (teamId: string | null, name: string, d: string | null, n = 10) => makeRecord(teamId, sample(name, 0.6, 0.4, n), 'json', { playedOn: day(d) });
+
+describe('archive of matches', () => {
+  it('keeps one record per match and sums them for the team', async () => {
+    await saveMatch(rec('t1', 'Trento', '2026-01-10', 10));
+    await saveMatch(rec('t1', 'Trento', '2026-02-10', 20));
+    const s = (await loadStats()).t1!;
+    expect(s.matches).toBe(2);
+    expect(s.data.rotations[0]!.cp.rallies).toBe(30);
+    expect(s.origin).toBe('import');
+  });
+  it('limits the sum to the latest matches when a period is chosen', async () => {
+    await saveMatch(rec('t1', 'Trento', '2026-01-10', 10));
+    await saveMatch(rec('t1', 'Trento', '2026-02-10', 20));
+    await saveMatch(rec('t1', 'Trento', '2026-03-10', 40));
+    await savePeriod(2);
+    const s = (await loadStats()).t1!;
+    expect(s.matches).toBe(2);
+    expect(s.data.rotations[0]!.cp.rallies).toBe(60);
+  });
+  it('keeps records not matched to a team out of every analysis', async () => {
+    await saveMatch(rec(null, 'Verona', '2026-01-10'));
+    expect(await listMatches()).toHaveLength(1);
+    expect(await loadStats()).toEqual({});
+  });
+  it('asks before a match that is already there, and replaces or skips on request', async () => {
+    expect(await addMatch(rec('t1', 'Trento', '2026-01-10'))).toBe('saved');
+    expect(await addMatch(rec('t1', 'Trento', '2026-01-10'))).toBe('duplicate');
+    expect(await addMatch(rec('t1', 'Trento', '2026-01-10'), 'skip')).toBe('skipped');
+    expect(await listMatches()).toHaveLength(1);
+    expect(await addMatch(rec('t1', 'Trento', '2026-01-10'), 'replace')).toBe('replaced');
+    expect(await listMatches()).toHaveLength(1);
+    expect(await addMatch(rec('t1', 'Trento', '2026-01-11'))).toBe('saved');
+  });
+  it('keeps a single typed record per team', async () => {
+    await saveMatch(makeRecord('t1', sample('Trento', 0.6, 0.4, 10), 'manual'));
+    await saveMatch(makeRecord('t1', sample('Trento', 0.6, 0.4, 20), 'manual'));
+    const all = await listMatches();
+    expect(all).toHaveLength(1);
+    expect((await loadStats()).t1!.origin).toBe('manual');
+  });
+  it('turns the counts saved before the archive into matches with an unknown date, once', async () => {
+    await writeSetting('stats', { t1: { data: sample('Trento', 0.6, 0.4, 10), origin: 'import', savedAt: '2025-12-01T00:00:00Z' }, t2: { data: sample('Bolzano', 0.6, 0.4, 10), origin: 'manual', savedAt: '' }, bad: { data: { x: 1 } } });
+    const all = await listMatches();
+    expect(all.map((m) => `${m.teamId}:${m.source}:${m.playedOn}`).sort()).toEqual(['t1:earlier:null', 't2:manual:null']);
+    expect(await readSetting('stats')).toBeUndefined();
+    expect(await listMatches()).toHaveLength(2);
+  });
+  it('drops a damaged record when reading', async () => {
+    const { openDatabase } = await import('./db');
+    await (await openDatabase()).put('matches', { id: 'x', teamId: 't1', data: { format: 'nope' } } as never);
+    await saveMatch(rec('t1', 'Trento', null));
+    expect(await listMatches()).toHaveLength(1);
+  });
+  it('deletes a match', async () => {
+    const r = rec('t1', 'Trento', null);
+    await saveMatch(r);
+    await deleteMatch(r.id);
+    expect(await listMatches()).toHaveLength(0);
+  });
+});
+
+describe('names of the files matched to teams', () => {
+  it('matches a name once for all the records waiting with it, and can undo', async () => {
+    await saveMatch(rec(null, 'Pallavolo  TRENTO', '2026-01-10'));
+    await saveMatch(rec(null, 'Verona', '2026-01-10'));
+    await matchName('pallavolo trento', 't1');
+    expect(teamOfName(await loadAliases(), 'Pallavolo Trento!')).toBe('t1');
+    expect((await listMatches()).map((m) => m.teamId).sort()).toEqual([null, 't1']);
+    await unmatchName('Pallavolo Trento');
+    expect(teamOfName(await loadAliases(), 'Pallavolo Trento')).toBeNull();
+    expect((await listMatches()).every((m) => m.teamId === null)).toBe(true);
+  });
+});

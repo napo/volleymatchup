@@ -6,6 +6,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { sample } from '../core/stats/test-data';
 import { DB_NAME, closeDatabase } from '../storage/db';
+import { listMatches } from '../storage/matches';
 import { loadStats } from '../storage/stats';
 import { readFileSync } from 'node:fs';
 import { zip } from '../exchange/test-zip';
@@ -253,5 +254,96 @@ describe('statistics section', () => {
     const dataFor = [...document.querySelectorAll('.stats-view h2')].find((h) => h.textContent === 'Dati di una squadra' || /^Dati/.test(h.textContent ?? ''))!;
     expect(dataFor).toBeTruthy();
     expect(ready.compareDocumentPosition(dataFor) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+});
+
+describe('archive of matches', () => {
+  const openDvw = async (name = 'set1.dvw') => {
+    const bytes = new Uint8Array(readFileSync(`${process.cwd()}/src/import/datavolley/fixtures/demo-hollywood-blockers-melodic-spikers.dvw`));
+    const file = new File([bytes as BlobPart], name);
+    Object.defineProperty(file, 'arrayBuffer', { value: async () => bytes.buffer });
+    fireEvent.change(document.querySelector('input[type="file"]') as HTMLInputElement, { target: { files: [file] } });
+    await waitFor(() => expect(document.querySelector('[data-view="import-preview"]')).toBeTruthy());
+  };
+  const useIt = () => fireEvent.click(screen.getByRole('button', { name: /Usa questi dati/ }));
+
+  it('archives the match with its date and also the other team of the file, which stays out of the analyses until it is matched', async () => {
+    await withDemo();
+    await openDvw();
+    fireEvent.change(screen.getByLabelText('Data della partita (se la conosci)'), { target: { value: '2026-03-01' } });
+    expect(screen.getByLabelText(/Archivia anche i dati di Melodic Spikers/)).toBeTruthy();
+    useIt();
+    await waitFor(() => expect(screen.getByRole('status').textContent).toBe('Archiviato.'));
+    // two records stored, but only the one of our team has an entry for the analyses
+    await waitFor(async () => { expect((await listMatches())).toHaveLength(2); });
+    expect(Object.keys(await loadStats())).toEqual(['demo-hollywood-blockers']);
+    tab('Partite e nomi');
+    expect(document.querySelectorAll('[data-view="archive"] tbody tr')).toHaveLength(2);
+    expect(screen.getByText('Non associata (fuori dalle analisi)')).toBeTruthy();
+    // the user matches the name: the record enters the analyses
+    fireEvent.change(screen.getByLabelText('Associa "Melodic Spikers" a'), { target: { value: 'demo-melodic-spikers' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Associa' }));
+    await waitFor(async () => expect(Object.keys(await loadStats()).sort()).toEqual(['demo-hollywood-blockers', 'demo-melodic-spikers']));
+    expect(screen.getByText(/"Melodic Spikers" è Melodic Spikers/)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Annulla l\'associazione di "Melodic Spikers"' }));
+    await waitFor(async () => expect(Object.keys(await loadStats())).toEqual(['demo-hollywood-blockers']));
+  });
+
+  it('proposes the date written in the file, which the user can still change', async () => {
+    await withDemo();
+    await openDvw();
+    const date = screen.getByLabelText('Data della partita (se la conosci)') as HTMLInputElement;
+    expect(date.value).toBe('2024-11-03');
+    fireEvent.change(date, { target: { value: '2024-03-11' } });
+    expect(date.value).toBe('2024-03-11');
+    useIt();
+    await waitFor(async () => expect((await listMatches()).map((m) => m.playedOn)).toEqual(['2024-03-11', '2024-03-11']));
+  });
+
+  it('asks before archiving the same match twice, and replaces it only when told', async () => {
+    await withDemo();
+    await openDvw();
+    fireEvent.change(screen.getByLabelText('Data della partita (se la conosci)'), { target: { value: '2026-03-01' } });
+    useIt();
+    await waitFor(() => expect(screen.getByRole('status')).toBeTruthy());
+    await openDvw('again.dvw');
+    fireEvent.change(screen.getByLabelText('Data della partita (se la conosci)'), { target: { value: '2026-03-01' } });
+    useIt();
+    expect(document.querySelector('[data-view="duplicate"]')?.textContent).toMatch(/già archiviata/);
+    fireEvent.click(screen.getByRole('button', { name: 'Non importare' }));
+    expect((await listMatches())).toHaveLength(2);
+    await openDvw('third.dvw');
+    fireEvent.change(screen.getByLabelText('Data della partita (se la conosci)'), { target: { value: '2026-03-01' } });
+    useIt();
+    fireEvent.click(screen.getByRole('button', { name: 'Sostituisci la partita già archiviata' }));
+    await waitFor(() => expect(screen.getByRole('status').textContent).toBe('Archiviato.'));
+    await waitFor(async () => expect((await listMatches())).toHaveLength(2));
+  });
+
+  it('sums the matches of a team, limits the sum to the latest ones, and keeps the sample in view', async () => {
+    await withDemo();
+    for (const [d, n] of [['2026-01-10', 10], ['2026-02-10', 20], ['2026-03-10', 40]] as const) {
+      await importFor({ ...sample('Hollywood Blockers', 0.62, 0.4, n), period: { from: d, to: d } });
+      useIt();
+      await waitFor(() => expect(screen.getByRole('status')).toBeTruthy());
+    }
+    expect(screen.getByText(/Partite archiviate per questa squadra: 3. Considerate nel calcolo: 3./)).toBeTruthy();
+    fireEvent.change(screen.getByLabelText('Partite considerate nel calcolo'), { target: { value: '3' } });
+    expect(screen.getByText(/Considerate nel calcolo: 3./)).toBeTruthy();
+    fireEvent.change(screen.getByLabelText('Partite considerate nel calcolo'), { target: { value: '' } });
+    tab('Partite e nomi');
+    expect(document.querySelector('[data-view="history"]')?.textContent).toContain('2026-03-10');
+    expect(document.querySelectorAll('[data-view="history"] tbody tr')).toHaveLength(6);
+  });
+
+  it('deletes one archived match', async () => {
+    await withDemo();
+    await importFor({ ...sample('Hollywood Blockers', 0.62, 0.4, 10), period: { from: '2026-01-10', to: '2026-01-10' } });
+    useIt();
+    await waitFor(() => expect(screen.getByRole('status')).toBeTruthy());
+    tab('Partite e nomi');
+    fireEvent.click(screen.getByRole('button', { name: 'Elimina la partita Hollywood Blockers del 2026-01-10' }));
+    await waitFor(async () => expect(await listMatches()).toHaveLength(0));
+    expect(await loadStats()).toEqual({});
   });
 });

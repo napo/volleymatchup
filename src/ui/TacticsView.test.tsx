@@ -36,6 +36,17 @@ describe('tactics section', () => {
     expect(screen.getByText('Nessuna richiesta: aggiungine una.')).toBeTruthy();
   });
 
+  it('without data suggests where to get them and offers to import them, with a plain link and no request of its own', async () => {
+    render(<App />);
+    await go('Tattica');
+    const hint = document.querySelector('[data-tactics-stats-hint]') as HTMLElement;
+    expect(hint.textContent).toMatch(/Referto Volley/);
+    expect(hint.textContent).toMatch(/Vuoi importarle ora\?/);
+    expect((within(hint).getByRole('link', { name: 'Referto Volley' }) as HTMLAnchorElement).href).toBe('https://refertogara.volleyserve.it/');
+    fireEvent.click(within(hint).getByRole('button', { name: 'Importa le statistiche' }));
+    expect(await screen.findByRole('heading', { name: 'Statistiche (facoltative)' })).toBeTruthy();
+  });
+
   it('adds a request, compares the starts, explains the choice and leaves the decision to the coach', async () => {
     render(<App />);
     await go('Tattica');

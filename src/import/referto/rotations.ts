@@ -8,6 +8,7 @@
 // which that setter is not on court, or whose court state is not reliable, is left out and counted as excluded.
 // Only rallies are counted; nothing is read as individual efficiency. Valid for the Italian (FIPAV) scoresheets.
 
+import { isoDateOf } from '../../core/stats/archive';
 import { validateRotationsData, type MatchupRotationsData, type RallyCount } from '../../core/stats/exchange';
 import type { ArchivePlayer } from '../../exchange/zrv';
 import type { RefertoMatch, RefertoTeam } from '../../vendor/referto/parser-api';
@@ -82,6 +83,7 @@ export function refertoRotations(match: RefertoMatch, side: TeamSide, setter: st
 export function refertoFile(match: RefertoMatch): SideFile {
   return {
     names: { home: match.team, away: match.opponent },
+    date: isoDateOf(match.date),
     read: (side, setter) => refertoRotations(match, side, setter),
     players: (side) => players(match, side, true),
     setterChoices: (side) => players(match, side, false),

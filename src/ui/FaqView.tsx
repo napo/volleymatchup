@@ -7,7 +7,7 @@ import { DownloadLinks } from './DownloadLinks';
 import { PaypalButton } from './PaypalButton';
 import { useNav } from './nav';
 
-const QUESTIONS = ['what', 'offline', 'data', 'att', 'letters', 'decide', 'stats', 'zrv', 'print', 'download', 'ai', 'cost', 'help'] as const;
+const QUESTIONS = ['what', 'offline', 'data', 'att', 'letters', 'decide', 'stats', 'zrv', 'refertoClean', 'archive', 'print', 'download', 'ai', 'cost', 'help'] as const;
 
 /** Frequent questions: one closed answer each, native disclosure (works with keyboard and screen readers). */
 export function FaqView() {
@@ -29,7 +29,7 @@ export function FaqView() {
             <li>{link(MAZZANTI_VIDEO_URL, t('faq.linkVideo'))}</li>
             <li>{link(OPENVOLLEYSCOUT_APP_URL, 'OpenVolleyScout')}</li>
           </ul>}
-          {q === 'zrv' && <p>{link(REFERTO_VOLLEY_URL, 'Referto Volley')}</p>}
+          {(q === 'zrv' || q === 'refertoClean') && <p>{link(REFERTO_VOLLEY_URL, 'Referto Volley')}</p>}
           {q === 'stats' && <p><button type="button" onClick={() => go('stats')}>{t('navStats')}</button></p>}
           {q === 'print' && <p><button type="button" onClick={() => go('print')}>{t('navPrint')}</button></p>}
           {q === 'download' && opened.has('download') && <DownloadLinks />}

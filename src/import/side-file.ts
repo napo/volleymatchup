@@ -5,6 +5,7 @@
 // which team is read, the app counts its rallies per rotation and shows the players for the roster check. Whatever the
 // format, only rallies are counted (docs/data-exchange.md).
 
+import { isoDateOf } from '../core/stats/archive';
 import type { MatchupRotationsData } from '../core/stats/exchange';
 import type { ArchivePlayer } from '../exchange/zrv';
 import type { TeamSide } from './datavolley/common';
@@ -12,6 +13,8 @@ import { dvwPlayers, dvwRotations, type DvwFile } from './datavolley/rotations';
 
 export interface SideFile {
   names: Record<TeamSide, string>;
+  /** Day of the match as YYYY-MM-DD, when the file says it. */
+  date?: string | null;
   /** Counts the rallies of one team. `setter` (jersey number) is asked only by files that do not say who the setter is. */
   read: (side: TeamSide, setter?: string) => MatchupRotationsData;
   players: (side: TeamSide) => ArchivePlayer[];
@@ -21,6 +24,7 @@ export interface SideFile {
 
 export const fromDvw = (file: DvwFile): SideFile => ({
   names: file.names,
+  date: isoDateOf(file.match.metadata?.date),
   read: (side) => dvwRotations(file, side),
   players: (side) => dvwPlayers(file, side),
 });

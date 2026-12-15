@@ -1,17 +1,18 @@
 // SPDX-FileCopyrightText: 2026 Maurizio Napolitano <maurizio.napolitano@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //
-// Local persistence (IndexedDB through idb). v1: settings. v2: teams, lineups and custom schemes.
-// The history comes with a later phase and will add its store in a new DB_VERSION. Everything stays
+// Local persistence (IndexedDB through idb). v1: settings. v2: teams, lineups and custom schemes. v3: matches (the
+// archive of rally counts, one record per match and team). Everything stays
 // on the device.
 
 import { openDB } from 'idb';
 import type { DBSchema, IDBPDatabase } from 'idb';
+import type { MatchRecord } from '../core/stats/archive';
 import type { CustomScheme } from '../core/schemes/schemes';
 import type { Lineup, Team } from '../core/team/team';
 
 export const DB_NAME = 'volleymatchup';
-export const DB_VERSION = 2;
+export const DB_VERSION = 3;
 
 interface MatchUpDB extends DBSchema {
   /** Key/value settings and the wheel state. */
@@ -19,6 +20,7 @@ interface MatchUpDB extends DBSchema {
   teams: { key: string; value: Team };
   lineups: { key: string; value: Lineup; indexes: { byTeam: string } };
   schemes: { key: string; value: CustomScheme };
+  matches: { key: string; value: MatchRecord; indexes: { byTeam: string } };
 }
 
 let dbPromise: Promise<IDBPDatabase<MatchUpDB>> | null = null;
@@ -30,6 +32,7 @@ export function openDatabase(): Promise<IDBPDatabase<MatchUpDB>> {
       if (!db.objectStoreNames.contains('teams')) db.createObjectStore('teams', { keyPath: 'id' });
       if (!db.objectStoreNames.contains('lineups')) db.createObjectStore('lineups', { keyPath: 'id' }).createIndex('byTeam', 'teamId');
       if (!db.objectStoreNames.contains('schemes')) db.createObjectStore('schemes', { keyPath: 'id' });
+      if (!db.objectStoreNames.contains('matches')) db.createObjectStore('matches', { keyPath: 'id' }).createIndex('byTeam', 'teamId');
     },
   });
   return dbPromise;

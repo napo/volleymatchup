@@ -10,7 +10,7 @@ import { App } from './App';
 import { rotationIndexFromSetterPosition } from '../core/rotation/types';
 import { emptyTactics } from '../core/tactics/types';
 import { saveTactics } from '../storage/tactics';
-import { saveStats } from '../storage/stats';
+import { makeRecord, saveMatch } from '../storage/matches';
 import { sample } from '../core/stats/test-data';
 
 beforeEach(() => { Object.defineProperty(navigator, 'language', { value: 'it-IT', configurable: true }); });
@@ -296,7 +296,7 @@ function advance(times: number): void {
 describe('tactics advisor, statistical analysis', () => {
   it('offers the analysis of the rotations only when both teams have data, and turns the weighing on', async () => {
     const entry = (name: string, cp: number, bp: number) => ({ data: sample(name, cp, bp, 25, null), origin: 'manual' as const, savedAt: '' });
-    await saveStats({ 'demo-hollywood-blockers': entry('Hollywood Blockers', 0.62, 0.4), 'demo-melodic-spikers': entry('Melodic Spikers', 0.58, 0.38)});
+    for (const [id, e] of Object.entries({ 'demo-hollywood-blockers': entry('Hollywood Blockers', 0.62, 0.4), 'demo-melodic-spikers': entry('Melodic Spikers', 0.58, 0.38)})) await saveMatch(makeRecord(id, e.data, 'manual'));
     render(<App />);
     fireEvent.click(await screen.findByRole('button', { name: 'Squadre' }));
     fireEvent.click(screen.getByRole('button', { name: 'Carica squadre dimostrative' }));

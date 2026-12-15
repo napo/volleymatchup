@@ -6,7 +6,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-li
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { sample } from '../core/stats/test-data';
 import { DB_NAME, closeDatabase } from '../storage/db';
-import { saveStats } from '../storage/stats';
+import { makeRecord, saveMatch } from '../storage/matches';
 import { App } from './App';
 
 beforeEach(() => { Object.defineProperty(navigator, 'language', { value: 'it-IT', configurable: true }); });
@@ -33,7 +33,7 @@ const withDemo = async () => {
 };
 const withStats = async () => {
   const entry = (name: string, cp: number, bp: number, weak?: number) => ({ data: sample(name, cp, bp, 25, weak ?? null), origin: 'manual' as const, savedAt: '' });
-  await saveStats({ 'demo-hollywood-blockers': entry('Hollywood Blockers', 0.62, 0.4, 3), 'demo-melodic-spikers': entry('Melodic Spikers', 0.58, 0.38)});
+  for (const [id, e] of Object.entries({ 'demo-hollywood-blockers': entry('Hollywood Blockers', 0.62, 0.4, 3), 'demo-melodic-spikers': entry('Melodic Spikers', 0.58, 0.38)})) await saveMatch(makeRecord(id, e.data, 'manual'));
 };
 
 describe('criteria tab', () => {

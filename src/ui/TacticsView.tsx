@@ -12,6 +12,7 @@ import { useStatsWeighting } from './use-stats-weighting';
 import { RequestsEditor } from './RequestsEditor';
 import { useTactics, useTacticsEnv } from './tactics-state';
 import { useApp } from './app-state';
+import { REFERTO_VOLLEY_URL } from '../config';
 import { useNav } from './nav';
 import { sidesOf, useRoster } from './roster-state';
 import { CriteriaPanel } from './CriteriaPanel';
@@ -93,6 +94,15 @@ export function TacticsView() {
         <h2>{t('tacticsTitle')}</h2>
         <p>{t('tacticsIntro')}</p>
         <p className="muted">{canWeigh ? (weighByVisits ? t('phaseWeightedNote') : t('phaseEqualNote')) : t('tacticsNoStats')}</p>
+        {!canWeigh && (
+          <div className="muted" data-tactics-stats-hint="true">
+            <p>{t('tacticsStatsHint')}</p>
+            <p>
+              <a href={REFERTO_VOLLEY_URL} target="_blank" rel="noopener noreferrer">Referto Volley</a>{' '}
+              <button type="button" onClick={() => goTo('stats')}>{t('tacticsStatsImport')}</button>
+            </p>
+          </div>
+        )}
         <TeamPicker />
         {(!own.lineup || !opp.lineup) && <p className="muted">{t('tacticsNeedLineup')}</p>}
         <h3>{t('filtersTitle')}</h3>

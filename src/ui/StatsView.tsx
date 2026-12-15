@@ -12,12 +12,15 @@ import { DvwError, readDvw } from '../import/datavolley/rotations';
 import { fromDvw, type SideFile } from '../import/side-file';
 import { REFERTO_VOLLEY_URL } from '../config';
 import type { TiebreakGameInfo } from '../import/tiebreak/rotations';
-import { loadStats, saveStats, type StatsByTeam } from '../storage/stats';
+import { isIsoDate, isSameMatch, normName, playedOnOf, recordsOfTeam, type MatchRecord, type MatchSource } from '../core/stats/archive';
+import { deleteMatch, listMatches, loadAliases, makeRecord, matchName, saveMatch, teamOfName, unmatchName, type Aliases } from '../storage/matches';
+import { loadPeriod, PERIOD_CHOICES, savePeriod, statsFromRecords, type StatsPeriod } from '../storage/stats';
+import { StatsArchive } from './StatsArchive';
 import { useApp } from './app-state';
 import { TeamPicker } from './TeamPicker';
 import { useRoster } from './roster-state';
 
-type Tab = 'data' | 'estimate';
+type Tab = 'data' | 'estimate' | 'archive';
 const POSITIONS: CourtPos[] = [1, 2, 3, 4, 5, 6];
 const pct = (v: number | null): string => (v === null ? '-' : `${Math.round(v * 100)}%`);
 
@@ -47,8 +50,17 @@ export function StatsView() {
   const { t } = useApp();
   const roster = useRoster();
   const [tab, setTab] = useState<Tab>('data');
-  const [stats, setStats] = useState<StatsByTeam>({});
+  const [records, setRecords] = useState<MatchRecord[]>([]);
+  const [aliases, setAliases] = useState<Aliases>({});
+  const [period, setPeriod] = useState<StatsPeriod>(null);
   const [loaded, setLoaded] = useState(false);
+  /** The date typed by the user; null while untouched, and then the date carried by the counts is used. */
+  const [playedOnEdit, setPlayedOnEdit] = useState<string | null>(null);
+  const [source, setSource] = useState<MatchSource>('json');
+  const [other, setOther] = useState<{ name: string; data: MatchupRotationsData } | null>(null);
+  const [saveOther, setSaveOther] = useState(true);
+  const [dup, setDup] = useState<MatchRecord[] | null>(null);
+  const [justSaved, setJustSaved] = useState(false);
   const [side, setSide] = useState<'own' | 'opp'>('own');
   const [pasted, setPasted] = useState('');
   const [preview, setPreview] = useState<MatchupRotationsData | null>(null);
@@ -72,15 +84,63 @@ export function StatsView() {
   const [spread, setSpread] = useState<{ key: string; vs: string | null; result: UncertaintyResult } | null>(null);
   const [computing, setComputing] = useState(false);
 
-  useEffect(() => { let c = false; void loadStats().then((s) => { if (!c) { setStats((cur) => ({ ...s, ...cur })); setLoaded(true); } }); return () => { c = true; }; }, []);
+  useEffect(() => {
+    let c = false;
+    void Promise.all([listMatches(), loadAliases(), loadPeriod()]).then(([r, a, p]) => {
+      if (c) return;
+      // what was saved while loading stays (the screen updates before the store answers)
+      setRecords((cur) => [...r.filter((x) => !cur.some((y) => y.id === x.id)), ...cur]);
+      setAliases((cur) => ({ ...a, ...cur })); setPeriod(p); setLoaded(true);
+    });
+    return () => { c = true; };
+  }, []);
+  const stats = useMemo(() => statsFromRecords(records, period), [records, period]);
+  // a new reading starts clean; the confirmation of a save stays after the preview is closed
+  useEffect(() => { setPlayedOnEdit(null); if (preview) { setJustSaved(false); setDup(null); } }, [preview]);
+  const playedOn = playedOnEdit ?? (preview ? (playedOnOf(preview) ?? (dvw?.date ?? '')) : '');
 
   const teamId = side === 'own' ? roster.pick.ownTeamId : roster.pick.oppTeamId;
   const team = roster.teams.find((x) => x.id === teamId) ?? null;
-  const put = (id: string, entry: StatsByTeam[string] | null) => {
-    const next = { ...stats };
-    if (entry) next[id] = entry; else delete next[id];
-    setStats(next);
-    void saveStats(next);
+  /** Puts matches in the archive. The screen is updated at once and the store follows. A match that is already there (same day,
+   *  name and counts) is not added twice: with 'ask' the user is asked, with 'replace' it takes the place of the other. */
+  const commit = (recs: MatchRecord[], onDup: 'ask' | 'replace'): boolean => {
+    const dups: MatchRecord[] = [];
+    let next = records;
+    for (const r of recs) {
+      const same = next.find((m) => m.id !== r.id && isSameMatch(m, r));
+      if (same && onDup === 'ask') { dups.push(r); continue; }
+      if (same) { next = next.filter((m) => m.id !== same.id); void deleteMatch(same.id); }
+      next = [...next.filter((m) => m.id !== r.id), r];
+      void saveMatch(r);
+    }
+    setRecords(next);
+    setDup(dups.length ? dups : null);
+    return dups.length === 0;
+  };
+  /** The user decides that a name written in a file is a team of MatchUp. */
+  const match = (name: string, teamId: string) => {
+    const key = normName(name);
+    setAliases((cur) => ({ ...cur, [key]: teamId }));
+    setRecords((cur) => cur.map((m) => (m.teamId === null && normName(m.teamName) === key ? { ...m, teamId } : m)));
+    void matchName(name, teamId);
+  };
+  const unmatch = (name: string) => {
+    const key = normName(name);
+    const teamId = aliases[key];
+    setAliases((cur) => { const { [key]: _gone, ...rest } = cur; return rest; });
+    setRecords((cur) => cur.map((m) => (teamId && m.teamId === teamId && normName(m.teamName) === key && m.source !== 'manual' ? { ...m, teamId: null } : m)));
+    void unmatchName(name);
+  };
+  const removeMatch = (id: string) => { setRecords((cur) => cur.filter((m) => m.id !== id)); void deleteMatch(id); };
+  const useData = () => {
+    if (!preview || !team) return;
+    const date = isIsoDate(playedOn) ? playedOn : null;
+    const opponentName = dvw ? dvw.names[dvwSide === 'home' ? 'away' : 'home'] : null;
+    const mine = makeRecord(team.id, preview, source, { playedOn: date, opponentName });
+    const recs = [mine];
+    if (other && saveOther) recs.push(makeRecord(teamOfName(aliases, other.name), other.data, source, { playedOn: date, opponentName: preview.team.name }));
+    match(preview.team.name, team.id);
+    if (commit(recs, 'ask')) { setPreview(null); setPasted(''); setOther(null); setJustSaved(true); }
   };
   const readArchive = async (bytes: Uint8Array, from: ZrvSide) => {
     try { setPreview(await readZrv(bytes, from)); setIssues([]); setFileError(''); setArchivePlayers(await readZrvPlayers(bytes, from)); }
@@ -88,9 +148,14 @@ export function StatsView() {
   };
   /** Data Volley file: the file holds two teams, the user says which one is read. */
   const readDvwSide = (file: SideFile, from: TeamSide, chosenSetter?: string) => {
-    try { setPreview(file.read(from, chosenSetter)); setIssues([]); setFileError(''); setArchivePlayers(file.players(from)); }
+    const otherSide: TeamSide = from === 'home' ? 'away' : 'home';
+    try {
+      setPreview(file.read(from, chosenSetter)); setIssues([]); setFileError(''); setArchivePlayers(file.players(from));
+      // the other team of the file, when it can be read without asking anything more (a scoresheet needs its setter)
+      try { setOther({ name: file.names[otherSide], data: file.read(otherSide) }); } catch { setOther(null); }
+    }
     catch (e) {
-      setPreview(null);
+      setPreview(null); setOther(null);
       // A scoresheet does not say who the setter is: asking for it is not an error.
       if (e instanceof DvwError && e.code === 'noSetter') { setFileError(''); setArchivePlayers(file.players(from)); return; }
       setArchivePlayers(null); setFileError(t(`st.dvwErr.${e instanceof DvwError ? e.code : 'damaged'}`));
@@ -115,12 +180,14 @@ export function StatsView() {
       const { tiebreakGames } = await import('../import/tiebreak/rotations');
       const games = await tiebreakGames(bytes);
       const gameId = games[0]!.id;
+      setSource('tiebreak');
       setTb({ bytes, games, gameId });
       await readTiebreakGame(bytes, gameId);
     } catch (err) { setTb(null); setPreview(null); setArchivePlayers(null); setFileError(t(`st.dvwErr.${err instanceof DvwError ? err.code : 'damaged'}`)); }
   };
   const read = async (text: string) => {
     const r = await readPasted(text);
+    setSource('json'); setOther(null);
     if (r.ok) { setPreview(r.data); setIssues([]); } else { setPreview(null); setIssues(r.issues); }
   };
   const statsOf = (id: string): TeamStats | null => (stats[id] ? teamStatsFromData(stats[id]!.data) : null);
@@ -176,7 +243,7 @@ export function StatsView() {
   return (
     <div className="stats-view" data-ready={loaded ? '1' : undefined}>
       <div role="tablist" aria-label={t('st.tabs')} className="subtabs">
-        {(['data', 'estimate'] as Tab[]).map((k) => (
+        {(['data', 'estimate', 'archive'] as Tab[]).map((k) => (
           <button key={k} type="button" role="tab" aria-selected={tab === k} aria-pressed={tab === k} onClick={() => setTab(k)}>{t(`st.tab.${k}`)}</button>
         ))}
       </div>
@@ -212,6 +279,7 @@ export function StatsView() {
                       if (f.size > 20 * 1024 * 1024) { setFileError(t('st.zrvErr.tooLarge')); return; }
                       setReading(true);
                       try {
+                        setSource('referto');
                         const { readRefertoPdf, refertoFile } = await import('../import/referto/rotations');
                         const file = refertoFile(await readRefertoPdf(f));
                         const from = proposeSide(file);
@@ -223,6 +291,7 @@ export function StatsView() {
                     if (/\.dvw$/i.test(f.name)) {
                       if (f.size > 20 * 1024 * 1024) { setFileError(t('st.zrvErr.tooLarge')); return; }
                       try {
+                        setSource('dvw');
                         const file = fromDvw(readDvw(new Uint8Array(await f.arrayBuffer())));
                         const from = proposeSide(file);
                         setDvw(file); setDvwSide(from); readDvwSide(file, from);
@@ -232,7 +301,7 @@ export function StatsView() {
                     if (/\.zrv$/i.test(f.name)) {
                       if (f.size > 120 * 1024 * 1024) { setFileError(t('st.zrvErr.tooLarge')); return; }
                       const bytes = new Uint8Array(await f.arrayBuffer());
-                      setZrvBytes(bytes);
+                      setZrvBytes(bytes); setSource('zrv'); setOther(null);
                       await readArchive(bytes, zrvSide);
                     } else if (f.size <= 70000) { const text = await f.text(); setPasted(text); await read(text); }
                     else setFileError(t('st.zrvErr.tooLarge'));
@@ -284,6 +353,7 @@ export function StatsView() {
                   <ul>{issues.slice(0, 8).map((i, n) => <li key={n}>{t(`st.issue.${i.code}`)}{i.path ? ` (${i.path})` : ''}</li>)}</ul>
                 </div>
               )}
+              {justSaved && !preview && <p role="status">{t('st.savedOk')}</p>}
               {preview && (
                 <div data-view="import-preview">
                   <h3>{t('st.verify')}</h3>
@@ -306,8 +376,25 @@ export function StatsView() {
                       </div>
                     );
                   })()}
+                  <label>{t('st.playedOn')}
+                    <input type="date" value={playedOn} onChange={(e) => setPlayedOnEdit(e.target.value)} />
+                  </label>
+                  {other && (
+                    <label>
+                      <input type="checkbox" checked={saveOther} onChange={(e) => setSaveOther(e.target.checked)} /> {t('st.saveOther', { name: other.name })}
+                    </label>
+                  )}
+                  {dup && (
+                    <div role="alert" data-view="duplicate">
+                      <p><strong>{t('st.dupTitle', { what: dup.map((r) => `${r.playedOn ?? t('st.arch.unknownDate')}, ${r.teamName}`).join('; ') })}</strong></p>
+                      <div className="buttons">
+                        <button type="button" onClick={() => { if (commit(dup, 'replace')) { setPreview(null); setPasted(''); setOther(null); setJustSaved(true); } }}>{t('st.dupReplace')}</button>
+                        <button type="button" onClick={() => { setDup(null); setPreview(null); setPasted(''); setOther(null); }}>{t('st.dupSkip')}</button>
+                      </div>
+                    </div>
+                  )}
                   <div className="buttons">
-                    <button type="button" className="primary" onClick={() => { put(team.id, { data: preview, origin: 'import', savedAt: new Date().toISOString() }); setPreview(null); setPasted(''); }}>{t('st.use', { name: team.name })}</button>
+                    <button type="button" className="primary" onClick={useData}>{t('st.use', { name: team.name })}</button>
                     <button type="button" onClick={() => setPreview(null)}>{t('st.discard')}</button>
                   </div>
                 </div>
@@ -333,9 +420,20 @@ export function StatsView() {
                   <>
                     <p>{saved.origin === 'manual' ? t('st.originManual') : t('st.originImport', { src: saved.data.source.app })} - {t('st.sample', { rallies: saved.data.sample.rallies, sets: saved.data.sample.sets, matches: saved.data.sample.matches })}</p>
                     {table(savedStats)}
+                    {recordsOfTeam(records, team.id).length > 1 && (
+                      <div>
+                        <p>{t('st.archiveCount', { total: recordsOfTeam(records, team.id).length, used: saved.matches })}</p>
+                        <label>{t('st.period')}
+                          <select value={period ?? ''} onChange={(e) => { const v = e.target.value === '' ? null : Number(e.target.value); setPeriod(v); void savePeriod(v); }}>
+                            {PERIOD_CHOICES.map((c) => <option key={c ?? 'all'} value={c ?? ''}>{c === null ? t('st.periodAll') : t('st.periodLast', { n: c })}</option>)}
+                          </select>
+                        </label>
+                        <p className="muted">{t('st.periodHelp')}</p>
+                      </div>
+                    )}
                     <div className="buttons">
                       <button type="button" onClick={async () => setShare(await encodeShareString(saved.data))}>{t('st.makeShare')}</button>
-                      <button type="button" onClick={() => { put(team.id, null); setShare(''); }}>{t('st.remove')}</button>
+                      <button type="button" onClick={() => { for (const r of recordsOfTeam(records, team.id)) removeMatch(r.id); setShare(''); }}>{t('st.remove')}</button>
                     </div>
                     {share && <textarea readOnly rows={3} aria-label={t('st.shareString')} value={share} className="notes" />}
                   </>
@@ -366,11 +464,15 @@ export function StatsView() {
               </div>
               {manualBad && <p role="alert">{t('st.manualBad')}</p>}
               <div className="buttons">
-                <button type="button" className="primary" onClick={() => { const d = draftToData(draft, team.name); if (!d) { setManualBad(true); return; } setManualBad(false); put(team.id, { data: d, origin: 'manual', savedAt: new Date().toISOString() }); setDraft(emptyDraft()); }}>{t('st.manualSave')}</button>
+                <button type="button" className="primary" onClick={() => { const d = draftToData(draft, team.name); if (!d) { setManualBad(true); return; } setManualBad(false); commit([makeRecord(team.id, d, 'manual')], 'replace'); setDraft(emptyDraft()); }}>{t('st.manualSave')}</button>
               </div>
             </section>
           )}
         </>
+      )}
+
+      {tab === 'archive' && (
+        <StatsArchive records={records} aliases={aliases} teams={roster.teams} focus={[roster.pick.ownTeamId, roster.pick.oppTeamId]} onDelete={removeMatch} onMatch={match} onUnmatch={unmatch} />
       )}
 
       {tab === 'estimate' && (
