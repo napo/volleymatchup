@@ -362,7 +362,7 @@ describe('tactics advisor', () => {
     expect(screen.queryByLabelText('Volte in ricezione (CP)')).toBeNull();
     fireEvent.click(document.querySelector('[data-block-next]')!);
     expect(screen.getByLabelText('Volte in ricezione (CP)')).toBeTruthy();
-    expect(screen.queryByLabelText('La nostra atleta')).toBeNull();
+    expect(screen.queryByLabelText('Atleta mia squadra')).toBeNull();
     fireEvent.click(document.querySelector('[data-block-back]')!);
     fireEvent.click(document.querySelector('[data-advisor-case-back]')!);
     fireEvent.click(document.querySelector('[data-advisor-case-kind="serveOpp"]')!);

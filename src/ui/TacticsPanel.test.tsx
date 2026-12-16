@@ -96,9 +96,9 @@ describe('the tactics on the main page', () => {
     await loadDemo();
     const dialog = await openEditor();
     fireEvent.change(within(dialog).getByLabelText('Che cosa vuoi?'), { target: { value: 'matchup' } });
-    const mine = within(dialog).getByLabelText('La nostra atleta') as HTMLSelectElement;
+    const mine = within(dialog).getByLabelText('Atleta mia squadra') as HTMLSelectElement;
     fireEvent.change(mine, { target: { value: [...mine.options].find((o) => /Scarano/.test(o.textContent ?? ''))!.value } });
-    const boxes = within(dialog).getAllByRole('checkbox').filter((b) => b.closest('fieldset')?.querySelector('legend')?.textContent === 'Atlete avversarie (una o più)');
+    const boxes = within(dialog).getAllByRole('checkbox').filter((b) => b.closest('fieldset')?.querySelector('legend')?.textContent === 'Squadra avversaria');
     expect(boxes.length).toBeGreaterThanOrEqual(5);
     fireEvent.click(boxes[0]!); fireEvent.click(boxes[1]!);
     fireEvent.click(within(dialog).getByRole('button', { name: 'Aggiungi la richiesta' }));
@@ -133,7 +133,7 @@ describe('the tactics on the main page', () => {
     const dialog = await openEditor();
     expect(within(dialog).getByText(/Senza squadra e formazione puoi indicare i ruoli/)).toBeTruthy();
     fireEvent.change(within(dialog).getByLabelText('Che cosa vuoi?'), { target: { value: 'matchup' } });
-    const mine = within(dialog).getByLabelText('La nostra atleta') as HTMLSelectElement;
+    const mine = within(dialog).getByLabelText('Atleta mia squadra') as HTMLSelectElement;
     expect([...mine.options].map((o) => o.textContent)).toEqual(['-', 'P - Palleggiatore', 'S1 - Schiacciatore 1', 'C2 - Centrale 2', 'O - Opposto', 'S2 - Schiacciatore 2', 'C1 - Centrale 1']); // the order of the rotation, from the setter
     fireEvent.change(mine, { target: { value: 'role:middle1' } });
     fireEvent.click(within(dialog).getByRole('checkbox', { name: /^C1/ }));
@@ -151,7 +151,7 @@ describe('the tactics on the main page', () => {
     await loadDemo();
     const dialog = await openEditor();
     fireEvent.change(within(dialog).getByLabelText('Che cosa vuoi?'), { target: { value: 'matchup' } });
-    const mine = within(dialog).getByLabelText('La nostra atleta') as HTMLSelectElement;
+    const mine = within(dialog).getByLabelText('Atleta mia squadra') as HTMLSelectElement;
     const text = [...mine.options].map((o) => o.textContent ?? '');
     expect(text.some((x) => /^#12 Scarano \(\w+\)$/.test(x))).toBe(true);
     expect(text).toContain('C1 - Centrale 1');
