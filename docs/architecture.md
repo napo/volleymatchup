@@ -50,10 +50,10 @@ docs/  LICENSES/  REUSE.toml  AGENTS.md  CHANGELOG.md
 raw_data/               sorgenti grafiche originali (logo, esagoni, lavagna)
 ```
 
-Regola di dipendenza (in AGENTS.md, oggi rispettata dal codice e verificata in
-revisione, non ancora da un lint): `core` non importa da `render`, `ui`,
-`storage`, `platform`; `render` importa solo da `core` e dai tipi di `i18n`;
-`pdf` importa solo da `render`.
+Regola di dipendenza (in AGENTS.md, verificata dal lint Biome in CI): `core`
+non importa da `render`, `ui`, `storage`, `platform` ne' da React, Tauri o
+librerie di storage; `render` importa solo da `core` e dai tipi di `i18n`;
+`pdf` importa solo da `render`. I test possono attraversare gli strati.
 
 ## Unica sorgente grafica
 

@@ -37,7 +37,7 @@ Guiding principle: **MatchUp does not decide for the coach. It lets the coach se
 - No hard-coded user text in components: use `src/i18n/messages.ts` (Italian and English; the English object must have the same keys).
 - Colour is never the only carrier of information.
 - Slice letters: S/R in the data and in English, shown as B/R in Italian (battuta, ricezione); in Italian text write "battuta", not "servizio" (`kindServe` and `kindReceive` in `src/i18n/messages.ts`).
-- Tests are next to the code (`*.test.ts`). Run `npm run typecheck`, `npm test`, `npm run build`, `npm run check:version` and `npm run check:licenses` before declaring work done.
+- Tests are next to the code (`*.test.ts`). Run `npm run typecheck`, `npm run lint`, `npm test`, `npm run build`, `npm run check:version` and `npm run check:licenses` before declaring work done. The lint is Biome with a deliberately small rule set (`biome.jsonc`): React hooks, the layer rules above, no console in the app, plus `scripts/check-emdash.mjs` for the em dash rule. No formatter yet.
 
 ## Releases
 

@@ -57,24 +57,21 @@ export function CoachProvider({ children }: { children: ReactNode }) {
 
   const commitProfiles = useCallback((next: CoachProfile[]) => { touched.current = true; setProfiles(next); void saveProfiles(next); }, []);
   const commitHistory = useCallback((next: DecisionRecord[]) => { touched.current = true; setHistory(next); void saveHistory(next); }, []);
-  const withDefault = (list: CoachProfile[]): CoachProfile[] => (list.length ? list : [newProfile('default', defaultName.current)]);
+  const withDefault = useCallback((list: CoachProfile[]): CoachProfile[] => (list.length ? list : [newProfile('default', defaultName.current)]), []);
 
   const setActive = useCallback((id: string) => { touched.current = true; setActiveId(id); void saveActive(id); }, []);
   const addProfile = useCallback((name: string) => {
     const p = newProfile(newId(), name.trim() || defaultName.current);
     commitProfiles([...withDefault(profiles), p]); setActive(p.id);
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [profiles, commitProfiles, setActive]);
+  }, [profiles, commitProfiles, setActive, withDefault]);
   const patchProfile = useCallback((patch: Partial<CoachProfile>) => {
     commitProfiles(withDefault(profiles).map((p) => (p.id === profile.id ? { ...p, ...patch, id: p.id } : p)));
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [profiles, profile.id, commitProfiles]);
+  }, [profiles, profile.id, commitProfiles, withDefault]);
   const removeProfile = useCallback(() => {
     const rest = withDefault(profiles).filter((p) => p.id !== profile.id);
     commitProfiles(rest); commitHistory(history.filter((h) => h.profileId !== profile.id));
     setActive(rest[0]?.id ?? '');
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [profiles, profile.id, history, commitProfiles, commitHistory, setActive]);
+  }, [profiles, profile.id, history, commitProfiles, commitHistory, setActive, withDefault]);
 
   const addDecision = useCallback((d: DecisionRecord) => {
     // The default profile is written the first time something is attached to it.

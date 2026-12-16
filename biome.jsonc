@@ -1,0 +1,108 @@
+// SPDX-FileCopyrightText: 2026 Maurizio Napolitano <maurizio.napolitano@gmail.com>
+// SPDX-License-Identifier: AGPL-3.0-or-later
+//
+// Lint only, no formatter for now: the rules below are the ones that protect
+// this project (React hooks, the layer rules of AGENTS.md, no console left in
+// the app). The copied vendor code is never linted or edited here.
+{
+  "$schema": "https://biomejs.dev/schemas/2.6.11/schema.json",
+  "files": {
+    "includes": [
+      "src/**/*.ts",
+      "src/**/*.tsx",
+      "scripts/**/*.ts",
+      "scripts/**/*.mjs",
+      "vite.config.ts",
+      "!src/vendor/**"
+    ]
+  },
+  "formatter": { "enabled": false },
+  "linter": {
+    "enabled": true,
+    "rules": {
+      "preset": "none",
+      "correctness": {
+        "useHookAtTopLevel": "error",
+        "useExhaustiveDependencies": "error",
+        "noUnusedImports": "error",
+        "noUndeclaredVariables": "error"
+      },
+      "suspicious": {
+        "noConsole": "error",
+        "noDebugger": "error"
+      },
+      "style": {
+        "useImportType": "error"
+      }
+    }
+  },
+  "overrides": [
+    {
+      // Build scripts report what they wrote.
+      "includes": ["scripts/**"],
+      "linter": { "rules": { "suspicious": { "noConsole": "off" } } }
+    },
+    {
+      // src/core is pure TypeScript: no React, DOM, Tauri, storage or other layers.
+      "includes": ["src/core/**/*.ts"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  { "group": ["react", "react-dom", "react/**", "react-dom/**", "@tauri-apps/**", "idb", "pdf-lib", "pdfjs-dist", "sql.js", "sql.js/**"], "message": "src/core is pure TypeScript: no React, Tauri or storage libraries (AGENTS.md)." },
+                  { "group": ["**/ui/**", "**/render/**", "**/storage/**", "**/platform/**", "**/import/**", "**/exchange/**", "**/i18n/**", "**/pdf/**", "**/vendor/**"], "message": "src/core must not import from the other layers (AGENTS.md)." }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      // src/render imports only from src/core and src/i18n types.
+      "includes": ["src/render/**/*.ts"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  { "group": ["react", "react-dom", "react/**", "react-dom/**", "@tauri-apps/**", "idb", "pdf-lib", "pdfjs-dist", "sql.js", "sql.js/**"], "message": "src/render builds Scenes: no React, Tauri, storage or PDF libraries (AGENTS.md)." },
+                  { "group": ["**/ui/**", "**/storage/**", "**/platform/**", "**/import/**", "**/exchange/**", "**/pdf/**", "**/vendor/**"], "message": "src/render imports only from src/core and src/i18n types (AGENTS.md)." }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      // src/pdf imports only from src/render (and pdf-lib).
+      "includes": ["src/pdf/**/*.ts"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  { "group": ["react", "react-dom", "react/**", "react-dom/**", "@tauri-apps/**", "idb", "pdfjs-dist", "sql.js", "sql.js/**"], "message": "src/pdf turns Scenes into PDF: no React, Tauri or storage libraries (AGENTS.md)." },
+                  { "group": ["**/core/**", "**/ui/**", "**/storage/**", "**/platform/**", "**/import/**", "**/exchange/**", "**/i18n/**", "**/vendor/**"], "message": "src/pdf imports only from src/render (AGENTS.md)." }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      // Tests may cross layers (for example the board test renders the PDF).
+      "includes": ["src/**/*.test.ts", "src/**/*.test.tsx"],
+      "linter": { "rules": { "style": { "noRestrictedImports": "off" } } }
+    }
+  ]
+}

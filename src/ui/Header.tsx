@@ -61,6 +61,7 @@ export function Header({ section, onSelect }: { section: Section; onSelect: (sec
     setCount(fitCount(widths, available, navGap, moreWidth, 0));
   }, []);
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: labels and text size are triggers: the layout is measured again when they change
   useLayoutEffect(() => { recompute(); }, [recompute, labels, settings.textSize]);
   useEffect(() => {
     const barEl = bar.current;

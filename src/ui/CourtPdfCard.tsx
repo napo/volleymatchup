@@ -31,8 +31,7 @@ export function CourtPdfCard() {
     ownName: own.team?.name ?? null,
     oppName: opp.team?.name ?? null,
     sidesOf: (a: Parameters<typeof sidesOf>[1], b: Parameters<typeof sidesOf>[2]) => sidesOf(roster, a, b),
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }), [settings.wheel, t, format, roster.teams, roster.lineups, roster.pick]);
+  }), [settings.wheel, settings.language, t, format, roster, own.team?.name, opp.team?.name]);
 
   const pdf = async () => {
     setState('working');

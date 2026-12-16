@@ -1,6 +1,6 @@
 // SPDX-FileCopyrightText: 2026 Maurizio Napolitano <maurizio.napolitano@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { rotationIndexFromSetterPosition, setterPositionOfRotation, type CourtPos, type RotationIndex } from '../core/rotation/types';
 import type { MatchupRotationsData, ExchangeIssue } from '../core/stats/exchange';
 import { estimateStarts, hasStats, referenceCpOf, teamStatsFromData, type Reliability, type StartRow, type TeamStats } from '../core/stats/profile';
@@ -190,9 +190,9 @@ export function StatsView() {
     setSource('json'); setOther(null);
     if (r.ok) { setPreview(r.data); setIssues([]); } else { setPreview(null); setIssues(r.issues); }
   };
-  const statsOf = (id: string): TeamStats | null => (stats[id] ? teamStatsFromData(stats[id]!.data) : null);
-  const A = useMemo(() => statsOf(roster.pick.ownTeamId), [stats, roster.pick.ownTeamId]); // eslint-disable-line react-hooks/exhaustive-deps
-  const B = useMemo(() => statsOf(roster.pick.oppTeamId), [stats, roster.pick.oppTeamId]); // eslint-disable-line react-hooks/exhaustive-deps
+  const statsOf = useCallback((id: string): TeamStats | null => (stats[id] ? teamStatsFromData(stats[id]!.data) : null), [stats]);
+  const A = useMemo(() => statsOf(roster.pick.ownTeamId), [statsOf, roster.pick.ownTeamId]);
+  const B = useMemo(() => statsOf(roster.pick.oppTeamId), [statsOf, roster.pick.oppTeamId]);
   const rows = useMemo(() => {
     if (!hasStats(A) || !hasStats(B)) return null;
     const opp = oppStart === '' ? null : (rotationIndexFromSetterPosition(oppStart) as RotationIndex);

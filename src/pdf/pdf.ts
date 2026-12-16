@@ -4,7 +4,7 @@
 // Scene -> PDF, vector only (pdf-lib). One page for each Scene, page size = Scene size in mm.
 // Text uses the standard Helvetica of the PDF format (WinAnsi: Italian and English are covered).
 
-import { PDFDocument, PDFFont, PDFPage, StandardFonts, degrees, rgb } from 'pdf-lib';
+import { PDFDocument, StandardFonts, degrees, rgb, type PDFFont, type PDFPage } from 'pdf-lib';
 import { transformPath } from '../render/scene';
 import type { Node, Scene, Style } from '../render/scene';
 

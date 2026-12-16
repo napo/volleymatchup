@@ -15,6 +15,7 @@
     "build": "tsc --noEmit -p tsconfig.json && vite build",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit -p tsconfig.json",
+    "lint": "biome lint . && node scripts/check-emdash.mjs",
     "test": "vitest run",
     "test:watch": "vitest",
     "wheel:pdf": "tsx scripts/build-wheel-assets.ts",
@@ -44,6 +45,7 @@
     "sql.js": "^1.17.0"
   },
   "devDependencies": {
+    "@biomejs/biome": "^2.6.11",
     "@tauri-apps/cli": "2.11.5",
     "@testing-library/react": "^16.3.0",
     "@types/node": "^22.0.0",

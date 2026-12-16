@@ -63,10 +63,10 @@ export function LineupsView() {
   const active = candidates.find((s) => s.id === activeSchemeId) ?? null;
   const draftKey = `${ownChoice.view}|${ownChoice.context ?? ''}|${sa}|${aServes}`;
   const draftLayout = editing && draft?.key === draftKey ? draft.layout : null;
+  // biome-ignore lint/correctness/useExhaustiveDependencies: own and opp are rebuilt on every render, so the memo keys on their fields instead
   const built = useMemo(() => buildCourt({
     moment, aServes, own, opp: showOpp ? opp : null, orientation, liberoOn, captions, pairsOn, selection, custom: active, draft: draftLayout,
     labels: { ownName: t('courtOwnName'), oppName: t('courtOppName'), tag: (n) => t('inRotation', { n }), action: actionLabel, roleCode, title: t('courtTitle'), description: t('courtDescription') },
-  // eslint-disable-next-line react-hooks/exhaustive-deps
   }), [moment, aServes, own.team, own.lineup, own.setterPosition, opp.team, opp.lineup, opp.setterPosition, showOpp, orientation, liberoOn, captions, pairsOn, selection, active, draftLayout, t]);
   const resolvedOwn = resolveScheme({ ...ownChoice, custom: active }, sa);
 
