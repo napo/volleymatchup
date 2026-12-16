@@ -9,7 +9,7 @@
  *   the notice opens the APK download in the system browser.
  * Only the version is requested from GitHub: no match data leaves the device.
  */
-import { RELEASES_API } from '../config';
+import { RELEASES_API, RELEASES_URL, externalUrl } from '../config';
 
 const SETTING = 'matchup.update-checks';
 
@@ -48,9 +48,10 @@ export interface Release {
 export function mobileDownload(release: Release, platform: 'android' | 'ios'): string {
   if (platform === 'android') {
     const apk = release.assets?.find((a) => /android-universal\.apk$/.test(a.name));
-    if (apk) return apk.browser_download_url;
+    const url = apk ? externalUrl(apk.browser_download_url) : null;
+    if (url) return url;
   }
-  return release.html_url;
+  return externalUrl(release.html_url) ?? RELEASES_URL; // only http(s) links are ever opened
 }
 
 export function updateChecksEnabled(): boolean {
@@ -114,6 +115,8 @@ export async function installUpdate(info: Extract<UpdateInfo, { kind: 'desktop' 
 
 /** Installed apps: open a URL in the system browser. */
 export async function openInSystemBrowser(url: string) {
+  const safe = externalUrl(url);
+  if (!safe) return; // only http(s) links are ever opened
   const { openUrl } = await import('@tauri-apps/plugin-opener');
-  await openUrl(url);
+  await openUrl(safe);
 }

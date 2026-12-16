@@ -5,6 +5,7 @@
  * The packages of the latest GitHub release, read from the GitHub API when the FAQ answer is opened: nothing is listed by hand,
  * so the list follows each new release. Only the version and the file names are requested.
  */
+import { externalUrl } from '../config';
 import { fetchLatestRelease, type Release } from './updates';
 
 export type PlatformNote = 'installer' | 'disk' | 'linux' | 'apk';
@@ -33,10 +34,12 @@ export function groupDownloads(release: Release): DownloadGroup[] {
   for (const asset of release.assets ?? []) {
     const index = RULES.findIndex((rule) => rule.test.test(asset.name));
     if (index < 0) continue;
+    const url = externalUrl(asset.browser_download_url);
+    if (!url) continue; // only http(s) links are ever shown
     const rule = RULES[index]!;
     let group = groups.find((g) => g.platform === rule.platform);
     if (!group) groups.push((group = { platform: rule.platform, note: rule.note, order: index, files: [] }));
-    group.files.push({ name: asset.name, label: rule.label(asset.name), url: asset.browser_download_url, order: index });
+    group.files.push({ name: asset.name, label: rule.label(asset.name), url, order: index });
   }
   groups.sort((a, b) => a.order - b.order);
   return groups.map(({ platform, note, files }) => ({ platform, note, files: files.sort((a, b) => a.order - b.order || a.name.localeCompare(b.name)).map(({ name, label, url }) => ({ name, label, url })) }));

@@ -14,6 +14,7 @@ export default defineConfig({
   test: {
     include: ['src/**/*.test.ts', 'src/**/*.test.tsx', 'scripts/**/*.test.ts'],
     globals: true,
+    setupFiles: ['./src/test-setup.ts'],
     environment: 'node',
     testTimeout: 30000,
   },

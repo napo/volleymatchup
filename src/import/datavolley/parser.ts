@@ -12,7 +12,6 @@ import type {
   ParseDataVolleyOptions,
   ParsedDataVolleyAction,
   ParsedDataVolleyCodeDefinition,
-  ParsedDataVolleyLineupSnapshot,
   ParsedDataVolleyMatch,
   ParsedDataVolleyMetadata,
   ParsedDataVolleyPlayer,
@@ -891,14 +890,3 @@ export function parseDataVolleyFile(
   };
 }
 
-export function getOppositeDataVolleyTeamMarker(marker: DataVolleyTeamMarker): DataVolleyTeamMarker {
-  return marker === '*' ? 'a' : '*';
-}
-
-export function getOppositeTeamSide(side: TeamSide): TeamSide {
-  return side === 'home' ? 'away' : 'home';
-}
-
-export function getLineupForSide(lineup: ParsedDataVolleyLineupSnapshot, side: TeamSide): number[] {
-  return side === 'home' ? lineup.home : lineup.away;
-}

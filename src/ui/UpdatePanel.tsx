@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Maurizio Napolitano <maurizio.napolitano@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { useState } from 'react';
-import { APP_VERSION, RELEASES_URL } from '../config';
+import { APP_VERSION, RELEASES_URL, externalUrl } from '../config';
 import { checkForUpdate, installUpdate, isTauriApp, mobilePlatform, openInSystemBrowser, setUpdateChecksEnabled, updateChecksEnabled, type UpdateInfo } from '../platform/updates';
 import { useApp } from './app-state';
 
@@ -27,7 +27,7 @@ export function UpdatePanel() {
     setState({ kind: 'installing', progress: null });
     try { await installUpdate(info, (progress) => setState({ kind: 'installing', progress })); } catch { setState({ kind: 'error' }); }
   };
-  const open = (url: string): void => { if (app) void openInSystemBrowser(url); else window.open(url, '_blank', 'noopener,noreferrer'); };
+  const open = (url: string): void => { const safe = externalUrl(url); if (!safe) return; if (app) void openInSystemBrowser(safe); else window.open(safe, '_blank', 'noopener,noreferrer'); };
 
   return (
     <div data-view="updates">

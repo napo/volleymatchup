@@ -25,7 +25,9 @@
     "tauri": "tauri",
     "desktop:dev": "tauri dev",
     "desktop:build": "tauri build",
-    "android:build": "tauri android build"
+    "android:build": "tauri android build",
+    "gen:social": "tsx scripts/gen-social.ts",
+    "sync:referto": "node scripts/sync-referto.mjs"
   },
   "dependencies": {
     "@tauri-apps/api": "~2.11.0",
