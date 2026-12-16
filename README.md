@@ -15,14 +15,20 @@ Italiano: MatchUp è un'applicazione autonoma e offline per studiare le rotazion
 
 ## Status
 
-Phase 1 (wheel) is implemented and tested. The next phases are in [docs/roadmap.md](docs/roadmap.md).
+Version 0.3.0. Roadmap phases 1 to 5 are complete (wheel, teams and lineups,
+tactics, statistics, coach preferences); phase 6 (distribution) is in progress.
+See [docs/roadmap.md](docs/roadmap.md) and [CHANGELOG.md](CHANGELOG.md).
 
 | Available now | Not yet |
 |---|---|
-| Matchup wheel: two hexagons, S/R slices, setter position, ATT2 / ATT3, the 12 phases at once | Teams, players, formations, court drawing |
-| The four ATT2 / ATT3 combinations counted over the 12 phases, and the tactics on the main page (athlete in front of one or more opponents, structure, serve, start) marked on the wheel | Tactical intentions, recommendations |
-| "Build your own MatchUp board": two-page A4 vector PDF with assembly instructions, colour / colour-blind / black and white, editable SVG | Statistics, import from Referto Volley |
-| Italian and English, light / dark / high contrast, text size, offline, settings saved on the device | Auto-update, PWA install, Android / iOS builds |
+| Matchup wheel: two hexagons, S/R slices, setter position, ATT2 / ATT3, the 12 phases at once | iOS build |
+| Teams, players, lineups and the court in the five moments of the rally, with standard and custom schemes and position faults | 6-2 system (the model already carries it) |
+| Tactics: requests (matchup, setter at the net, ATT2 / ATT3 structure, server, start), an advisor, conflict checks and an explanation of every candidate start | Tutorial |
+| Statistics: import from Referto Volley (scoresheet PDF and .zrv), Data Volley and Tiebreak Tech files, JSON, share string/URL and manual entry; an archive of matches per team, with trends and uncertainty | |
+| Combined criteria (requests, data, compromise, worst case) and coach history and preferences, kept on the device | |
+| "Build your own MatchUp board": two-page A4 vector PDF with assembly instructions, colour / colour-blind / black and white, editable SVG; courts booklet PDF | |
+| Italian and English, light / dark / high contrast, text size, offline (PWA), settings and data saved on the device | |
+| Native apps for Windows, macOS, Linux and Android (Tauri 2), with signed desktop updates; web version at https://matchup.volleyserve.it | |
 
 ## Run
 
@@ -34,11 +40,11 @@ npm run build
 npm run wheel:pdf -- dist-assets   # the standard printable board (PDF and SVG)
 ```
 
-Native apps (Tauri 2) are prepared in `src-tauri/` and described in [docs/builds.md](docs/builds.md). They have not been built yet.
+Native apps (Tauri 2) live in `src-tauri/` and are described in [docs/builds.md](docs/builds.md); the packages of the latest release are on the [releases page](https://github.com/napo/volleymatchup/releases). The original graphic sources (logo and board drawings) are in `raw_data/`; the scoresheet parser copied from analisirefertogara is in `src/vendor/referto/` and is never edited here (see [docs/credits.md](docs/credits.md)).
 
 ## Documentation
 
-[Architecture](docs/architecture.md) - [Matchup model](docs/matchup-model.md) - [Mazzanti method](docs/mazzanti-method.md) - [Analog wheel](docs/analog-wheel.md) - [Colours](docs/colors.md) - [Statistical engine](docs/statistical-engine.md) - [Coach preferences](docs/coach-preferences.md) - [Data exchange](docs/data-exchange.md) - [Builds](docs/builds.md) - [Roadmap](docs/roadmap.md) - [Credits](docs/credits.md) - [Reuse analysis](docs/reuse-analysis.md)
+[Architecture](docs/architecture.md) - [Matchup model](docs/matchup-model.md) - [Mazzanti method](docs/mazzanti-method.md) - [Analog wheel](docs/analog-wheel.md) - [Colours](docs/colors.md) - [Tactical engine](docs/tactical-engine.md) - [Statistical engine](docs/statistical-engine.md) - [Coach preferences](docs/coach-preferences.md) - [Data exchange](docs/data-exchange.md) - [Builds](docs/builds.md) - [Roadmap](docs/roadmap.md) - [Credits](docs/credits.md) - [Reuse analysis](docs/reuse-analysis.md)
 
 ## Credits and licence
 

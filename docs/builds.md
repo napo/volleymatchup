@@ -5,7 +5,7 @@ SPDX-License-Identifier: CC-BY-4.0
 
 # Builds and releases
 
-Modelled on VolleyReportXLS (`docs/builds.md`, `.github/workflows/`). Status: only the web build and CI exist and are verified. The native builds, the PWA and the updater are prepared but **not built or tested yet** (Phase 6).
+Modelled on VolleyReportXLS (`docs/builds.md`, `.github/workflows/`). Status: the web version, the PWA and the native packages are built by the workflows below and published on version tags (latest: v0.3.0). Distribution is roadmap phase 6, still in progress: see "Still to do" at the end.
 
 ## Identity
 
@@ -23,7 +23,7 @@ One source, `package.json`. `npm run release:version -- <patch|minor|major|X.Y.Z
 - `build-apps.yml` (a `v*` tag, or by hand from Actions, then nothing is published and the packages stay as artifacts): Windows (NSIS, MSI), Linux (AppImage, deb, rpm), Android (universal APK, debug unless the signing secrets exist). macOS is a job of its own (`desktop-macos`): one universal app for Apple Silicon and Intel (app, dmg, ad hoc signature) built on an arm64 runner with the two Rust targets, with a 60 minute limit. The Intel pool (`macos-13`) is retired by GitHub and a job asking for it stayed queued, and the arm64 pool was scarce, so the release of Windows, Linux and Android does not wait for macOS: when the macOS job ends well, `release-macos` adds the dmg and the updater archive to the release and writes `latest.json` again with the macOS entries; when it fails or finds no runner, the release stays without macOS and the job can be run again from Actions. On a tag it also publishes a GitHub Release with the packages, the standard board (PDF and SVG, in Italian and English, generated from the wheel drawing by `npm run wheel:pdf`) and the notes in `docs/releases/vX.Y.Z.md` if present, plus GitHub's own summary.
 - `deploy-pages.yml` (a `v*` tag, or by hand): builds the web version (base `/`) and publishes it on GitHub Pages at https://matchup.volleyserve.it (`public/CNAME`).
 
-None of the three native builds has been run yet: the first run will show what needs fixing. iOS is not built (not a blocking requirement of the first release).
+iOS is not built (not a blocking requirement of the first release).
 
 ## To publish the site (custom domain)
 
@@ -58,7 +58,6 @@ The workflows check that the tag matches the version in `package.json`, `tauri.c
 
 ## Still to do (Phase 6)
 
-- PWA: service worker with a versioned cache and a "new version available" notice.
 - Tutorial and a fuller Information page.
 
 ## PWA and offline cache
