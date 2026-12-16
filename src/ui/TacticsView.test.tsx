@@ -35,6 +35,10 @@ describe('tactics section', () => {
     await go('Tattica');
     expect(screen.getByRole('heading', { name: 'Quale tattica vuoi adottare?' })).toBeTruthy();
     expect(screen.getByText(/Nessun dato statistico/)).toBeTruthy();
+    expect(screen.getByText(/Se non fai nessuna scelta, non succede nulla/)).toBeTruthy();
+    const performance = document.querySelector('[data-tactics-performance]') as HTMLElement;
+    expect(performance.textContent).toBe('Performance di rotazioni');
+    expect(performance.title).toBe('Richiede dati come referto gara o scoutizzazione');
     tab('Confronto');
     expect(rows()).toHaveLength(12);
     expect(rows()[0]!.textContent).toContain('n.d.');

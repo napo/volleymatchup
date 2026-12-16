@@ -93,6 +93,13 @@ export function TacticsView() {
       <section className="card">
         <h2>{t('tacticsTitle')}</h2>
         <p>{t('tacticsIntro')}</p>
+        <p data-tactics-no-choice="true">{t('tacticsNoChoice')}</p>
+        <ul className="tactics-choices">
+          <li>{t('tacticsChoiceRequests')}{state.intents.length ? ` (${state.intents.length})` : ''}</li>
+          <li>
+            <span data-tactics-performance="true" title={t('tacticsPerformanceNeeds')} tabIndex={0} aria-label={`${t('tacticsChoicePerformance')}: ${t('tacticsPerformanceNeeds')}`}>{t('tacticsChoicePerformance')}</span>
+          </li>
+        </ul>
         <p className="muted">{canWeigh ? (weighByVisits ? t('phaseWeightedNote') : t('phaseEqualNote')) : t('tacticsNoStats')}</p>
         {!canWeigh && (
           <div className="muted" data-tactics-stats-hint="true">
