@@ -53,7 +53,7 @@ describe('lineups and court', () => {
     await waitFor(() => expect(court().textContent).toContain('10'));
     expect(court().textContent).toContain('Fogliati');
     expect(court().textContent).toContain('14'); // the opposing setter, Scarrone
-    expect((screen.getByLabelText('Nostra squadra') as HTMLSelectElement).selectedOptions[0]!.textContent).toBe('Hollywood Blockers');
+    expect((screen.getByLabelText('Mia squadra') as HTMLSelectElement).selectedOptions[0]!.textContent).toBe('Hollywood Blockers');
     expect((screen.getByLabelText('Squadra avversaria') as HTMLSelectElement).selectedOptions[0]!.textContent).toBe('Melodic Spikers');
     expect(screen.getByText(/Schema standard/)).toBeTruthy();
     expect(screen.getByText(/FIVB 2025-2028/)).toBeTruthy();
