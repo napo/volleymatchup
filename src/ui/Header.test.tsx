@@ -20,6 +20,7 @@ const chooseLanguage = async (name: string) => {
 // Sections other than wheel, teams and lineups load lazily.
 const openSection = async (name: string) => {
   fireEvent.click(await screen.findByRole('button', { name }));
+  await waitFor(() => expect(screen.getByRole('button', { name }).getAttribute('aria-current')).toBe('page'));
   await waitFor(() => expect(document.querySelector('[data-loading-section]')).toBeNull());
 };
 

@@ -26,7 +26,11 @@ export function HistoryView() {
   const [tab, setTab] = useState<'history' | 'prefs'>('history');
 
   const startText = (s: StartKey): string => t('startText', { n: setterPositionOfRotation(s.ra0), who: s.aServesFirst ? t('firstOwn') : t('firstOpp') });
-  const criterionLabel = (c: string): string => (['tactics', 'stats', 'compromise', 'robust', 'personal'].includes(c) ? t(`cr.c.${c}` as MessageKey) : c);
+  const criterionLabel = (c: string): string => {
+    const keys: Record<string, MessageKey> = { tactics: 'cr.c.tactics', stats: 'cr.c.stats', compromise: 'cr.c.compromise', robust: 'cr.c.robust', personal: 'cr.c.personal' };
+    const key = keys[c];
+    return key ? t(key) : c;
+  };
   const pct = (v: number | null): string => (v === null ? '-' : `${Math.round(v * 100)}%`);
   const when = (iso: string): string => { const d = new Date(iso); return Number.isNaN(d.getTime()) ? iso : d.toLocaleString(settings.language); };
   const habitOf = (id: (typeof HABITS)[number]['id']): Habit => c.inferred[id];
@@ -97,7 +101,7 @@ export function HistoryView() {
                   </label>
                   <label>{t('coach.f.outcome')}
                     <select value={d.outcome} onChange={(e) => c.patchDecision(d.id, { outcome: e.target.value as Outcome })}>
-                      {(['unknown', 'won', 'lost'] as const).map((o) => <option key={o} value={o}>{t(`coach.outcome.${o}` as MessageKey)}</option>)}
+                      {(['unknown', 'won', 'lost'] as const).map((o) => <option key={o} value={o}>{t(`coach.outcome.${o}`)}</option>)}
                     </select>
                   </label>
                   <button type="button" onClick={() => c.removeDecision(d.id)}>{t('coach.hist.delete')}</button>
@@ -122,7 +126,7 @@ export function HistoryView() {
         <h3>{t('coach.declared.title')}</h3>
         <div className="controls">
           {(['tactics', 'stats'] as const).map((k) => (
-            <label key={k}>{t(`coach.declared.${k}` as MessageKey)}
+            <label key={k}>{t(`coach.declared.${k}`)}
               <select value={c.profile.declared[k] === undefined ? '' : String(c.profile.declared[k])}
                 onChange={(e) => { const next = { ...c.profile.declared }; if (e.target.value === '') delete next[k]; else next[k] = Number(e.target.value); c.patchProfile({ declared: next }); }}>
                 <option value="">{t('coach.declared.unset')}</option>
@@ -144,10 +148,10 @@ export function HistoryView() {
                 const fixed = fixable ? c.profile.overrides[fixable] : undefined;
                 return (
                   <tr key={id} data-habit={id}>
-                    <th scope="row">{t(`coach.habit.${id}` as MessageKey)}</th>
-                    <td>{pct(h.share)}</td><td>{h.n}</td><td>{t(`coach.rel.${h.reliability}` as MessageKey)}</td>
+                    <th scope="row">{t(`coach.habit.${id}`)}</th>
+                    <td>{pct(h.share)}</td><td>{h.n}</td><td>{t(`coach.rel.${h.reliability}`)}</td>
                     <td>{fixable ? (
-                      <select aria-label={`${t('coach.col.fix')}: ${t(`coach.habit.${id}` as MessageKey)}`} value={fixed === undefined ? '' : String(fixed)}
+                      <select aria-label={`${t('coach.col.fix')}: ${t(`coach.habit.${id}`)}`} value={fixed === undefined ? '' : String(fixed)}
                         onChange={(e) => { const next = { ...c.profile.overrides }; if (e.target.value === '') delete next[fixable]; else next[fixable] = Number(e.target.value); c.patchProfile({ overrides: next }); }}>
                         <option value="">{t('coach.fix.none')}</option>
                         {SHARES.map((v) => <option key={v} value={v}>{pct(v)}</option>)}

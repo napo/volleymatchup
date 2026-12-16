@@ -13,7 +13,9 @@ afterEach(async () => { cleanup(); await closeDatabase(); indexedDB.deleteDataba
 
 const go = async (name: string) => {
   fireEvent.click(await screen.findByRole('button', { name }));
-  // Sections other than wheel, teams and lineups load lazily.
+  // Navigation goes through the hash and sections other than wheel, teams and
+  // lineups load lazily: wait until the section is current and loaded.
+  await waitFor(() => expect(screen.getByRole('button', { name }).getAttribute('aria-current')).toBe('page'));
   await waitFor(() => expect(document.querySelector('[data-loading-section]')).toBeNull());
 };
 const tab = (name: string) => fireEvent.click(screen.getByRole('tab', { name: new RegExp(`^${name}`) }));

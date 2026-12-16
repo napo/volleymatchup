@@ -7,7 +7,7 @@
 
 import { isIsoDate, isSameMatch, normName, playedOnOf, type MatchRecord, type MatchSource } from '../core/stats/archive';
 import { validateRotationsData, type MatchupRotationsData } from '../core/stats/exchange';
-import { openDatabase, readSetting, writeSetting } from './db';
+import { notifyStorageError, openDatabase, readSetting, writeSetting } from './db';
 
 const ALIASES_KEY = 'teamAliases';
 const SOURCES: readonly MatchSource[] = ['dvw', 'tiebreak', 'referto', 'zrv', 'json', 'manual', 'earlier'];
@@ -65,10 +65,10 @@ export async function listMatches(): Promise<MatchRecord[]> {
 }
 
 export async function saveMatch(record: MatchRecord): Promise<boolean> {
-  try { await (await openDatabase()).put('matches', record); return true; } catch { return false; }
+  try { await (await openDatabase()).put('matches', record); return true; } catch { notifyStorageError(); return false; }
 }
 export async function deleteMatch(id: string): Promise<boolean> {
-  try { await (await openDatabase()).delete('matches', id); return true; } catch { return false; }
+  try { await (await openDatabase()).delete('matches', id); return true; } catch { notifyStorageError(); return false; }
 }
 
 /** The archived match that looks like this one (same day, name and counts), if any. */

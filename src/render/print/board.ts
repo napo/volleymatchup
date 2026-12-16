@@ -13,7 +13,7 @@ import { PALETTES } from '../wheel/palette';
 import type { PaletteName, WheelPalette } from '../wheel/palette';
 import { INNER_RADIUS, OUTER_RADIUS, hexagonNode } from '../wheel/scene';
 import { frontRowLabel, sliceKindLabel } from '../wheel/roles-label';
-import type { Translate } from '../../i18n/messages';
+import type { MessageKey, Translate } from '../../i18n/messages';
 
 export const A4 = { width: 210, height: 297 } as const;
 /** Length of the scale bar in mm: the user measures it on the paper to check the print scale. */
@@ -260,11 +260,23 @@ const DRAWINGS: readonly Drawing[] = [
   },
 ];
 
+const STEP_KEYS: ReadonlyArray<{ title: MessageKey; body: MessageKey }> = [
+  { title: 'print.step1', body: 'print.step1.text' },
+  { title: 'print.step2', body: 'print.step2.text' },
+  { title: 'print.step3', body: 'print.step3.text' },
+  { title: 'print.step4', body: 'print.step4.text' },
+  { title: 'print.step5', body: 'print.step5.text' },
+  { title: 'print.step6', body: 'print.step6.text' },
+  { title: 'print.step7', body: 'print.step7.text' },
+  { title: 'print.step8', body: 'print.step8.text' },
+];
+
 function stepPanel(ctx: Ctx, index: number, x: number, y: number, width: number, height: number): Node {
   const { t, palette } = ctx;
   const n = index + 1;
-  const title = t(`print.step${n}` as never);
-  const body = t(`print.step${n}.text` as never);
+  const step = STEP_KEYS[index]!;
+  const title = t(step.title);
+  const body = t(step.body);
   const cx = x + width / 2;
   return group(`Step ${n}`, [
     { kind: 'rect', x, y, width, height, radius: 2, fill: '#FFFFFF', stroke: ctx.bw ? '#999999' : '#BAC2C7', strokeWidth: 0.3 },
@@ -296,7 +308,7 @@ export function buildInnerPage(options: BoardOptions): Scene {
   const mx = 165;
   children.push(group('Materials', [
     { kind: 'text', x: mx, y: 52, text: t('print.materials'), size: 3.4, bold: true, fill: palette.ink },
-    ...['print.mat.sheets', 'print.mat.card', 'print.mat.glue', 'print.mat.cutter'].map((key, i): Node => ({ kind: 'text', x: mx, y: 59 + i * 5, text: t(key as never), size: 3.1, fill: palette.ink })),
+    ...(['print.mat.sheets', 'print.mat.card', 'print.mat.glue', 'print.mat.cutter'] as const).map((key, i): Node => ({ kind: 'text', x: mx, y: 59 + i * 5, text: t(key), size: 3.1, fill: palette.ink })),
     ...L(mx, 80, t('print.mat.fastener'), 18, 3.1, { fill: palette.ink }),
     fastener(mx + 6, 92, false, c.ink, 0.9, ctx.bw),
     fastener(mx + 22, 92, true, c.ink, 0.9, ctx.bw),

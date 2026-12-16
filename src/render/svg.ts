@@ -17,10 +17,10 @@ const attrString = (attrs?: Attrs): string =>
 
 function styleString(style: Style): string {
   const parts: string[] = [];
-  parts.push(`fill="${style.fill ?? 'none'}"`);
+  parts.push(`fill="${escapeXml(style.fill ?? 'none')}"`);
   if (style.fill && style.fillOpacity !== undefined) parts.push(`fill-opacity="${round(style.fillOpacity)}"`);
   if (style.stroke) {
-    parts.push(`stroke="${style.stroke}"`, `stroke-width="${round(style.strokeWidth ?? 0.3)}"`);
+    parts.push(`stroke="${escapeXml(style.stroke)}"`, `stroke-width="${round(style.strokeWidth ?? 0.3)}"`);
     if (style.dash) parts.push(`stroke-dasharray="${round(style.dash[0])} ${round(style.dash[1])}"`);
     parts.push('stroke-linejoin="round"');
   }
@@ -41,7 +41,7 @@ function nodeToSvg(node: Node, indent: string): string {
       return `${indent}<${tag} points="${points}" ${styleString(node)}${attrString(node.attrs)}/>`;
     }
     case 'path':
-      return `${indent}<path d="${node.d}" ${styleString(node)}${attrString(node.attrs)}/>`;
+      return `${indent}<path d="${escapeXml(node.d)}" ${styleString(node)}${attrString(node.attrs)}/>`;
     case 'line':
       return `${indent}<line x1="${round(node.x1)}" y1="${round(node.y1)}" x2="${round(node.x2)}" y2="${round(node.y2)}" ${styleString({ stroke: '#000', ...node })}${attrString(node.attrs)}/>`;
     case 'circle':
@@ -49,7 +49,7 @@ function nodeToSvg(node: Node, indent: string): string {
     case 'rect':
       return `${indent}<rect x="${round(node.x)}" y="${round(node.y)}" width="${round(node.width)}" height="${round(node.height)}"${node.radius ? ` rx="${round(node.radius)}"` : ''} ${styleString(node)}${attrString(node.attrs)}/>`;
     case 'text':
-      return `${indent}<text x="${round(node.x)}" y="${round(node.y)}" font-size="${round(node.size)}" font-weight="${node.bold ? 700 : 400}" text-anchor="${node.anchor ?? 'start'}" fill="${node.fill ?? '#000'}" xml:space="preserve"${attrString(node.attrs)}>${escapeXml(node.text)}</text>`;
+      return `${indent}<text x="${round(node.x)}" y="${round(node.y)}" font-size="${round(node.size)}" font-weight="${node.bold ? 700 : 400}" text-anchor="${node.anchor ?? 'start'}" fill="${escapeXml(node.fill ?? '#000')}" xml:space="preserve"${attrString(node.attrs)}>${escapeXml(node.text)}</text>`;
   }
 }
 

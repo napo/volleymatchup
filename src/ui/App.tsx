@@ -1,13 +1,14 @@
 // SPDX-FileCopyrightText: 2026 Maurizio Napolitano <maurizio.napolitano@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import { Suspense, lazy, useEffect, useState } from 'react';
+import { Suspense, lazy, useCallback, useEffect, useState } from 'react';
 import { APP_VERSION } from '../config';
 import { applyUpdate, registerWorker } from '../platform/pwa';
 import { checkForUpdate, updateChecksEnabled } from '../platform/updates';
 import { AppStateProvider, useApp } from './app-state';
 import { LineupsView } from './LineupsView';
-import { NavContext } from './nav';
+import { NavContext, hashForSection, sectionFromHash } from './nav';
 import type { Section } from './nav';
+import { STORAGE_ERROR_EVENT } from '../storage/db';
 import { Header } from './Header';
 import { CoachProvider } from './coach-state';
 import { RosterProvider } from './roster-state';
@@ -28,9 +29,26 @@ const FaqView = lazy(() => import('./FaqView').then((m) => ({ default: m.FaqView
 
 function Shell() {
   const { t } = useApp();
-  const [section, setSection] = useState<Section>('wheel');
+  // The section lives in the hash (#/stats): deep links and the back button work,
+  // and a reload reopens where the coach was.
+  const [section, setSection] = useState<Section>(() => sectionFromHash(window.location.hash) ?? 'wheel');
   const [newVersion, setNewVersion] = useState<string | null>(null);
   const [waitingWorker, setWaitingWorker] = useState<ServiceWorker | null>(null);
+  const [storageError, setStorageError] = useState(false);
+  const go = useCallback((next: Section) => {
+    setSection(next);
+    if (window.location.hash !== hashForSection(next)) window.location.hash = hashForSection(next);
+  }, []);
+  useEffect(() => {
+    const onHash = () => { const next = sectionFromHash(window.location.hash); if (next) setSection(next); };
+    window.addEventListener('hashchange', onHash);
+    return () => window.removeEventListener('hashchange', onHash);
+  }, []);
+  useEffect(() => {
+    const onError = () => setStorageError(true);
+    window.addEventListener(STORAGE_ERROR_EVENT, onError);
+    return () => window.removeEventListener(STORAGE_ERROR_EVENT, onError);
+  }, []);
   // Web/PWA only, production build: offline worker; a new version waits for the user's choice.
   useEffect(() => {
     if (import.meta.env.PROD) void registerWorker(import.meta.env.BASE_URL, setWaitingWorker).catch(() => undefined);
@@ -43,13 +61,19 @@ function Shell() {
     return () => { cancelled = true; };
   }, []);
   return (
-    <NavContext.Provider value={setSection}>
-      <Header section={section} onSelect={setSection} />
+    <NavContext.Provider value={go}>
+      <Header section={section} onSelect={go} />
       {newVersion && (
         <div className="update-notice" role="status" data-update-notice="true">
           <span>{t('upd.notice', { v: newVersion })}</span>
-          <button type="button" onClick={() => { setSection('info'); setNewVersion(null); }}>{t('upd.details')}</button>
+          <button type="button" onClick={() => { go('info'); setNewVersion(null); }}>{t('upd.details')}</button>
           <button type="button" onClick={() => setNewVersion(null)}>{t('upd.later')}</button>
+        </div>
+      )}
+      {storageError && (
+        <div className="update-notice" role="alert" data-storage-error="true">
+          <span>{t('storageError')}</span>
+          <button type="button" onClick={() => setStorageError(false)}>{t('close')}</button>
         </div>
       )}
       {waitingWorker && (

@@ -34,7 +34,9 @@ afterEach(async () => { cleanup(); await closeDatabase(); indexedDB.deleteDataba
 
 const go = async (name: string) => {
   fireEvent.click(await screen.findByRole('button', { name }));
-  // Sections other than wheel, teams and lineups load lazily.
+  // Navigation goes through the hash and sections other than wheel, teams and
+  // lineups load lazily: wait until the section is current and loaded.
+  await waitFor(() => expect(screen.getByRole('button', { name }).getAttribute('aria-current')).toBe('page'));
   await waitFor(() => expect(document.querySelector('[data-loading-section]')).toBeNull());
 };
 const tab = (name: string) => fireEvent.click(screen.getByRole('tab', { name }));
@@ -309,18 +311,18 @@ describe('archive of matches', () => {
     await openDvw();
     fireEvent.change(screen.getByLabelText('Data della partita (se la conosci)'), { target: { value: '2026-03-01' } });
     clickUse();
-    await waitFor(() => expect(screen.getByRole('status')).toBeTruthy());
+    await waitFor(async () => expect(await listMatches()).toHaveLength(2));
     await openDvw('again.dvw');
     fireEvent.change(screen.getByLabelText('Data della partita (se la conosci)'), { target: { value: '2026-03-01' } });
     clickUse();
-    expect(document.querySelector('[data-view="duplicate"]')?.textContent).toMatch(/già archiviata/);
+    await waitFor(() => expect(document.querySelector('[data-view="duplicate"]')?.textContent).toMatch(/già archiviata/));
     fireEvent.click(screen.getByRole('button', { name: 'Non importare' }));
     expect((await listMatches())).toHaveLength(2);
     await openDvw('third.dvw');
     fireEvent.change(screen.getByLabelText('Data della partita (se la conosci)'), { target: { value: '2026-03-01' } });
     clickUse();
     fireEvent.click(screen.getByRole('button', { name: 'Sostituisci la partita già archiviata' }));
-    await waitFor(() => expect(screen.getByRole('status').textContent).toBe('Archiviato.'));
+    await waitFor(() => expect(document.querySelector('[data-view="duplicate"]')).toBeNull());
     await waitFor(async () => expect((await listMatches())).toHaveLength(2));
   });
 

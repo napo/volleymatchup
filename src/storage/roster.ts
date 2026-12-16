@@ -6,24 +6,31 @@
 
 import type { CustomScheme } from '../core/schemes/schemes';
 import type { Lineup, Team } from '../core/team/team';
-import { openDatabase } from './db';
+import { notifyStorageError, openDatabase } from './db';
 
 async function safe<T>(fallback: T, run: () => Promise<T>): Promise<T> {
   try { return await run(); } catch { return fallback; }
 }
 
+/** A write: like safe, but a failure is told to the interface. */
+async function safeWrite(run: () => Promise<boolean>): Promise<boolean> {
+  const ok = await safe(false, run);
+  if (!ok) notifyStorageError();
+  return ok;
+}
+
 export const listTeams = (): Promise<Team[]> => safe([], async () => (await (await openDatabase()).getAll('teams')).sort((a, b) => a.name.localeCompare(b.name)));
-export const saveTeam = (team: Team): Promise<boolean> => safe(false, async () => { await (await openDatabase()).put('teams', { ...team, updatedAt: new Date().toISOString() }); return true; });
+export const saveTeam = (team: Team): Promise<boolean> => safeWrite(async () => { await (await openDatabase()).put('teams', { ...team, updatedAt: new Date().toISOString() }); return true; });
 
 export const listLineups = (teamId?: string): Promise<Lineup[]> => safe([], async () => {
   const db = await openDatabase();
   return teamId ? db.getAllFromIndex('lineups', 'byTeam', teamId) : db.getAll('lineups');
 });
-export const saveLineup = (lineup: Lineup): Promise<boolean> => safe(false, async () => { await (await openDatabase()).put('lineups', { ...lineup, updatedAt: new Date().toISOString() }); return true; });
-export const deleteLineup = (id: string): Promise<boolean> => safe(false, async () => { await (await openDatabase()).delete('lineups', id); return true; });
+export const saveLineup = (lineup: Lineup): Promise<boolean> => safeWrite(async () => { await (await openDatabase()).put('lineups', { ...lineup, updatedAt: new Date().toISOString() }); return true; });
+export const deleteLineup = (id: string): Promise<boolean> => safeWrite(async () => { await (await openDatabase()).delete('lineups', id); return true; });
 
 export async function deleteTeam(id: string): Promise<boolean> {
-  return safe(false, async () => {
+  return safeWrite(async () => {
     const db = await openDatabase();
     const tx = db.transaction(['teams', 'lineups'], 'readwrite');
     for (const key of await tx.objectStore('lineups').index('byTeam').getAllKeys(id)) await tx.objectStore('lineups').delete(key);
@@ -34,5 +41,5 @@ export async function deleteTeam(id: string): Promise<boolean> {
 }
 
 export const listSchemes = (): Promise<CustomScheme[]> => safe([], async () => (await openDatabase()).getAll('schemes'));
-export const saveScheme = (scheme: CustomScheme): Promise<boolean> => safe(false, async () => { await (await openDatabase()).put('schemes', scheme); return true; });
-export const deleteScheme = (id: string): Promise<boolean> => safe(false, async () => { await (await openDatabase()).delete('schemes', id); return true; });
+export const saveScheme = (scheme: CustomScheme): Promise<boolean> => safeWrite(async () => { await (await openDatabase()).put('schemes', scheme); return true; });
+export const deleteScheme = (id: string): Promise<boolean> => safeWrite(async () => { await (await openDatabase()).delete('schemes', id); return true; });

@@ -12,6 +12,13 @@ import type { CustomScheme } from '../core/schemes/schemes';
 import type { Lineup, Team } from '../core/team/team';
 
 export const DB_NAME = 'volleymatchup';
+
+/** Fired on window when a write to the device fails, so the interface can say so instead of losing work silently. */
+export const STORAGE_ERROR_EVENT = 'matchup:storage-error';
+
+export function notifyStorageError(): void {
+  if (typeof window !== 'undefined') window.dispatchEvent(new Event(STORAGE_ERROR_EVENT));
+}
 export const DB_VERSION = 3;
 
 interface MatchUpDB extends DBSchema {
@@ -58,6 +65,7 @@ export async function writeSetting(key: string, value: unknown): Promise<boolean
     await (await openDatabase()).put('settings', value, key);
     return true;
   } catch {
+    notifyStorageError();
     return false;
   }
 }

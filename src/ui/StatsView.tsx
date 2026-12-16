@@ -1,10 +1,9 @@
 // SPDX-FileCopyrightText: 2026 Maurizio Napolitano <maurizio.napolitano@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { rotationIndexFromSetterPosition, setterPositionOfRotation, type CourtPos, type RotationIndex } from '../core/rotation/types';
+import { setterPositionOfRotation, type CourtPos } from '../core/rotation/types';
 import type { MatchupRotationsData, ExchangeIssue } from '../core/stats/exchange';
-import { estimateStarts, hasStats, referenceCpOf, teamStatsFromData, type Reliability, type StartRow, type TeamStats } from '../core/stats/profile';
-import { setWinUncertainty, type UncertaintyResult } from '../core/stats/uncertainty';
+import { teamStatsFromData, type Reliability, type TeamStats } from '../core/stats/profile';
 import { encodeShareString, readPasted } from '../exchange/share';
 import { compareRosters, readZrv, readZrvPlayers, ZrvError, type ArchivePlayer, type ZrvSide } from '../exchange/zrv';
 import type { TeamSide } from '../import/datavolley/common';
@@ -16,6 +15,7 @@ import { isIsoDate, isSameMatch, normName, playedOnOf, recordsOfTeam, type Match
 import { deleteMatch, listMatches, loadAliases, makeRecord, matchName, saveMatch, teamOfName, unmatchName, type Aliases } from '../storage/matches';
 import { loadPeriod, PERIOD_CHOICES, savePeriod, statsFromRecords, type StatsPeriod } from '../storage/stats';
 import { StatsArchive } from './StatsArchive';
+import { StatsEstimate, type SpreadState } from './StatsEstimate';
 import { useApp } from './app-state';
 import { TeamPicker } from './TeamPicker';
 import { useRoster } from './roster-state';
@@ -81,7 +81,7 @@ export function StatsView() {
   const [oppStart, setOppStart] = useState<'' | CourtPos>('');
   const [first, setFirst] = useState<'both' | 'own' | 'opp'>('both');
   const [chosen, setChosen] = useState<string | null>(null);
-  const [spread, setSpread] = useState<{ key: string; vs: string | null; result: UncertaintyResult } | null>(null);
+  const [spread, setSpread] = useState<SpreadState | null>(null);
   const [computing, setComputing] = useState(false);
 
   useEffect(() => {
@@ -193,27 +193,6 @@ export function StatsView() {
   const statsOf = useCallback((id: string): TeamStats | null => (stats[id] ? teamStatsFromData(stats[id]!.data) : null), [stats]);
   const A = useMemo(() => statsOf(roster.pick.ownTeamId), [statsOf, roster.pick.ownTeamId]);
   const B = useMemo(() => statsOf(roster.pick.oppTeamId), [statsOf, roster.pick.oppTeamId]);
-  const rows = useMemo(() => {
-    if (!hasStats(A) || !hasStats(B)) return null;
-    const opp = oppStart === '' ? null : (rotationIndexFromSetterPosition(oppStart) as RotationIndex);
-    return estimateStarts(A, B, opp, first === 'both' ? 'both' : first === 'own').sort((x, y) => y.setWin - x.setWin);
-  }, [A, B, oppStart, first]);
-  const rowKey = (r: StartRow): string => `${r.ra0}-${r.aServesFirst}`;
-  const selectedRow: StartRow | null = rows ? (rows.find((r) => rowKey(r) === chosen) ?? rows[0] ?? null) : null;
-  const startLabel = (r: StartRow): string => t('startText', { n: setterPositionOfRotation(r.ra0), who: r.aServesFirst ? t('firstOwn') : t('firstOpp') });
-  const runSpread = () => {
-    if (!rows || !selectedRow || !hasStats(A) || !hasStats(B)) return;
-    const top = rows[0]!;
-    const vs = rowKey(top) !== rowKey(selectedRow) ? top : null;
-    setComputing(true);
-    // let the screen show "computing" before the work starts
-    setTimeout(() => {
-      const opp = oppStart === '' ? null : (rotationIndexFromSetterPosition(oppStart) as RotationIndex);
-      const result = setWinUncertainty(A, B, vs ? [selectedRow, vs] : [selectedRow], opp, referenceCpOf(A, B), opp === null ? 100 : 150);
-      setSpread({ key: rowKey(selectedRow), vs: vs ? rowKey(vs) : null, result });
-      setComputing(false);
-    }, 20);
-  };
   const relText = (r: Reliability): string => t(`st.rel.${r}`);
 
   const saved = teamId ? stats[teamId] : undefined;
@@ -476,64 +455,8 @@ export function StatsView() {
       )}
 
       {tab === 'estimate' && (
-        <section className="card" data-view="estimate">
-          <h2>{t('st.estimateTitle')}</h2>
-          {!rows ? <p>{t('st.notEnough')}</p> : (
-            <>
-              <div className="controls">
-                <label>{t('st.oppStart')}
-                  <select value={oppStart} onChange={(e) => setOppStart(e.target.value === '' ? '' : (Number(e.target.value) as CourtPos))}>
-                    <option value="">{t('st.oppUnknown')}</option>
-                    {POSITIONS.map((p) => <option key={p} value={p}>{t('rotation', { n: p })}</option>)}
-                  </select>
-                </label>
-                <label>{t('st.firstServe')}
-                  <select value={first} onChange={(e) => setFirst(e.target.value as typeof first)}>
-                    <option value="both">{t('bothServes')}</option>
-                    <option value="own">{t('firstOwn')}</option>
-                    <option value="opp">{t('firstOpp')}</option>
-                  </select>
-                </label>
-              </div>
-              <p className="muted">{t('st.estimateHelp')}</p>
-              <div className="table-wrap">
-                <table className="starts">
-                  <thead><tr>
-                    <th scope="col">{t('st.start')}</th><th scope="col">{t('st.setWin')}</th><th scope="col">{t('st.worst')}</th><th scope="col">{t('st.best')}</th><th scope="col">{t('st.reliability')}</th><th scope="col">{t('st.minRallies')}</th>
-                  </tr></thead>
-                  <tbody>
-                    {rows.map((r) => (
-                      <tr key={rowKey(r)} className={selectedRow && rowKey(r) === rowKey(selectedRow) ? 'is-selected' : ''}>
-                        <th scope="row"><button type="button" aria-pressed={selectedRow ? rowKey(r) === rowKey(selectedRow) : false} onClick={() => { setChosen(rowKey(r)); setSpread(null); }}>{startLabel(r)}</button></th>
-                        <td>{pct(r.setWin)}</td><td>{pct(r.worst)}</td><td>{pct(r.best)}</td><td>{relText(r.reliability)}</td><td>{r.minRallies}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-              <p className="muted">{t('st.note')}</p>
-              {selectedRow && (
-                <div data-view="uncertainty">
-                  <h3>{t('st.unc.title', { start: startLabel(selectedRow) })}</h3>
-                  <p className="muted">{t('st.unc.help')}</p>
-                  <div className="buttons"><button type="button" disabled={computing} onClick={runSpread}>{computing ? t('st.unc.computing') : t('st.unc.run')}</button></div>
-                  {spread && spread.key === rowKey(selectedRow) && (() => {
-                    const s0 = spread.result.spreads[0]!;
-                    return (
-                      <div role="status">
-                        <p>{t('st.unc.range', { mean: pct(s0.mean), lo: pct(s0.p10), hi: pct(s0.p90), n: spread.result.draws })}</p>
-                        {spread.vs && spread.result.firstBetter !== null && (
-                          <p>{t('st.unc.versus', { share: pct(spread.result.firstBetter), top: startLabel(rows!.find((r) => rowKey(r) === spread.vs)!) })}</p>
-                        )}
-                        <p className="muted">{t('st.unc.limits')}</p>
-                      </div>
-                    );
-                  })()}
-                </div>
-              )}
-            </>
-          )}
-        </section>
+        <StatsEstimate own={A} opp={B} oppStart={oppStart} setOppStart={setOppStart} first={first} setFirst={setFirst}
+          chosen={chosen} setChosen={setChosen} spread={spread} setSpread={setSpread} computing={computing} setComputing={setComputing} />
       )}
     </div>
   );

@@ -20,7 +20,7 @@ export function StructureCounts({ phases, selectedPhase, onSelectPhase }: Props)
       <ul className="clashes">
         {STRUCTURE_CLASHES.map((clash) => {
           const where = phases.filter((p) => p.clash === clash);
-          const name = t(`clash_${clash}` as never);
+          const name = t(`clash_${clash}`);
           const current = where.some((p) => p.index === selectedPhase);
           return (
             <li key={clash} data-clash={clash} data-count={where.length} className={current ? 'is-selected' : undefined}>

@@ -11,6 +11,7 @@ export const it = {
   navInfo: 'Informazioni',
   navLabel: 'Sezioni',
   loadingSection: 'Caricamento della sezione...',
+  storageError: 'Non riesco a salvare sul dispositivo: il lavoro resta in questa pagina, ma alla chiusura potrebbe andare perso.',
   // Wheel
   wheelTitle: 'Rotellina matchup',
   wheelDescription: 'Rotellina: esagono esterno la squadra avversaria, esagono interno la propria. Ogni spicchio è una fase: B battuta, R ricezione, il numero è il posto del palleggiatore.',
@@ -878,6 +879,7 @@ export const en: Messages = {
   navInfo: 'About',
   navLabel: 'Sections',
   loadingSection: 'Loading the section...',
+  storageError: 'Saving on this device failed: your work stays on this page, but it may be lost when you close it.',
   wheelTitle: 'Matchup wheel',
   wheelDescription: 'Wheel: the outer hexagon is the opposing team, the inner one is your own. Each slice is a phase: S serving, R receiving, the number is the setter position.',
   startOwn: 'Our start',
