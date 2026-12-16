@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Maurizio Napolitano <maurizio.napolitano@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import type { Phase } from '../core/clash/phases';
+import { sequenceOf } from '../core/roles';
 import type { Role } from '../core/roles';
 import { setterPositionOfRotation } from '../core/rotation/types';
 import type { Moment, SchemeChoice } from '../core/schemes/schemes';
@@ -95,7 +96,8 @@ export function courtPdfScenes(input: CourtPdfInput): Scene[] {
   const pageOf = (page: number, pages: number) => t('sheets.page', { page, pages });
   if (format === 'portrait') return buildCourtSheets(rows, { heading: t('sheets.heading'), note: t('sheets.note'), pageOf, brand });
   if (format === 'landscape') return buildCourtSheets(rows, { heading: t('sheets.heading'), note: t('sheets.note'), pageOf, rowsPerPage: 2, page: SHEET_LANDSCAPE, brand });
-  const wheel = buildWheelScene({ start: input.start, structureLabel: (s) => t(s === 'ATT2' ? 'att2' : 'att3'), kindLabel: sliceKindLabel(t), rolesLabel: frontRowLabel(t) });
+  const sides = input.sidesOf(1, 1);
+  const wheel = buildWheelScene({ start: input.start, structureLabel: (s) => t(s === 'ATT2' ? 'att2' : 'att3'), kindLabel: sliceKindLabel(t), rolesLabel: (pos, team) => frontRowLabel(t, sequenceOf(team === 'A' ? sides.own.lineup : sides.opp.lineup))(pos) });
   const pages = buildBookletPages(rows, {
     heading: 'MatchUp',
     brand,

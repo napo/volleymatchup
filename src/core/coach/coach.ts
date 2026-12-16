@@ -40,6 +40,9 @@ export interface DecisionRecord {
   ownTeamId: string; ownTeamName: string;
   oppTeamId: string; oppTeamName: string;
   ownLineupId: string; oppLineupId: string;
+  /** Role sequence and playing system of the two lineups, as declared when the choice was made. Absent in older records. */
+  sequences?: { own: string; opp: string };
+  systems?: { own: string; opp: string };
   /** The requests as they were when the analysis was made (plain data, kept as written). */
   intents: unknown[];
   statsAvailable: { own: boolean; opp: boolean };
@@ -204,6 +207,8 @@ export function sanitizeHistory(raw: unknown): DecisionRecord[] {
       id: d.id, profileId: d.profileId, date: str(d.date, 40),
       ownTeamId: str(d.ownTeamId, 80), ownTeamName: str(d.ownTeamName, 120), oppTeamId: str(d.oppTeamId, 80), oppTeamName: str(d.oppTeamName, 120),
       ownLineupId: str(d.ownLineupId, 80), oppLineupId: str(d.oppLineupId, 80),
+      ...(isObj(d.sequences) ? { sequences: { own: str(d.sequences.own, 10), opp: str(d.sequences.opp, 10) } } : {}),
+      ...(isObj(d.systems) ? { systems: { own: str(d.systems.own, 10), opp: str(d.systems.opp, 10) } } : {}),
       intents: Array.isArray(d.intents) ? d.intents.slice(0, 200) : [],
       statsAvailable: { own: sa.own === true, opp: sa.opp === true },
       criterion: str(d.criterion, 40),

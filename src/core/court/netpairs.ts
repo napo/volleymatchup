@@ -6,17 +6,17 @@
 // a front-row outside hitter stands in 4 whatever position he rotated into.
 
 import { courtPositionOfRole, netPositionOfRole, ROTATING_ROLES } from '../roles';
-import type { Role } from '../roles';
+import type { Role, RoleSequence } from '../roles';
 import { NET_POSITIONS, facingNetPosition } from '../rotation/types';
 import type { CourtPos, NetPosition } from '../rotation/types';
 
 export interface NetSlot { net: NetPosition; role: Exclude<Role, 'libero'>; isSetter: boolean }
 
 /** Front-row players of a team at their net positions (4, 3, 2). */
-export function netSlots(setterPosition: CourtPos): NetSlot[] {
+export function netSlots(setterPosition: CourtPos, sequence: RoleSequence = 'PSC'): NetSlot[] {
   const out: NetSlot[] = [];
   for (const role of ROTATING_ROLES) {
-    const p = courtPositionOfRole(role, setterPosition);
+    const p = courtPositionOfRole(role, setterPosition, sequence);
     if (p !== 2 && p !== 3 && p !== 4) continue;
     const net = netPositionOfRole(role);
     if (net) out.push({ net, role, isSetter: role === 'setter' });
@@ -35,9 +35,9 @@ export interface NetPair {
   setterVsHitter: boolean;
 }
 
-export function netPairs(setterPositionA: CourtPos, setterPositionB: CourtPos): NetPair[] {
-  const a = netSlots(setterPositionA);
-  const b = netSlots(setterPositionB);
+export function netPairs(setterPositionA: CourtPos, setterPositionB: CourtPos, sequenceA: RoleSequence = 'PSC', sequenceB: RoleSequence = 'PSC'): NetPair[] {
+  const a = netSlots(setterPositionA, sequenceA);
+  const b = netSlots(setterPositionB, sequenceB);
   return NET_POSITIONS.map((netA) => {
     const netB = facingNetPosition(netA);
     const sa = a.find((s) => s.net === netA)!;

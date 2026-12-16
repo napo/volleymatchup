@@ -1,5 +1,6 @@
 // SPDX-FileCopyrightText: 2026 Maurizio Napolitano <maurizio.napolitano@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later
+import { sequenceOf } from '../core/roles';
 import { useEffect, useMemo, useState } from 'react';
 import { combine, CRITERIA, DEFAULT_CRITERIA_WEIGHTS, ranksOf, sortBy, type CombinedRow, type Criterion } from '../core/combined/combine';
 import { COACH_ENGINE_VERSION, MIN_DECISIONS, sameStart, type DecisionRecord, type StartKey } from '../core/coach/coach';
@@ -57,12 +58,15 @@ export function CriteriaPanel({ candidates, hasIntents, filter, intents = [] }: 
   };
   const save = (chosenRow: CombinedRow): void => {
     const own = roster.teams.find((x) => x.id === roster.pick.ownTeamId), opp = roster.teams.find((x) => x.id === roster.pick.oppTeamId);
+    const ownLineup = roster.lineups.find((x) => x.id === roster.pick.ownLineupId), oppLineup = roster.lineups.find((x) => x.id === roster.pick.oppLineupId);
     const recommended: StartKey | null = rows[0] ? { ra0: rows[0].ra0, aServesFirst: rows[0].aServesFirst } : null;
     const chosen: StartKey = { ra0: chosenRow.ra0, aServesFirst: chosenRow.aServesFirst };
     const record: DecisionRecord = {
       id: makeId(), profileId: coach.profile.id, date: new Date().toISOString(),
       ownTeamId: roster.pick.ownTeamId, ownTeamName: own?.name ?? '', oppTeamId: roster.pick.oppTeamId, oppTeamName: opp?.name ?? '',
       ownLineupId: roster.pick.ownLineupId, oppLineupId: roster.pick.oppLineupId,
+      sequences: { own: sequenceOf(ownLineup), opp: sequenceOf(oppLineup) },
+      systems: { own: ownLineup?.system ?? own?.system ?? '5-1', opp: oppLineup?.system ?? opp?.system ?? '5-1' },
       intents: JSON.parse(JSON.stringify(intents)) as unknown[],
       statsAvailable: { own: hasStats(A), opp: hasStats(B) },
       criterion, weights: { tactics: wT, stats: wS },

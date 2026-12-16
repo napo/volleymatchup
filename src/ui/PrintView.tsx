@@ -8,15 +8,21 @@ import { frontRowLabel, sliceKindLabel } from '../render/wheel/roles-label';
 import { buildWheelScene } from '../render/wheel/scene';
 import type { PaletteName } from '../render/wheel/palette';
 import { useApp } from './app-state';
+import { sequenceOf } from '../core/roles';
+import { sidesOf, useRoster } from './roster-state';
 
 const PALETTE_KEYS = { neutral: 'paletteNeutral', classic: 'paletteClassic', mono: 'paletteMono' } as const;
 
 /** "Costruisci la tua lavagna MatchUp": the printable board, built on the spot from the drawing of the wheel. */
 export function PrintView() {
   const { settings, update, t } = useApp();
+  const roster = useRoster();
   const [bw, setBw] = useState(false);
   const [state, setState] = useState<'idle' | 'working' | 'error'>('idle');
-  const options = useMemo(() => ({ t, palette: settings.palette, blackAndWhite: bw }), [t, settings.palette, bw]);
+  const { own, opp } = sidesOf(roster, null, 1);
+  const sequenceA = sequenceOf(own.lineup);
+  const sequenceB = sequenceOf(opp.lineup);
+  const options = useMemo(() => ({ t, palette: settings.palette, blackAndWhite: bw, sequenceA, sequenceB }), [t, settings.palette, bw, sequenceA, sequenceB]);
   const pages = useMemo(() => buildBoardScenes(options).map((scene) => sceneToSvg(scene, { physicalSize: false })), [options]);
 
   const pdf = async () => {
@@ -50,7 +56,7 @@ export function PrintView() {
         <button type="button" className="primary" onClick={() => void pdf()} disabled={state === 'working'} data-download="pdf">{state === 'working' ? t('printWorking') : t('printPdf')}</button>
         <button type="button" onClick={() => svg('outer-hexagon', sceneToSvg(buildOuterPage(options), { standalone: true }))}>{t('printSvgOuter')}</button>
         <button type="button" onClick={() => svg('inner-hexagon', sceneToSvg(buildInnerPage(options), { standalone: true }))}>{t('printSvgInner')}</button>
-        <button type="button" onClick={() => svg('wheel', sceneToSvg(buildWheelScene({ start: settings.wheel, palette: bw ? 'mono' : settings.palette, structureLabel: (s) => t(s === 'ATT2' ? 'att2' : 'att3'), kindLabel: sliceKindLabel(t), rolesLabel: frontRowLabel(t), title: t('wheelTitle'), description: t('wheelDescription') }), { standalone: true }))}>{t('printSvgWheel')}</button>
+        <button type="button" onClick={() => svg('wheel', sceneToSvg(buildWheelScene({ start: settings.wheel, palette: bw ? 'mono' : settings.palette, structureLabel: (s) => t(s === 'ATT2' ? 'att2' : 'att3'), kindLabel: sliceKindLabel(t), rolesLabel: (pos, team) => frontRowLabel(t, team === 'A' ? sequenceA : sequenceB)(pos), title: t('wheelTitle'), description: t('wheelDescription') }), { standalone: true }))}>{t('printSvgWheel')}</button>
       </div>
       {state === 'error' && <p role="alert" className="error">{t('printError')}</p>}
       <div className="pages">

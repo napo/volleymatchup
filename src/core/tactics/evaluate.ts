@@ -14,7 +14,7 @@ import { netPairs } from '../court/netpairs';
 import { phasesOf } from '../clash/phases';
 import type { MatchupStart, Phase } from '../clash/phases';
 import { ROTATING_ROLES, roleAtPosition } from '../roles';
-import type { Role } from '../roles';
+import type { Role, RoleSequence } from '../roles';
 import { ROTATION_INDEXES, setterPositionOfRotation } from '../rotation/types';
 import type { RotationIndex } from '../rotation/types';
 import type { Intent, MatchupIntent, Weights } from './types';
@@ -25,6 +25,9 @@ export type RoleMap = Partial<Record<Role, string>> | null;
 export interface TacticsContext {
   own: RoleMap;
   opp: RoleMap;
+  /** Role order of each lineup (PSC when absent). */
+  ownSequence?: RoleSequence;
+  oppSequence?: RoleSequence;
   /** Optional weight of each of the 12 phases of a start (expected visits, from the data). Absent: all phases count the same. */
   phaseWeight?: (start: MatchupStart) => readonly number[] | null;
 }
@@ -85,15 +88,15 @@ const maxCache = new Map<string, { serve: number; receive: number }>();
  * The most times a matchup can happen in one start, in the phases where we serve and in the ones where we receive,
  * looking at the first `scopeLength` phases and at every start. Pure geometry, so it is kept.
  */
-export function maxMatchupSeen(mine: Role, theirs: readonly Role[], scopeLength: number): { serve: number; receive: number } {
-  const key = `${mine}|${[...theirs].sort().join(',')}|${scopeLength}`;
+export function maxMatchupSeen(mine: Role, theirs: readonly Role[], scopeLength: number, ownSequence: RoleSequence = 'PSC', oppSequence: RoleSequence = 'PSC'): { serve: number; receive: number } {
+  const key = `${mine}|${[...theirs].sort().join(',')}|${scopeLength}|${ownSequence}|${oppSequence}`;
   const known = maxCache.get(key);
   if (known) return known;
   const best = { serve: 0, receive: 0 };
   for (const aServesFirst of [true, false]) for (const ra0 of ROTATION_INDEXES) for (const rb0 of ROTATION_INDEXES) {
     const seen = { serve: 0, receive: 0 };
     for (const p of phasesOf(ra0, rb0, aServesFirst).slice(0, scopeLength)) {
-      if (netPairs(p.A.setterPosition, p.B.setterPosition).some((pair) => pair.a.role === mine && theirs.includes(pair.b.role))) seen[p.aServes ? 'serve' : 'receive'] += 1;
+      if (netPairs(p.A.setterPosition, p.B.setterPosition, ownSequence, oppSequence).some((pair) => pair.a.role === mine && theirs.includes(pair.b.role))) seen[p.aServes ? 'serve' : 'receive'] += 1;
     }
     best.serve = Math.max(best.serve, seen.serve); best.receive = Math.max(best.receive, seen.receive);
   }
@@ -107,7 +110,7 @@ export function maxCountsOf(intent: MatchupIntent, ctx: TacticsContext, scopeLen
   if ('reason' in mine) return null;
   const theirs: Role[] = [];
   for (const id of intent.theirPlayerIds) { const r = roleOf(ctx.opp, id, 'oppLineupMissing'); if ('reason' in r) return null; theirs.push(r.role); }
-  return maxMatchupSeen(mine.role, theirs, scopeLength);
+  return maxMatchupSeen(mine.role, theirs, scopeLength, ctx.ownSequence, ctx.oppSequence);
 }
 
 /** Measure one intention on one start. */
@@ -135,7 +138,7 @@ export function measureIntent(intent: Intent, start: MatchupStart, phases: reado
       theirs.push(r.role);
     }
     mineRole = mine.role; theirRoles = theirs;
-    holds = (p) => netPairs(p.A.setterPosition, p.B.setterPosition).some((pair) => pair.a.role === mine.role && theirs.includes(pair.b.role));
+    holds = (p) => netPairs(p.A.setterPosition, p.B.setterPosition, ctx.ownSequence, ctx.oppSequence).some((pair) => pair.a.role === mine.role && theirs.includes(pair.b.role));
   } else if (intent.kind === 'structure') {
     holds = (p) => (intent.mine === null || p.A.structure === intent.mine) && (intent.theirs === null || p.B.structure === intent.theirs);
   } else {
@@ -146,7 +149,7 @@ export function measureIntent(intent: Intent, start: MatchupStart, phases: reado
       const serving = intent.side === 'own' ? p.aServes : !p.aServes;
       if (!serving) return false;
       const own = intent.side === 'own' ? p.A : p.B; const other = intent.side === 'own' ? p.B : p.A;
-      return roleAtPosition(1, own.setterPosition) === r.role && (intent.otherRotations.length === 0 || intent.otherRotations.includes(other.setterPosition));
+      return roleAtPosition(1, own.setterPosition, intent.side === 'own' ? ctx.ownSequence : ctx.oppSequence) === r.role && (intent.otherRotations.length === 0 || intent.otherRotations.includes(other.setterPosition));
     };
   }
 
@@ -156,7 +159,7 @@ export function measureIntent(intent: Intent, start: MatchupStart, phases: reado
     // A number of times for the phases where we serve and for the ones where we receive: the closer to what was asked, the better.
     const seen = { serve: scope.filter((p) => p.aServes && hit.includes(p.index)).length, receive: scope.filter((p) => !p.aServes && hit.includes(p.index)).length };
     const asked = (['serve', 'receive'] as const).filter((k) => counts[k] !== null);
-    const target = (k: 'serve' | 'receive'): number => (counts[k] === 'max' ? maxMatchupSeen(mineRole!, theirRoles, scope.length)[k] : (counts[k] as number));
+    const target = (k: 'serve' | 'receive'): number => (counts[k] === 'max' ? maxMatchupSeen(mineRole!, theirRoles, scope.length, ctx.ownSequence, ctx.oppSequence)[k] : (counts[k] as number));
     const exact = asked.every((k) => seen[k] === target(k));
     const closeness = asked.reduce((a, k) => a + Math.max(0, 1 - Math.abs(seen[k] - target(k)) / 3), 0) / asked.length;
     const want = intent.preference === 'want';
@@ -200,7 +203,7 @@ export function matchupBreakdown(intent: Intent, phases: readonly Phase[], ctx: 
   for (const playerId of intent.theirPlayerIds) {
     const r = roleOf(ctx.opp, playerId, 'oppLineupMissing');
     if ('reason' in r) return null;
-    out.push({ playerId, holds: phases.filter((p) => netPairs(p.A.setterPosition, p.B.setterPosition).some((pair) => pair.a.role === mine.role && pair.b.role === r.role)).map((p) => p.index) });
+    out.push({ playerId, holds: phases.filter((p) => netPairs(p.A.setterPosition, p.B.setterPosition, ctx.ownSequence, ctx.oppSequence).some((pair) => pair.a.role === mine.role && pair.b.role === r.role)).map((p) => p.index) });
   }
   return out;
 }

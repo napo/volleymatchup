@@ -75,12 +75,12 @@ export function WheelView() {
     selectedPhase,
     palette: settings.palette,
     structureLabel: (structure) => t(structure === 'ATT2' ? 'att2' : 'att3'),
-    kindLabel: sliceKindLabel(t), lineLabel: (slice) => frontRowLabel(t)(slice.setterPosition),
+    kindLabel: sliceKindLabel(t), lineLabel: (slice, team) => frontRowLabel(t, team === 'A' ? env.ctx.ownSequence : env.ctx.oppSequence)(slice.setterPosition),
     title: t('wheelTitle'),
     description: t('wheelDescription'),
     phaseNumbers: true,
     marks,
-  }), { physicalSize: false }), [start, compact, selectedPhase, settings.palette, t, marks]);
+  }), { physicalSize: false }), [start, compact, selectedPhase, settings.palette, t, marks, env.ctx.ownSequence, env.ctx.oppSequence]);
 
   // The inner hexagon turns to its new place instead of jumping (not with "no animations", nor where the browser cannot animate).
   const lastOffset = useRef<number | null>(null);

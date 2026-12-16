@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Maurizio Napolitano <maurizio.napolitano@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { describe, expect, it } from 'vitest';
-import { ROTATING_ROLES, courtPositionOfRole, roleAtPosition } from '../roles';
+import { ROTATING_ROLES, courtPositionOfRole, frontRowRoles, roleAtPosition, sequenceOf } from '../roles';
 import type { CourtPos } from '../rotation/types';
 import { faultsOfLayout, planOfMoment, resolveScheme, standardLayout } from './schemes';
 import { checkPositionalFaults } from './faults';
@@ -31,6 +31,16 @@ describe('roles', () => {
     expect(roleAtPosition(3, 1)).toBe('middle2');
     expect(roleAtPosition(4, 1)).toBe('opposite');
   });
+  it('PCS starts with setter in 1: C1 in 2, S2 in 3, O in 4, C2 in 5, S1 in 6', () => {
+    expect(POS.map((pos) => roleAtPosition(pos, 1, 'PCS'))).toEqual(['setter', 'middle1', 'outside2', 'opposite', 'middle2', 'outside1']);
+    expect(POS.map((pos) => roleAtPosition(pos, 1, 'PSC'))).toEqual(['setter', 'outside1', 'middle2', 'opposite', 'outside2', 'middle1']);
+    for (const sp of POS) for (const r of ROTATING_ROLES) expect(roleAtPosition(courtPositionOfRole(r, sp, 'PCS'), sp, 'PCS')).toBe(r);
+    expect(frontRowRoles(1, 'PSC')).toEqual(['opposite', 'middle2', 'outside1']);
+    expect(frontRowRoles(1, 'PCS')).toEqual(['opposite', 'outside2', 'middle1']);
+    expect(sequenceOf(null)).toBe('PSC');
+    expect(sequenceOf({})).toBe('PSC');
+    expect(sequenceOf({ sequence: 'PCS' })).toBe('PCS');
+  });
 });
 
 describe('standard schemes', () => {
@@ -42,6 +52,13 @@ describe('standard schemes', () => {
     for (const sp of POS) {
       expect(faultsOfLayout(standardLayout({ view: 'rotation' }, sp), sp)).toEqual([]);
       expect(faultsOfLayout(standardLayout({ view: 'reception' }, sp), sp)).toEqual([]);
+    }
+  });
+  it('PCS standard schemes are free of positional faults too', () => {
+    for (const sp of POS) {
+      expect(faultsOfLayout(standardLayout({ view: 'rotation' }, sp, 'PCS'), sp, 'PCS')).toEqual([]);
+      expect(faultsOfLayout(standardLayout({ view: 'reception' }, sp, 'PCS'), sp, 'PCS')).toEqual([]);
+      expect(Object.keys(standardLayout({ view: 'defense' }, sp, 'PCS'))).toHaveLength(6);
     }
   });
   it('moves the front row to the net positions by role', () => {

@@ -32,13 +32,13 @@ export interface HexagonOptions {
   /** Text of the structure under the code, by structure: "ATT2" / "ATT3". */
   structureLabel: (structure: SliceSpec['structure']) => string;
   /** Replaces the structure text under the code with a text of the slice (for example its front-row roles). */
-  lineLabel?: (slice: SliceSpec) => string;
+  lineLabel?: (slice: SliceSpec, team: 'A' | 'B') => string;
   /** Room for that text, in scene units: a longer text is drawn smaller. */
   lineWidth?: number;
   /** Letter shown for serving and receiving slices (default: the neutral S and R). The code of the slice in the data stays S/R. */
   kindLabel?: (kind: SliceKind) => string;
   /** Front-row roles of a rotation, written under the structure (optional: the mini wheel has none). */
-  rolesLabel?: (setterPosition: SliceSpec['setterPosition']) => string;
+  rolesLabel?: (setterPosition: SliceSpec['setterPosition'], team: 'A' | 'B') => string;
   rolesSize?: number;
   /** Size of the code (B1) and of the structure text in mm. */
   codeSize: number;
@@ -84,14 +84,14 @@ export function hexagonNode(options: HexagonOptions): Node {
     // A drawing too small to be read (the mini wheel of the instructions) has no labels.
     if (options.codeSize > 0) {
       // A long text is made smaller so it stays inside the slice (and off the other hexagon): about 0.6 of its size per character.
-      const lineText = options.lineLabel ? options.lineLabel(slice) : options.structureLabel(slice.structure);
+      const lineText = options.lineLabel ? options.lineLabel(slice, options.team) : options.structureLabel(slice.structure);
       const lineSize = options.lineLabel ? Math.min(options.structureSize, (options.lineWidth ?? Infinity) / (lineText.length * 0.6)) : options.structureSize;
       parts.push(
         { kind: 'text', x: round(tx), y: round(ty + options.codeSize * 0.35), text: `${(options.kindLabel ?? ((k: SliceKind) => k))(slice.kind)}${slice.setterPosition}`, size: options.codeSize, anchor: 'middle', bold: true, fill: palette.ink },
       );
       if (options.structureSize > 0) parts.push({ kind: 'text', x: round(sx), y: round(sy + lineSize * 0.35), text: lineText, size: lineSize, anchor: 'middle', bold: true, fill: palette.muted });
       if (withRoles) {
-        parts.push({ kind: 'text', x: round(rx), y: round(ry), text: options.rolesLabel!(slice.setterPosition), size: rolesSize, anchor: 'middle', fill: palette.muted, attrs: { 'data-front-roles': slice.setterPosition } });
+        parts.push({ kind: 'text', x: round(rx), y: round(ry), text: options.rolesLabel!(slice.setterPosition, options.team), size: rolesSize, anchor: 'middle', fill: palette.muted, attrs: { 'data-front-roles': slice.setterPosition } });
       }
     }
     slices.push(group(`${options.name} ${slice.code}`, parts, attrs));
@@ -112,11 +112,11 @@ export interface WheelSceneOptions {
   palette?: PaletteName;
   structureLabel: (structure: SliceSpec['structure']) => string;
   /** On the screen: the text under the code of each slice, instead of ATT2 / ATT3 (for example the front-row roles "P C1 S2"). */
-  lineLabel?: (slice: SliceSpec) => string;
+  lineLabel?: (slice: SliceSpec, team: 'A' | 'B') => string;
   /** Letter shown for serving and receiving slices (default S and R). */
   kindLabel?: (kind: SliceKind) => string;
   /** Front-row roles under ATT2/ATT3 on every slice, when given. */
-  rolesLabel?: (setterPosition: SliceSpec['setterPosition']) => string;
+  rolesLabel?: (setterPosition: SliceSpec['setterPosition'], team: 'A' | 'B') => string;
   /** Accessible title and description. */
   title?: string;
   description?: string;

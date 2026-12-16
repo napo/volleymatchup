@@ -7,8 +7,8 @@
 // 'attack' and 'block' views move the front row to the net positions 4-3-2 by ROLE.
 
 import type { CourtPos } from '../rotation/types';
-import { ROTATING_ROLES, courtPositionOfRole, netPositionOfRole } from '../roles';
-import type { Role } from '../roles';
+import { ROTATING_ROLES, courtPositionOfRole, netPositionOfRole, roleAtPosition } from '../roles';
+import type { Role, RoleSequence } from '../roles';
 import { STANDARD_DEFENSE_AFTER_RECEPTION, STANDARD_DEFENSE_AFTER_SERVE, STANDARD_RECEPTION } from './standard-data';
 import type { SchemeTable } from './standard-data';
 import { checkPositionalFaults } from './faults';
@@ -30,17 +30,25 @@ const BACK_Y = 70;
 const rowY = (p: CourtPos): number => (p === 2 || p === 3 || p === 4 ? FRONT_Y : BACK_Y);
 const NET_X: Record<2 | 3 | 4, number> = { 4: 14, 3: 50, 2: 86 };
 
-function fromTable(table: SchemeTable, setterPosition: CourtPos): Layout {
+function fromTable(table: SchemeTable, setterPosition: CourtPos, sequence: RoleSequence): Layout {
+  const standard = {} as Record<RotatingRole, Spot>;
+  for (const [role, x, y] of table[setterPosition]) if (role !== 'libero') standard[role] = { x, y };
+  if (sequence === 'PSC') return standard;
+  // The standard tables are drawn for PSC. The shape of a scheme belongs to the rotation
+  // positions, so in PCS each role takes the spot of the role standing in its position in PSC.
   const out = {} as Record<RotatingRole, Spot>;
-  for (const [role, x, y] of table[setterPosition]) if (role !== 'libero') out[role] = { x, y };
+  for (const role of ROTATING_ROLES) {
+    const position = courtPositionOfRole(role, setterPosition, sequence);
+    out[role] = standard[roleAtPosition(position, setterPosition, 'PSC')];
+  }
   return out;
 }
 
 /** Nominal positions: each role on its rotation position. */
-function rotationLayout(setterPosition: CourtPos): Layout {
+function rotationLayout(setterPosition: CourtPos, sequence: RoleSequence): Layout {
   const out = {} as Record<RotatingRole, Spot>;
   for (const role of ROTATING_ROLES) {
-    const p = courtPositionOfRole(role, setterPosition);
+    const p = courtPositionOfRole(role, setterPosition, sequence);
     out[role] = { x: COLUMN_X[p], y: rowY(p) };
   }
   return out;
@@ -50,11 +58,11 @@ function rotationLayout(setterPosition: CourtPos): Layout {
  * Attack and block: the front row goes to the net position of its role (4 outside, 3 middle, 2 opposite or setter);
  * the back row stays on the rotation grid. Block stands closer to the net.
  */
-function netLayout(setterPosition: CourtPos, depth: number): Layout {
-  const base = rotationLayout(setterPosition);
+function netLayout(setterPosition: CourtPos, depth: number, sequence: RoleSequence): Layout {
+  const base = rotationLayout(setterPosition, sequence);
   const out = { ...base } as Record<RotatingRole, Spot>;
   for (const role of ROTATING_ROLES) {
-    const p = courtPositionOfRole(role, setterPosition);
+    const p = courtPositionOfRole(role, setterPosition, sequence);
     const net = rowY(p) === FRONT_Y ? netPositionOfRole(role) : null;
     if (net === 2 || net === 3 || net === 4) out[role] = { x: NET_X[net], y: depth };
   }
@@ -76,31 +84,31 @@ export interface SchemeChoice { view: SchemeView; /** For defence: after serving
 
 export interface ResolvedScheme { layout: Layout; source: SchemeSource; name: string | null }
 
-export function resolveScheme(choice: SchemeChoice, setterPosition: CourtPos): ResolvedScheme {
+export function resolveScheme(choice: SchemeChoice, setterPosition: CourtPos, sequence: RoleSequence = 'PSC'): ResolvedScheme {
   const c = choice.custom;
   if (c && c.view === choice.view && (choice.view !== 'defense' || c.context === choice.context)) {
     const own = c.layouts[setterPosition];
     if (own) return { layout: own, source: 'custom', name: c.name };
   }
-  return { layout: standardLayout(choice, setterPosition), source: 'standard', name: null };
+  return { layout: standardLayout(choice, setterPosition, sequence), source: 'standard', name: null };
 }
 
-export function standardLayout(choice: SchemeChoice, setterPosition: CourtPos): Layout {
+export function standardLayout(choice: SchemeChoice, setterPosition: CourtPos, sequence: RoleSequence = 'PSC'): Layout {
   switch (choice.view) {
-    case 'rotation': return rotationLayout(setterPosition);
-    case 'reception': return fromTable(STANDARD_RECEPTION, setterPosition);
-    case 'attack': return netLayout(setterPosition, 12);
-    case 'block': return netLayout(setterPosition, 6);
-    case 'defense': return fromTable(choice.context === 'afterReception' ? STANDARD_DEFENSE_AFTER_RECEPTION : STANDARD_DEFENSE_AFTER_SERVE, setterPosition);
+    case 'rotation': return rotationLayout(setterPosition, sequence);
+    case 'reception': return fromTable(STANDARD_RECEPTION, setterPosition, sequence);
+    case 'attack': return netLayout(setterPosition, 12, sequence);
+    case 'block': return netLayout(setterPosition, 6, sequence);
+    case 'defense': return fromTable(choice.context === 'afterReception' ? STANDARD_DEFENSE_AFTER_RECEPTION : STANDARD_DEFENSE_AFTER_SERVE, setterPosition, sequence);
   }
 }
 
 /** Faults of a layout (by role), as pairs of ROLES and rotation positions. Only meaningful for reception. */
-export function faultsOfLayout(layout: Layout, setterPosition: CourtPos): Array<PositionalFault & { roleA: RotatingRole; roleB: RotatingRole }> {
+export function faultsOfLayout(layout: Layout, setterPosition: CourtPos, sequence: RoleSequence = 'PSC'): Array<PositionalFault & { roleA: RotatingRole; roleB: RotatingRole }> {
   const byPos: Partial<Record<CourtPos, Spot>> = {};
   const roleAt: Partial<Record<CourtPos, RotatingRole>> = {};
   for (const role of ROTATING_ROLES) {
-    const p = courtPositionOfRole(role, setterPosition);
+    const p = courtPositionOfRole(role, setterPosition, sequence);
     byPos[p] = layout[role];
     roleAt[p] = role;
   }

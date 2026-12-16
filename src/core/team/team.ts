@@ -2,14 +2,15 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //
 // Squad (roster) and lineup (the six used in a set). The roster and the lineup are separate:
-// the same roster gives many lineups. The model is for the 5-1; `system` is already stored so a
-// 6-2 (two setters) can be added later without changing the archive layout.
+// the same roster gives many lineups. The playing system (5-1 or 6-2) is declared on the team
+// and on the lineup; for now it is a label the coach writes, the counts still follow the 5-1.
+// The role sequence (PSC or PCS) belongs to the lineup.
 
 import { ROTATING_ROLES } from '../roles';
-import type { Role } from '../roles';
+import type { Role, RoleSequence } from '../roles';
 import type { CourtPos } from '../rotation/types';
 
-export type PlayingSystem = '5-1';
+export type PlayingSystem = '5-1' | '6-2';
 
 export interface Player {
   /** Stable internal id: never shown, never reused when the jersey number changes. */
@@ -37,6 +38,8 @@ export interface Lineup {
   teamId: string;
   name: string;
   system: PlayingSystem;
+  /** Role order around the court. Absent in lineups saved before sequences existed: PSC. */
+  sequence?: RoleSequence;
   /** Player id by role. The libero is optional. */
   assignment: Partial<Record<Role, string>>;
   /** Setter position (rotation position of the setter) at the start of the set. */
@@ -63,7 +66,7 @@ export function lineupFromRoster(team: Team, name: string): Lineup {
     const p = team.players.find((pl) => pl.role === role);
     if (p) assignment[role] = p.id;
   }
-  return { id: makeId(), teamId: team.id, name, system: team.system, assignment, setterPosition: 1, notes: '', updatedAt: now() };
+  return { id: makeId(), teamId: team.id, name, system: team.system, sequence: 'PSC', assignment, setterPosition: 1, notes: '', updatedAt: now() };
 }
 
 export function duplicateLineup(lineup: Lineup, name: string): Lineup {

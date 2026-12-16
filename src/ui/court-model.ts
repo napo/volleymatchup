@@ -3,8 +3,8 @@
 //
 // Turns a lineup, a scheme layout and the selection into court tokens. Pure: no React, no DOM.
 
-import { courtPositionOfRole, ROTATING_ROLES } from '../core/roles';
-import type { Role } from '../core/roles';
+import { courtPositionOfRole, ROTATING_ROLES, sequenceOf } from '../core/roles';
+import type { Role, RoleSequence } from '../core/roles';
 import { netPairs } from '../core/court/netpairs';
 import type { CourtPos } from '../core/rotation/types';
 import type { Layout, RotatingRole } from '../core/schemes/schemes';
@@ -24,9 +24,9 @@ export function playerOf(model: SideModel, role: Role): Player | null {
 }
 
 /** The middle blocker the libero replaces: the one in the back row (5, 6, 1). Not the server: the libero never serves. */
-export function liberoReplaces(setterPosition: CourtPos, serverAtLine: boolean): RotatingRole | null {
+export function liberoReplaces(setterPosition: CourtPos, serverAtLine: boolean, sequence: RoleSequence = 'PSC'): RotatingRole | null {
   for (const role of ['middle1', 'middle2'] as const) {
-    const p = courtPositionOfRole(role, setterPosition);
+    const p = courtPositionOfRole(role, setterPosition, sequence);
     if ((p === 5 || p === 6 || p === 1) && !(serverAtLine && p === 1)) return role;
   }
   return null;
@@ -38,10 +38,10 @@ export function playerName(model: SideModel, role: Role, roleCode: (r: Role) => 
 }
 
 /** Who faces the selected player at the net, as role keys per side. Empty for a back-row player. */
-export function facingOf(selection: Selection | null, a: CourtPos, b: CourtPos | null): Record<Side, Set<string>> {
+export function facingOf(selection: Selection | null, a: CourtPos, b: CourtPos | null, sequenceA: RoleSequence = 'PSC', sequenceB: RoleSequence = 'PSC'): Record<Side, Set<string>> {
   const out: Record<Side, Set<string>> = { A: new Set(), B: new Set() };
   if (!selection || b === null) return out;
-  for (const pair of netPairs(a, b)) {
+  for (const pair of netPairs(a, b, sequenceA, sequenceB)) {
     if (selection.side === 'A' && pair.a.role === selection.role) out.B.add(pair.b.role);
     if (selection.side === 'B' && pair.b.role === selection.role) out.A.add(pair.a.role);
   }
@@ -65,7 +65,7 @@ export interface TokenArgs {
 
 export function tokensOf(args: TokenArgs): CourtToken[] {
   const { side, model } = args;
-  const replaced = args.liberoOn ? liberoReplaces(model.setterPosition, args.serverAtLine) : null;
+  const replaced = args.liberoOn ? liberoReplaces(model.setterPosition, args.serverAtLine, sequenceOf(model.lineup)) : null;
   return ROTATING_ROLES.map((role) => {
     const isLibero = role === replaced;
     const shown: Role = isLibero ? 'libero' : role;
@@ -78,7 +78,7 @@ export function tokensOf(args: TokenArgs): CourtToken[] {
       ...(caption ? { caption } : {}),
       setter: role === 'setter',
       libero: isLibero,
-      server: args.serverAtLine && courtPositionOfRole(role, model.setterPosition) === 1,
+      server: args.serverAtLine && courtPositionOfRole(role, model.setterPosition, sequenceOf(model.lineup)) === 1,
       paired: args.paired.has(role),
       selected: (args.selection?.side === side && args.selection.role === role) || args.facing.has(role),
       fault: args.faultRoles.has(role),
@@ -126,15 +126,17 @@ export interface CourtBuild {
 export function buildCourt(input: CourtBuildInput): CourtBuild {
   const { own, opp, labels } = input;
   const plan = planOfMoment(input.moment, input.aServes);
-  const rA = resolveScheme({ ...plan.A, custom: input.custom ?? null }, own.setterPosition);
+  const sequenceA = sequenceOf(own.lineup);
+  const sequenceB = sequenceOf(opp?.lineup);
+  const rA = resolveScheme({ ...plan.A, custom: input.custom ?? null }, own.setterPosition, sequenceA);
   const ownLayout = input.draft ?? rA.layout;
-  const layoutB = opp ? resolveScheme({ ...plan.B, custom: null }, opp.setterPosition).layout : null;
-  const faults = plan.A.view === 'reception' ? faultsOfLayout(ownLayout, own.setterPosition) : [];
-  const pairs = opp ? netPairs(own.setterPosition, opp.setterPosition) : [];
+  const layoutB = opp ? resolveScheme({ ...plan.B, custom: null }, opp.setterPosition, sequenceB).layout : null;
+  const faults = plan.A.view === 'reception' ? faultsOfLayout(ownLayout, own.setterPosition, sequenceA) : [];
+  const pairs = opp ? netPairs(own.setterPosition, opp.setterPosition, sequenceA, sequenceB) : [];
   const showPairs = opp !== null && input.pairsOn;
   const pairedA = new Set<string>(showPairs ? pairs.map((p) => p.a.role) : []);
   const pairedB = new Set<string>(showPairs ? pairs.map((p) => p.b.role) : []);
-  const facing = facingOf(input.selection, own.setterPosition, opp ? opp.setterPosition : null);
+  const facing = facingOf(input.selection, own.setterPosition, opp ? opp.setterPosition : null, sequenceA, sequenceB);
   const base = { liberoOn: input.liberoOn, captions: input.captions, roleCode: labels.roleCode, selection: input.selection };
   const courtPairs: CourtPair[] = showPairs && opp
     ? pairs.map((p) => ({ netA: p.netA, netB: p.netB, a: playerTag(own, p.a.role, labels.roleCode), b: playerTag(opp, p.b.role, labels.roleCode) }))

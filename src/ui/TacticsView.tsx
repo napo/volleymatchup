@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { useMemo, useState } from 'react';
 import type { Role } from '../core/roles';
-import { roleAtPosition } from '../core/roles';
+import { roleAtPosition, sequenceOf } from '../core/roles';
 import { rotationIndexFromSetterPosition, setterPositionOfRotation } from '../core/rotation/types';
 import type { CourtPos, RotationIndex } from '../core/rotation/types';
 import { MatchupConflicts } from './MatchupConflicts';
@@ -40,7 +40,7 @@ export function TacticsView() {
   const { canWeigh, weighByVisits, phaseWeight } = useStatsWeighting(state.phaseWeighting);
 
   const { own, opp } = sidesOf(roster, null, 1);
-  const ctx = useMemo(() => ({ own: own.lineup?.assignment ?? null, opp: opp.lineup?.assignment ?? null, ...(phaseWeight ? { phaseWeight } : {}) }), [own.lineup, opp.lineup, phaseWeight]);
+  const ctx = useMemo(() => ({ own: own.lineup?.assignment ?? null, opp: opp.lineup?.assignment ?? null, ownSequence: sequenceOf(own.lineup), oppSequence: sequenceOf(opp.lineup), ...(phaseWeight ? { phaseWeight } : {}) }), [own.lineup, opp.lineup, phaseWeight]);
   const filter: Filter = useMemo(() => ({ oppStart: oppStart === '' ? null : (rotationIndexFromSetterPosition(oppStart) as RotationIndex), firstServe }), [oppStart, firstServe]);
   const candidates = useMemo(() => buildCandidates(state.intents, ctx, filter, state.weights), [state.intents, state.weights, ctx, filter]);
   const compat = useMemo(() => checkCompatibility(state.intents, ctx, filter), [state.intents, ctx, filter]);
@@ -208,7 +208,7 @@ export function TacticsView() {
           <table className="six"><tbody>
             {[[4, 3, 2], [5, 6, 1]].map((row, r) => (
               <tr key={r}>{row.map((pos) => {
-                const role: Role = roleAtPosition(pos as CourtPos, setterPositionOfRotation(selected.ra0));
+                const role: Role = roleAtPosition(pos as CourtPos, setterPositionOfRotation(selected.ra0), sequenceOf(own.lineup));
                 const id = own.lineup?.assignment[role];
                 return <td key={pos}><strong>{t('rotation', { n: pos })}</strong><br />{id ? nameOf('own', id) : t(`role.${role}`)}<br /><span className="muted">{t(`roleName.${role}`)}</span></td>;
               })}</tr>

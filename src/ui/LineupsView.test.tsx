@@ -29,6 +29,20 @@ describe('lineups and court', () => {
     expect(screen.getByText(/Crea una squadra/)).toBeTruthy();
   });
 
+  it('declares the playing system and the role sequence on the lineup', async () => {
+    render(<App />);
+    await go('Squadre');
+    fireEvent.click(screen.getByRole('button', { name: 'Carica squadre dimostrative' }));
+    await go('Formazioni');
+    await waitFor(() => expect(court().textContent).toContain('10'));
+    expect(document.querySelector('[data-system-sequence]')?.textContent).toContain('5-1, PSC');
+    fireEvent.change(screen.getByLabelText('Sequenza dei ruoli'), { target: { value: 'PCS' } });
+    await waitFor(() => expect(document.querySelector('[data-system-sequence]')?.textContent).toContain('5-1, PCS'));
+    fireEvent.change(screen.getByLabelText('Sistema di gioco'), { target: { value: '6-2' } });
+    await waitFor(() => expect(document.querySelector('[data-system-sequence]')?.textContent).toContain('6-2, PCS'));
+    expect(screen.getByText(/conteggi ATT2\/ATT3 restano quelli del 5-1/)).toBeTruthy();
+  });
+
   it('loads the demo teams, shows jerseys and the standard scheme, and switches orientation without changing the zones', async () => {
     render(<App />);
     await go('Squadre');

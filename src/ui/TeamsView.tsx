@@ -52,6 +52,12 @@ export function TeamsView() {
           <div className="controls">
             <label>{t('teamName')}<input value={team.name} onChange={(e) => edit({ ...team, name: e.target.value })} /></label>
             <label>{t('teamNotes')}<input value={team.notes} onChange={(e) => edit({ ...team, notes: e.target.value })} /></label>
+            <label>{t('systemLabel')}
+              <select value={team.system} onChange={(e) => edit({ ...team, system: e.target.value as Team['system'] })}>
+                <option value="5-1">5-1</option>
+                <option value="6-2">6-2</option>
+              </select>
+            </label>
             <button type="button" onClick={() => { removeTeam(team.id); setSelectedId(null); }}>{t('teamDelete')}</button>
           </div>
           {team.players.length === 0 && <p>{t('playerNone')}</p>}

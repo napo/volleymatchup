@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
-import { ROTATING_ROLES } from '../core/roles';
+import { ROTATING_ROLES, sequenceOf } from '../core/roles';
 import type { Role } from '../core/roles';
 import { ROLE_PREFIX, roleId } from '../core/tactics/evaluate';
 import type { TacticsContext } from '../core/tactics/evaluate';
@@ -80,6 +80,6 @@ export function useTacticsEnv(): TacticsEnv {
       const roles = ROTATING_ROLES.map((r) => ({ id: roleId(r), text: `${t(`role.${r}`)} - ${t(`roleName.${r}`)}` }));
       return [...athletes, ...roles];
     };
-    return { ctx: { own: own.lineup?.assignment ?? null, opp: opp.lineup?.assignment ?? null }, nameOf, playersOf, hasOwnLineup: !!own.lineup, hasOppLineup: !!opp.lineup };
+    return { ctx: { own: own.lineup?.assignment ?? null, opp: opp.lineup?.assignment ?? null, ownSequence: sequenceOf(own.lineup), oppSequence: sequenceOf(opp.lineup) }, nameOf, playersOf, hasOwnLineup: !!own.lineup, hasOppLineup: !!opp.lineup };
   }, [own.team, own.lineup, opp.team, opp.lineup, t]);
 }

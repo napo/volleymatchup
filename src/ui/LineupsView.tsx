@@ -2,14 +2,14 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { useMemo, useState } from 'react';
 import { netPairs } from '../core/court/netpairs';
-import { ALL_ROLES, ROTATING_ROLES } from '../core/roles';
-import type { Role } from '../core/roles';
+import { ALL_ROLES, ROTATING_ROLES, sequenceOf } from '../core/roles';
+import type { Role, RoleSequence } from '../core/roles';
 import type { CourtPos } from '../core/rotation/types';
 import { RULEBOOK_VERSION } from '../core/schemes/faults';
 import { MOMENTS, resolveScheme } from '../core/schemes/schemes';
 import type { CustomScheme, Layout, Moment, SchemeChoice } from '../core/schemes/schemes';
 import { duplicateLineup, lineupFromRoster, lineupIssues, makeId } from '../core/team/team';
-import type { Lineup } from '../core/team/team';
+import type { Lineup, PlayingSystem } from '../core/team/team';
 import type { Orientation } from '../render/court/scene';
 import { sceneToSvg } from '../render/svg';
 import { useApp } from './app-state';
@@ -68,7 +68,7 @@ export function LineupsView() {
     moment, aServes, own, opp: showOpp ? opp : null, orientation, liberoOn, captions, pairsOn, selection, custom: active, draft: draftLayout,
     labels: { ownName: t('courtOwnName'), oppName: t('courtOppName'), tag: (n) => t('inRotation', { n }), action: actionLabel, roleCode, title: t('courtTitle'), description: t('courtDescription') },
   }), [moment, aServes, own.team, own.lineup, own.setterPosition, opp.team, opp.lineup, opp.setterPosition, showOpp, orientation, liberoOn, captions, pairsOn, selection, active, draftLayout, t]);
-  const resolvedOwn = resolveScheme({ ...ownChoice, custom: active }, sa);
+  const resolvedOwn = resolveScheme({ ...ownChoice, custom: active }, sa, sequenceOf(ownLineup));
 
   const toggle = (s: Selection): void => setSelection((cur) => (cur?.side === s.side && cur.role === s.role ? null : s));
   const saveCustom = (): void => {
@@ -85,7 +85,7 @@ export function LineupsView() {
 
   const issues = ownTeam && ownLineup ? lineupIssues(ownTeam, ownLineup) : [];
   const setLineup = (next: Lineup): void => roster.putLineup(next);
-  const pairs = showOpp ? netPairs(sa, oppSetter) : [];
+  const pairs = showOpp ? netPairs(sa, oppSetter, sequenceOf(ownLineup), sequenceOf(opp.lineup)) : [];
   const nameA = (r: Role): string => playerName(own, r, roleCode);
   const nameB = (r: Role): string => playerName(opp, r, roleCode);
   const teamSelect = (value: string, onPick: (v: string) => void, label: string) => (
@@ -146,7 +146,20 @@ export function LineupsView() {
                 </label>
               ))}
               {setterSelect(ownLineup.setterPosition, (p) => { setLineup({ ...ownLineup, setterPosition: p }); setOwnSetter(p); }, t('lineupSetter'))}
+              <label>{t('systemLabel')}
+                <select value={ownLineup.system} onChange={(e) => setLineup({ ...ownLineup, system: e.target.value as PlayingSystem })}>
+                  <option value="5-1">5-1</option>
+                  <option value="6-2">6-2</option>
+                </select>
+              </label>
+              <label>{t('sequenceLabel')}
+                <select value={sequenceOf(ownLineup)} onChange={(e) => setLineup({ ...ownLineup, sequence: e.target.value as RoleSequence })}>
+                  <option value="PSC">{t('sequencePSC')}</option>
+                  <option value="PCS">{t('sequencePCS')}</option>
+                </select>
+              </label>
             </div>
+            {ownLineup.system === '6-2' && <p className="muted" role="status">{t('systemNote62')}</p>}
             <p className="muted">{t('lineupSaveNote')}</p>
             {issues.length > 0 && (
               <ul className="issues" role="status">
@@ -193,6 +206,10 @@ export function LineupsView() {
           </div>
         </div>
         <p className="muted">{t('lineupServes')}: {aServes ? t('courtOwnName') : t('courtOppName')}</p>
+        <p className="muted" data-system-sequence="true">
+          {t('courtOwnName')}: {ownLineup?.system ?? ownTeam?.system ?? '5-1'}, {sequenceOf(ownLineup)}
+          {showOpp && <> - {t('courtOppName')}: {opp.lineup?.system ?? opp.team?.system ?? '5-1'}, {sequenceOf(opp.lineup)}</>}
+        </p>
         <div className="controls">
           <label className="check"><input type="checkbox" checked={liberoOn} onChange={(e) => setLiberoOn(e.target.checked)} />{t('courtLibero')}</label>
           <label className="check"><input type="checkbox" checked={captions} onChange={(e) => setCaptions(e.target.checked)} />{t('courtCaptions')}</label>
