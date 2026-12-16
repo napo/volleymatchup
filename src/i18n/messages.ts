@@ -10,6 +10,7 @@ export const it = {
   navPrint: 'Fai da te',
   navInfo: 'Informazioni',
   navLabel: 'Sezioni',
+  loadingSection: 'Caricamento della sezione...',
   // Wheel
   wheelTitle: 'Rotellina matchup',
   wheelDescription: 'Rotellina: esagono esterno la squadra avversaria, esagono interno la propria. Ogni spicchio è una fase: B battuta, R ricezione, il numero è il posto del palleggiatore.',
@@ -876,6 +877,7 @@ export const en: Messages = {
   navPrint: 'Build it',
   navInfo: 'About',
   navLabel: 'Sections',
+  loadingSection: 'Loading the section...',
   wheelTitle: 'Matchup wheel',
   wheelDescription: 'Wheel: the outer hexagon is the opposing team, the inner one is your own. Each slice is a phase: S serving, R receiving, the number is the setter position.',
   startOwn: 'Our start',

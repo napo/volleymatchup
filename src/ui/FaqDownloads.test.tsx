@@ -17,6 +17,13 @@ const release = {
 beforeEach(() => { Object.defineProperty(navigator, 'language', { value: 'it-IT', configurable: true }); });
 afterEach(async () => { cleanup(); vi.unstubAllGlobals(); await closeDatabase(); indexedDB.deleteDatabase(DB_NAME); });
 
+
+// Sections other than wheel, teams and lineups load lazily.
+const openSection = async (name: string) => {
+  fireEvent.click(await screen.findByRole('button', { name }));
+  await waitFor(() => expect(document.querySelector('[data-loading-section]')).toBeNull());
+};
+
 describe('downloads of the latest release', () => {
   it('groups the packages by platform and skips signatures, manifests, updater archives and debug builds', () => {
     const groups = groupDownloads(release);
@@ -31,7 +38,7 @@ describe('downloads of the latest release', () => {
     const fetchMock = vi.fn(async () => ({ ok: true, json: async () => release }));
     vi.stubGlobal('fetch', fetchMock);
     render(<App />);
-    fireEvent.click(await screen.findByRole('button', { name: 'FAQ' }));
+    await openSection('FAQ');
     expect(fetchMock).not.toHaveBeenCalled();
     const item = document.querySelector('[data-faq="download"]') as HTMLDetailsElement;
     item.open = true;
@@ -46,7 +53,7 @@ describe('downloads of the latest release', () => {
   it('says that the list cannot be read when offline, and still links the releases page', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => { throw new Error('offline'); }));
     render(<App />);
-    fireEvent.click(await screen.findByRole('button', { name: 'FAQ' }));
+    await openSection('FAQ');
     const item = document.querySelector('[data-faq="download"]') as HTMLDetailsElement;
     item.open = true;
     fireEvent(item, new Event('toggle'));
@@ -56,15 +63,15 @@ describe('downloads of the latest release', () => {
 
   it('the donation shows the PayPal logo, in the FAQ and in the information page', async () => {
     render(<App />);
-    fireEvent.click(await screen.findByRole('button', { name: 'FAQ' }));
+    await openSection('FAQ');
     expect(document.querySelector('[data-faq="cost"] .paypal-button img[alt="PayPal"]')).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'Informazioni' }));
+    await openSection('Informazioni');
     expect(document.querySelector('[data-view="info"] .paypal-button img[alt="PayPal"]')).toBeTruthy();
   });
 
   it('says in the FAQ that the software was written with the support of artificial intelligence', async () => {
     render(<App />);
-    fireEvent.click(await screen.findByRole('button', { name: 'FAQ' }));
+    await openSection('FAQ');
     const item = document.querySelector('[data-faq="ai"]') as HTMLElement;
     expect(item.textContent).toContain("Il software è scritto con l'intelligenza artificiale?");
     expect(item.textContent).toContain('con il supporto di strumenti di intelligenza artificiale');

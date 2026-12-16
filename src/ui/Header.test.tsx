@@ -16,6 +16,13 @@ const chooseLanguage = async (name: string) => {
   fireEvent.click(await screen.findByRole('menuitemradio', { name }));
 };
 
+
+// Sections other than wheel, teams and lineups load lazily.
+const openSection = async (name: string) => {
+  fireEvent.click(await screen.findByRole('button', { name }));
+  await waitFor(() => expect(document.querySelector('[data-loading-section]')).toBeNull());
+};
+
 describe('header', () => {
   it('has FAQ, accessibility and language, and no documentation entry', async () => {
     render(<App />);
@@ -35,7 +42,7 @@ describe('header', () => {
 
   it('opens the FAQ with closed answers, and says that data stays on the device and that the app does not decide', async () => {
     render(<App />);
-    fireEvent.click(await screen.findByRole('button', { name: 'FAQ' }));
+    await openSection('FAQ');
     const items = [...document.querySelectorAll('[data-view="faq"] details')];
     expect(items.length).toBeGreaterThanOrEqual(10);
     expect(items.every((d) => !(d as HTMLDetailsElement).open)).toBe(true);
@@ -46,7 +53,7 @@ describe('header', () => {
 
   it('says in the FAQ that the project comes from a conversation with Mazzanti and links the Gazzetta article and the Bregoli video interview', async () => {
     render(<App />);
-    fireEvent.click(await screen.findByRole('button', { name: 'FAQ' }));
+    await openSection('FAQ');
     expect(screen.getByText(/Nasce da un confronto con Davide Mazzanti/)).toBeTruthy();
     const article = screen.getByRole('link', { name: /Articolo sulla Gazzetta/ }) as HTMLAnchorElement;
     const video = screen.getByRole('link', { name: 'Video intervista a Giulio Bregoli' }) as HTMLAnchorElement;
@@ -56,7 +63,7 @@ describe('header', () => {
 
   it('links the services of the author that the FAQ mentions', async () => {
     render(<App />);
-    fireEvent.click(await screen.findByRole('button', { name: 'FAQ' }));
+    await openSection('FAQ');
     const hrefs = screen.getAllByRole('link').map((a) => (a as HTMLAnchorElement).href);
     expect(hrefs).toContain('https://scout.volleyserve.it/');
     expect(hrefs).toContain('https://refertogara.volleyserve.it/');

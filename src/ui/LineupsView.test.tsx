@@ -11,7 +11,11 @@ import { App } from './App';
 beforeEach(() => { Object.defineProperty(navigator, 'language', { value: 'it-IT', configurable: true }); });
 afterEach(async () => { cleanup(); await closeDatabase(); indexedDB.deleteDatabase(DB_NAME); });
 
-const go = async (name: string) => { fireEvent.click(await screen.findByRole('button', { name })); };
+const go = async (name: string) => {
+  fireEvent.click(await screen.findByRole('button', { name }));
+  // Sections other than wheel, teams and lineups load lazily.
+  await waitFor(() => expect(document.querySelector('[data-loading-section]')).toBeNull());
+};
 const court = () => document.querySelector('[data-testid="court"]') as HTMLElement;
 
 describe('lineups and court', () => {

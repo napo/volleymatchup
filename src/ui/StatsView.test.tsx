@@ -32,7 +32,11 @@ vi.mock('sql.js/dist/sql-wasm.wasm?url', () => ({ default: `${process.cwd()}/nod
 beforeEach(() => { Object.defineProperty(navigator, 'language', { value: 'it-IT', configurable: true }); });
 afterEach(async () => { cleanup(); await closeDatabase(); indexedDB.deleteDatabase(DB_NAME); });
 
-const go = async (name: string) => { fireEvent.click(await screen.findByRole('button', { name })); };
+const go = async (name: string) => {
+  fireEvent.click(await screen.findByRole('button', { name }));
+  // Sections other than wheel, teams and lineups load lazily.
+  await waitFor(() => expect(document.querySelector('[data-loading-section]')).toBeNull());
+};
 const tab = (name: string) => fireEvent.click(screen.getByRole('tab', { name }));
 const withDemo = async () => {
   render(<App />);
@@ -322,12 +326,15 @@ describe('archive of matches', () => {
 
   it('sums the matches of a team, limits the sum to the latest ones, and keeps the sample in view', async () => {
     await withDemo();
+    let archived = 0;
     for (const [d, n] of [['2026-01-10', 10], ['2026-02-10', 20], ['2026-03-10', 40]] as const) {
       await importFor({ ...sample('Hollywood Blockers', 0.62, 0.4, n), period: { from: d, to: d } });
       clickUse();
-      await waitFor(() => expect(screen.getByRole('status')).toBeTruthy());
+      archived += 1;
+      // The status line stays from the previous import, so wait for the archive itself.
+      await waitFor(async () => expect(await listMatches()).toHaveLength(archived));
     }
-    expect(screen.getByText(/Partite archiviate per questa squadra: 3. Considerate nel calcolo: 3./)).toBeTruthy();
+    await waitFor(() => expect(screen.getByText(/Partite archiviate per questa squadra: 3. Considerate nel calcolo: 3./)).toBeTruthy());
     fireEvent.change(screen.getByLabelText('Partite considerate nel calcolo'), { target: { value: '3' } });
     expect(screen.getByText(/Considerate nel calcolo: 3./)).toBeTruthy();
     fireEvent.change(screen.getByLabelText('Partite considerate nel calcolo'), { target: { value: '' } });

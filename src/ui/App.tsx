@@ -1,26 +1,29 @@
 // SPDX-FileCopyrightText: 2026 Maurizio Napolitano <maurizio.napolitano@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import { useEffect, useState } from 'react';
+import { Suspense, lazy, useEffect, useState } from 'react';
 import { APP_VERSION } from '../config';
 import { applyUpdate, registerWorker } from '../platform/pwa';
 import { checkForUpdate, updateChecksEnabled } from '../platform/updates';
 import { AppStateProvider, useApp } from './app-state';
-import { InfoView } from './InfoView';
 import { LineupsView } from './LineupsView';
 import { NavContext } from './nav';
 import type { Section } from './nav';
-import { FaqView } from './FaqView';
 import { Header } from './Header';
-import { StatsView } from './StatsView';
-import { TacticsView } from './TacticsView';
-import { PrintView } from './PrintView';
 import { CoachProvider } from './coach-state';
-import { HistoryView } from './HistoryView';
 import { RosterProvider } from './roster-state';
 import { TacticsProvider } from './tactics-state';
 import { TeamsView } from './TeamsView';
 import { WheelView } from './WheelView';
 import './app.css';
+
+// The wheel, teams and lineups are the first screen and stay in the main chunk;
+// the other sections load on first opening (and are then cached by the PWA).
+const TacticsView = lazy(() => import('./TacticsView').then((m) => ({ default: m.TacticsView })));
+const StatsView = lazy(() => import('./StatsView').then((m) => ({ default: m.StatsView })));
+const HistoryView = lazy(() => import('./HistoryView').then((m) => ({ default: m.HistoryView })));
+const PrintView = lazy(() => import('./PrintView').then((m) => ({ default: m.PrintView })));
+const InfoView = lazy(() => import('./InfoView').then((m) => ({ default: m.InfoView })));
+const FaqView = lazy(() => import('./FaqView').then((m) => ({ default: m.FaqView })));
 
 
 function Shell() {
@@ -60,12 +63,14 @@ function Shell() {
         {section === 'wheel' && <WheelView />}
         {section === 'teams' && <TeamsView />}
         {section === 'lineups' && <LineupsView />}
-        {section === 'tactics' && <TacticsView />}
-        {section === 'stats' && <StatsView />}
-        {section === 'history' && <HistoryView />}
-        {section === 'print' && <PrintView />}
-        {section === 'info' && <InfoView />}
-        {section === 'faq' && <FaqView />}
+        <Suspense fallback={<p role="status" data-loading-section="true">{t('loadingSection')}</p>}>
+          {section === 'tactics' && <TacticsView />}
+          {section === 'stats' && <StatsView />}
+          {section === 'history' && <HistoryView />}
+          {section === 'print' && <PrintView />}
+          {section === 'info' && <InfoView />}
+          {section === 'faq' && <FaqView />}
+        </Suspense>
       </main>
     </NavContext.Provider>
   );

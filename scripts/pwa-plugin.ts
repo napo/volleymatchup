@@ -5,11 +5,24 @@ import { readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import { join, relative, sep } from 'node:path';
 import type { Plugin } from 'vite';
 
-/** Files of the build that go into the offline cache (the worker itself, the domain file and source maps do not). */
+/** The shell precached at install time: page, manifest, icons, logo and the main chunk.
+ * Everything else (lazy sections, the PDF worker, the SQLite engine, fonts) is cached by the
+ * service worker at first use, so opening the web app does not download megabytes it may never
+ * need; the social preview is only for link previews and is never cached. */
+const SHELL = [
+  /^index\.html$/,
+  /^manifest\.webmanifest$/,
+  /^favicon.*$/,
+  /^apple-touch-icon\.png$/,
+  /^icon-.*$/,
+  /^logo.*\.svg$/,
+  /^assets\/index-[^/]+\.(js|css)$/,
+];
+
 export function precacheList(files: readonly string[]): string[] {
   return files
     .map((f) => f.split(sep).join('/'))
-    .filter((f) => f !== 'sw.js' && f !== 'CNAME' && !f.endsWith('.map'))
+    .filter((f) => SHELL.some((pattern) => pattern.test(f)))
     .sort()
     .map((f) => (f === 'index.html' ? './' : `./${f}`))
     .concat(['./index.html']);

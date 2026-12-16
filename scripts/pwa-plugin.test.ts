@@ -4,13 +4,19 @@ import { describe, expect, it } from 'vitest';
 import { buildServiceWorker, cacheName, precacheList } from './pwa-plugin';
 
 describe('pwa service worker', () => {
-  it('caches the build files, not the worker, the domain file or maps', () => {
-    const list = precacheList(['index.html', 'sw.js', 'CNAME', 'assets/a.js', 'assets/a.js.map', 'logo.svg']);
-    expect(list).toContain('./assets/a.js');
-    expect(list).toContain('./logo.svg');
+  it('precaches only the shell, not the lazy chunks or the heavy assets', () => {
+    const list = precacheList([
+      'index.html', 'sw.js', 'CNAME', 'manifest.webmanifest', 'favicon.svg', 'icon-192.png', 'logo.svg',
+      'assets/index-AbC123.js', 'assets/index-AbC123.css', 'assets/StatsView-XyZ.js', 'assets/pdf-worker-XyZ.js',
+      'assets/sql-wasm-XyZ.wasm', 'standard_fonts/LiberationSans-Regular.ttf', 'social-preview.png',
+    ]);
     expect(list).toContain('./');
     expect(list).toContain('./index.html');
-    expect(list.some((f) => /sw\.js|CNAME|\.map/.test(f))).toBe(false);
+    expect(list).toContain('./assets/index-AbC123.js');
+    expect(list).toContain('./assets/index-AbC123.css');
+    expect(list).toContain('./manifest.webmanifest');
+    expect(list).toContain('./logo.svg');
+    expect(list.some((f) => /StatsView|pdf-worker|sql-wasm|standard_fonts|social-preview|sw\.js|CNAME/.test(f))).toBe(false);
   });
 
   it('changes the cache name when a file changes or the version changes', () => {
@@ -23,7 +29,7 @@ describe('pwa service worker', () => {
 
   it('fills every placeholder and produces valid JavaScript', () => {
     const tpl = "const CACHE = '__CACHE__';\nconst FILES = __FILES__;";
-    const out = buildServiceWorker(tpl, '0.1.0', ['index.html', 'assets/a.js'], ['h1', 'h2']);
+    const out = buildServiceWorker(tpl, '0.1.0', ['index.html', 'assets/index-a.js'], ['h1', 'h2']);
     expect(out).not.toMatch(/__CACHE__|__FILES__/);
     expect(() => new Function(out)).not.toThrow();
   });
