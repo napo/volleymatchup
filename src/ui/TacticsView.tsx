@@ -97,7 +97,7 @@ export function TacticsView() {
         <ul className="tactics-choices">
           <li>{t('tacticsChoiceRequests')}{state.intents.length ? ` (${state.intents.length})` : ''}</li>
           <li>
-            <span data-tactics-performance="true" title={t('tacticsPerformanceNeeds')} tabIndex={0} aria-label={`${t('tacticsChoicePerformance')}: ${t('tacticsPerformanceNeeds')}`}>{t('tacticsChoicePerformance')}</span>
+            <button type="button" data-tactics-performance="true" title={t('tacticsPerformanceNeeds')} aria-label={`${t('tacticsChoicePerformance')}: ${t('tacticsPerformanceNeeds')}`} onClick={() => goTo('stats')}>{t('tacticsChoicePerformance')}</button>
           </li>
         </ul>
         <p className="muted">{canWeigh ? (weighByVisits ? t('phaseWeightedNote') : t('phaseEqualNote')) : t('tacticsNoStats')}</p>

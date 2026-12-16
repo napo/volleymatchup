@@ -44,6 +44,9 @@ describe('tactics section', () => {
     expect(rows()[0]!.textContent).toContain('n.d.');
     tab('Richieste');
     expect(screen.getByText('Nessuna richiesta: aggiungine una.')).toBeTruthy();
+    tab('Squadre');
+    fireEvent.click(document.querySelector('[data-tactics-performance]') as HTMLElement);
+    expect(await screen.findByRole('heading', { name: 'Statistiche (facoltative)' })).toBeTruthy();
   });
 
   it('without data suggests where to get them and offers to import them, with a plain link and no request of its own', async () => {
