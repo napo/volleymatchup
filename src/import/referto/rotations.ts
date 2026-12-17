@@ -24,17 +24,38 @@ const teamOf = (side: TeamSide): RefertoTeam => (side === 'home' ? 'own' : 'othe
 const LIBERO = /\s-\s*L[12]?\s*$/i;
 const rosterOf = (m: RefertoMatch, side: TeamSide) => (side === 'home' ? m.roster : m.opponentRoster);
 
-/** Players of one team, without the libero (who cannot be the setter), for the roster check and the setter choice. */
-function players(match: RefertoMatch, side: TeamSide, withLibero: boolean): ArchivePlayer[] {
+const num = (v: unknown): string => { const x = String(v ?? '').trim(); return /^\d+$/.test(x) ? String(Number(x)) : ''; };
+
+/** Jersey numbers of the players who took part in the match: in a starting lineup or in a substitution of some set. Empty when the
+ *  sheet gives none (then the whole roster is offered). */
+function participants(match: RefertoMatch, side: TeamSide): Set<string> {
+  const out = new Set<string>();
+  const own = side === 'home';
+  for (const set of match.sets) {
+    const lineup = (own ? set.lineup : set.opponentLineup) ?? [];
+    for (const n of lineup) out.add(num(n));
+    const subs = ((own ? set.substitutions : set.opponentSubstitutions) ?? []) as Array<{ in?: unknown; out?: unknown }>;
+    for (const c of subs) { out.add(num(c?.in)); out.add(num(c?.out)); }
+  }
+  out.delete('');
+  return out;
+}
+
+/** Players of one team for the roster check (everyone listed) or for the setter choice (only who took part, and no libero, who
+ *  cannot be the setter). */
+function players(match: RefertoMatch, side: TeamSide, forSetter: boolean): ArchivePlayer[] {
+  const took = forSetter ? participants(match, side) : new Set<string>();
   return rosterOf(match, side)
-    .filter((p) => withLibero || !LIBERO.test(p.name))
+    .filter((p) => (forSetter ? !LIBERO.test(p.name) && (took.size === 0 || took.has(num(p.number))) : true))
     .map((p) => ({ number: String(p.number), name: p.name.replace(LIBERO, '').trim() }))
     .sort((a, b) => Number(a.number) - Number(b.number));
 }
 
-/** The match with the given jersey number marked as the setter of the team (the "p" mark of the scoresheet). */
+/** The match with the given jersey numbers marked as the setters of the team (the "p" mark of the scoresheet). `setter` is one
+ *  number or several separated by commas: a team can have more than one setter. */
 function withSetter(match: RefertoMatch, side: TeamSide, setter: string | undefined): RefertoMatch {
-  const mark = (roster: RefertoMatch['roster']) => roster.map((p) => ({ ...p, isSetter: setter !== undefined && String(p.number) === setter }));
+  const numbers = new Set((setter ?? '').split(',').map((x) => x.trim()).filter(Boolean));
+  const mark = (roster: RefertoMatch['roster']) => roster.map((p) => ({ ...p, isSetter: numbers.has(String(p.number)) }));
   return side === 'home' ? { ...match, roster: mark(match.roster) } : { ...match, opponentRoster: mark(match.opponentRoster) };
 }
 
@@ -85,8 +106,8 @@ export function refertoFile(match: RefertoMatch): SideFile {
     names: { home: match.team, away: match.opponent },
     date: isoDateOf(match.date),
     read: (side, setter) => refertoRotations(match, side, setter),
-    players: (side) => players(match, side, true),
-    setterChoices: (side) => players(match, side, false),
+    players: (side) => players(match, side, false),
+    setterChoices: (side) => players(match, side, true),
   };
 }
 

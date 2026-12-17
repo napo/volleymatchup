@@ -8,6 +8,8 @@ import { advise } from '../core/tactics/advise';
 import { explainCandidate } from '../core/tactics/evaluate';
 import type { Candidate } from '../core/tactics/evaluate';
 import { useApp } from './app-state';
+import { StatsFileImport } from './StatsFileImport';
+import { useRoster } from './roster-state';
 import { explainLines } from './explain-lines';
 import { Modal } from './Modal';
 import { RequestsEditor } from './RequestsEditor';
@@ -19,8 +21,8 @@ import { useStatsWeighting } from './use-stats-weighting';
 const POSITIONS: readonly CourtPos[] = [1, 2, 3, 4, 5, 6];
 const NEXT_SHOWN = 3;
 type Opp = CourtPos | 'unknown' | null;
-/** The phase the opponent starts in: serving, receiving, or either (not known). */
-type OppFirst = 'serve' | 'receive' | 'both';
+/** The phase the opponent starts in: serving or receiving. */
+type OppFirst = 'serve' | 'receive';
 /** The wizard shows one block at a time: the opponent's start (rotation and phase), the kind of requests, then the proposals. */
 const STEPS = ['opp', 'cases', 'result'] as const;
 type Step = (typeof STEPS)[number];
@@ -37,6 +39,28 @@ const CASE_LABEL = { matchup: 'advisorCaseMatchup', serveOwn: 'advisorCaseServeO
 /** The case whose form changes a request that is already in the list. */
 const caseOf = (i: Intent): CaseKey => (i.kind === 'serve' ? (i.side === 'own' ? 'serveOwn' : 'serveOpp') : i.kind);
 
+interface TeamSearchProps { side: 'own' | 'opp'; label: string; hint: string; teams: readonly { id: string; name: string }[]; value: string; onPick: (id: string) => void }
+/** A team chosen by typing: the browser completes the name from the list, and a name that matches a team picks it. */
+function TeamSearch({ side, label, hint, teams, value, onPick }: TeamSearchProps) {
+  const current = teams.find((x) => x.id === value)?.name ?? '';
+  const [text, setText] = useState(current);
+  useEffect(() => { setText(current); }, [current]);
+  const listId = `advisor-stats-teams-${side}`;
+  const change = (v: string): void => {
+    setText(v);
+    const hit = teams.find((x) => x.name.toLowerCase() === v.trim().toLowerCase());
+    if (hit) onPick(hit.id);
+    else if (v.trim() === '') onPick('');
+  };
+  return (
+    <label className="field">
+      <span>{label}</span>
+      <input type="search" list={listId} value={text} placeholder={hint} autoComplete="off" onChange={(e) => change(e.target.value)} data-advisor-stats-team={side} />
+      <datalist id={listId}>{teams.map((x) => <option key={x.id} value={x.name} />)}</datalist>
+    </label>
+  );
+}
+
 interface Props {
   /** Called when the window closes with a proposal chosen: the wheel goes to this start. */
   onApply: (start: MatchupStart) => void;
@@ -51,23 +75,25 @@ export function TacticsAdvisor({ onApply, onClose }: Props) {
   const { t, settings } = useApp();
   const { state, change } = useTactics();
   const env = useTacticsEnv();
+  const roster = useRoster();
   const weighting = useStatsWeighting(state.phaseWeighting);
   const [caseKey, setCaseKey] = useState<CaseKey | null>(null);
   const [editing, setEditing] = useState<Intent | null>(null);
   const backToList = (): void => { setCaseKey(null); setEditing(null); };
   const ctx = useMemo(() => ({ ...env.ctx, ...(weighting.phaseWeight ? { phaseWeight: weighting.phaseWeight } : {}) }), [env.ctx, weighting.phaseWeight]);
   const [opp, setOpp] = useState<Opp>(null);
-  const [oppFirst, setOppFirst] = useState<OppFirst>('both');
+  const [oppFirst, setOppFirst] = useState<OppFirst | null>(null);
   const [picked, setPicked] = useState<string | null>(null);
   const [stepNo, setStepNo] = useState(0);
   const step: Step = STEPS[stepNo]!;
   const headingRef = useRef<HTMLHeadingElement>(null);
   useEffect(() => { if (stepNo > 0) headingRef.current?.focus(); }, [stepNo]);
-  const canNext = step === 'opp' ? opp !== null : true;
+  const canNext = step === 'opp' ? opp !== null && oppFirst !== null : true;
+  const [needOpp, setNeedOpp] = useState(false);
   const isLast = stepNo === STEPS.length - 1;
 
   const oppIndex: RotationIndex | null = typeof opp === 'number' ? (rotationIndexFromSetterPosition(opp) as RotationIndex) : null;
-  const advice = useMemo(() => (opp === null ? null : advise(state.intents, ctx, oppIndex, state.weights, oppFirst === 'serve' ? 'opp' : oppFirst === 'receive' ? 'own' : 'both')), [opp, oppIndex, oppFirst, state.intents, state.weights, ctx]);
+  const advice = useMemo(() => (opp === null || oppFirst === null ? null : advise(state.intents, ctx, oppIndex, state.weights, oppFirst === 'serve' ? 'opp' : 'own')), [opp, oppIndex, oppFirst, state.intents, state.weights, ctx]);
   const keyOf = (c: Candidate): string => `${c.ra0}-${c.aServesFirst}`;
   const chosen = advice?.best ? advice.ranking.find((c) => keyOf(c) === picked) ?? advice.best : null;
   const explanation = advice && chosen ? explainCandidate(chosen, advice.ranking, state.intents) : null;
@@ -108,22 +134,24 @@ export function TacticsAdvisor({ onApply, onClose }: Props) {
             <p>{t('advisorIntro')}</p>
             <p id="advisor-opp-label"><strong>{t('advisorOppQ')}</strong></p>
             <div className="segmented wrap" role="group" aria-labelledby="advisor-opp-label">
-              {POSITIONS.map((p) => <button key={p} type="button" aria-pressed={opp === p} onClick={() => setOpp(p)} data-advisor-opp={p}>{t('rotation', { n: p })}</button>)}
-              <button type="button" aria-pressed={opp === 'unknown'} onClick={() => setOpp('unknown')} data-advisor-opp="unknown">{t('advisorOppUnknown')}</button>
+              {POSITIONS.map((p) => <button key={p} type="button" aria-pressed={opp === p} onClick={() => { setOpp(p); setNeedOpp(false); }} data-advisor-opp={p}>{t('rotation', { n: p })}</button>)}
+              <button type="button" aria-pressed={opp === 'unknown'} onClick={() => { setOpp('unknown'); setNeedOpp(false); }} data-advisor-opp="unknown">{t('advisorOppUnknown')}</button>
             </div>
             <p id="advisor-first-label"><strong>{t('advisorOppFirstQ')}</strong></p>
             <div className="segmented wrap" role="group" aria-labelledby="advisor-first-label">
-              {(['serve', 'receive', 'both'] as const).map((k) => (
-                <button key={k} type="button" aria-pressed={oppFirst === k} onClick={() => setOppFirst(k)} data-advisor-opp-first={k}>{t(k === 'serve' ? 'advisorOppServes' : k === 'receive' ? 'advisorOppReceives' : 'advisorOppBoth')}</button>
+              {(['serve', 'receive'] as const).map((k) => (
+                <button key={k} type="button" aria-pressed={oppFirst === k} onClick={() => { setOppFirst(k); setNeedOpp(false); }} data-advisor-opp-first={k}>{t(k === 'serve' ? 'advisorOppServes' : 'advisorOppReceives')}</button>
               ))}
             </div>
+            {needOpp && <p role="alert" className="error" data-advisor-opp-missing="true">{t(opp === null ? 'advisorOppMissing' : 'advisorOppFirstMissing')}</p>}
           </>
         )}
         {step === 'cases' && caseKey === null && (
           <>
+            {opp === 'unknown' && <p role="note" data-advisor-opp-unknown-note="true">{t('advisorOppUnknownNote')}</p>}
             <p className="muted">{t('advisorRequestsHint')}</p>
             <div className="advisor-cases" role="group" aria-labelledby="advisor-step-heading">
-              {(['matchup', 'serveOwn', 'serveOpp', ...(weighting.canWeigh ? ['stats' as const] : [])] as const).map((k) => (
+              {((opp === 'unknown' ? ['serveOwn'] : ['matchup', 'serveOwn', 'serveOpp']) as readonly CaseKey[]).concat(['stats']).map((k) => (
                 <button key={k} type="button" onClick={() => { setEditing(null); setCaseKey(k); }} data-advisor-case-kind={k}>{t(CASE_LABEL[k])}</button>
               ))}
             </div>
@@ -138,7 +166,14 @@ export function TacticsAdvisor({ onApply, onClose }: Props) {
             {caseKey === 'stats' ? (
               <div data-advisor-stats="true">
                 <p className="muted">{t('advisorStatsHelp')}</p>
-                <button type="button" aria-pressed={state.phaseWeighting === 'visits'} onClick={() => change({ ...state, phaseWeighting: state.phaseWeighting === 'visits' ? 'equal' : 'visits' })}>{t(state.phaseWeighting === 'visits' ? 'advisorStatsOn' : 'advisorStatsOff')}</button>
+                {weighting.teamsWithData.length > 0 && <div className="advisor-stats-teams">{(['own', 'opp'] as const).map((side) => (
+                  <TeamSearch key={side} side={side} label={t(side === 'own' ? 'lineupOwn' : 'lineupOpponent')} hint={t('advisorStatsTeamType')} teams={roster.teams.filter((x) => weighting.teamsWithData.includes(x.id))} value={roster.pick[side === 'own' ? 'ownTeamId' : 'oppTeamId']} onPick={(id) => roster.setPick(side === 'own' ? { ownTeamId: id } : { oppTeamId: id })} />
+                ))}</div>}
+                {weighting.teamsWithData.length === 0 && <p role="note" data-advisor-stats-empty="true">{t('advisorStatsNoArchive')}</p>}
+                <StatsFileImport onImported={weighting.reload} />
+                {weighting.canWeigh
+                  ? <button type="button" aria-pressed={state.phaseWeighting === 'visits'} onClick={() => change({ ...state, phaseWeighting: state.phaseWeighting === 'visits' ? 'equal' : 'visits' })}>{t(state.phaseWeighting === 'visits' ? 'advisorStatsOn' : 'advisorStatsOff')}</button>
+                  : <p role="note" data-advisor-stats-need="true">{t('advisorStatsNeedBoth')}</p>}
               </div>
             ) : <RequestsEditor key={`${caseKey}-${editing?.id ?? 'new'}`} fixed={CASE_FORM[caseKey]} showList={false} onAdded={backToList} {...(editing ? { edit: editing } : {})} />}
           </div>
@@ -185,7 +220,7 @@ export function TacticsAdvisor({ onApply, onClose }: Props) {
           ) : (
             <>
               {stepNo > 0 && <button type="button" onClick={() => setStepNo(stepNo - 1)} data-advisor-back="true">{t('advisorBack')}</button>}
-              {!isLast && <button type="button" className={step === 'cases' ? '' : 'primary'} disabled={!canNext} onClick={() => setStepNo(stepNo + 1)} data-advisor-next-step="true">{t(step === 'cases' ? 'advisorSeeStarts' : 'advisorNextStep')}</button>}
+              {!isLast && <button type="button" className={step === 'cases' ? '' : 'primary'} onClick={() => { if (!canNext) { setNeedOpp(true); return; } setNeedOpp(false); setStepNo(stepNo + 1); }} data-advisor-next-step="true">{t(step === 'cases' ? 'advisorSeeStarts' : 'advisorNextStep')}</button>}
               {step !== 'opp' && <button type="button" className="primary" onClick={finish} data-advisor-apply="true">{chosen ? t('advisorApply') : t('close')}</button>}
             </>
           )}

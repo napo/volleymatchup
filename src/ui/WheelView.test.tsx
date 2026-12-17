@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 // SPDX-FileCopyrightText: 2026 Maurizio Napolitano <maurizio.napolitano@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later
+import { readFileSync } from 'node:fs';
 import 'fake-indexeddb/auto';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -294,7 +295,7 @@ function advance(times: number): void {
 }
 
 describe('tactics advisor, statistical analysis', () => {
-  it('offers the analysis of the rotations only when both teams have data, and turns the weighing on', async () => {
+  it('offers the analysis of the rotations: choose the teams from the archive, load more data, and turn the weighing on', async () => {
     const entry = (name: string, cp: number, bp: number) => ({ data: sample(name, cp, bp, 25, null), origin: 'manual' as const, savedAt: '' });
     for (const [id, e] of Object.entries({ 'demo-hollywood-blockers': entry('Hollywood Blockers', 0.62, 0.4), 'demo-melodic-spikers': entry('Melodic Spikers', 0.58, 0.38)})) await saveMatch(makeRecord(id, e.data, 'manual'));
     render(<App />);
@@ -303,22 +304,72 @@ describe('tactics advisor, statistical analysis', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'MatchUp: vai alla rotellina' }));
     fireEvent.click(await screen.findByRole('button', { name: /Scegli la tua tattica per conoscere/ }));
     fireEvent.click(await screen.findByRole('button', { name: 'P1' }));
+    fireEvent.click(document.querySelector('[data-advisor-opp-first="serve"]')!);
     advance(1);
     const stats = await waitFor(() => { const b = document.querySelector('[data-advisor-case-kind="stats"]'); expect(b).toBeTruthy(); return b!; });
     fireEvent.click(stats);
-    const toggle = document.querySelector('[data-advisor-stats] button') as HTMLButtonElement;
+    const toggle = document.querySelector('[data-advisor-stats] button[aria-pressed]') as HTMLButtonElement;
+    const own = document.querySelector('[data-advisor-stats-team="own"]') as HTMLInputElement;
+    expect([...document.querySelectorAll('#advisor-stats-teams-own option')].map((o) => o.getAttribute('value'))).toContain('Hollywood Blockers');
+    fireEvent.change(own, { target: { value: 'hollywood blockers' } });
+    fireEvent.change(document.querySelector('[data-advisor-stats-team="opp"]')!, { target: { value: 'Melodic Spikers' } });
+    expect(document.querySelector('[data-advisor-stats-load]')).toBeTruthy();
     expect(toggle.getAttribute('aria-pressed')).toBe('false');
     fireEvent.click(toggle);
-    await waitFor(() => expect((document.querySelector('[data-advisor-stats] button') as HTMLButtonElement).getAttribute('aria-pressed')).toBe('true'));
+    await waitFor(() => expect((document.querySelector('[data-advisor-stats] button[aria-pressed]') as HTMLButtonElement).getAttribute('aria-pressed')).toBe('true'));
   });
 });
 
+  it('one button loads any number of files: both teams come from each file, the weighing can be turned on, other formats are refused', async () => {
+    await open();
+    fireEvent.click(screen.getByRole('button', { name: /Scegli la tua tattica per conoscere/ }));
+    fireEvent.click(await screen.findByRole('button', { name: 'P1' }));
+    fireEvent.click(document.querySelector('[data-advisor-opp-first="serve"]')!);
+    fireEvent.click(document.querySelector('[data-advisor-next-step]')!);
+    fireEvent.click(document.querySelector('[data-advisor-case-kind="stats"]')!);
+    const input = document.querySelector('[data-advisor-stats-import]') as HTMLInputElement;
+    expect(input.getAttribute('accept')).toBe('.pdf,.dvw,.zrv,.db,.sqlite');
+    expect(input.multiple).toBe(true);
+    expect(document.querySelector('[data-advisor-referto-note] a')!.getAttribute('href')).toBe('https://refertogara.volleyserve.it');
+    expect(document.querySelectorAll('[data-advisor-stats] input[type="file"]').length).toBe(1);
+    fireEvent.change(input, { target: { files: [new File(['x'], 'a.json')] } });
+    await waitFor(() => expect(screen.getByRole('alert').textContent).toContain('Formato non supportato'));
+    const bytes = new Uint8Array(readFileSync(`${process.cwd()}/src/import/datavolley/fixtures/demo-hollywood-blockers-melodic-spikers.dvw`));
+    const dvw = new File([bytes as BlobPart], 'set1.dvw');
+    Object.defineProperty(dvw, 'arrayBuffer', { value: async () => bytes.buffer });
+    const again = new File([bytes as BlobPart], 'set2.dvw');
+    Object.defineProperty(again, 'arrayBuffer', { value: async () => bytes.buffer });
+    fireEvent.change(input, { target: { files: [dvw, again] } });
+    await waitFor(() => expect(document.querySelector('[data-advisor-import-done]'), document.querySelector('[data-advisor-stats]')?.textContent ?? 'none').toBeTruthy(), { timeout: 4000 });
+    await waitFor(() => expect(document.querySelector('[data-advisor-stats] button[aria-pressed]')).toBeTruthy());
+    await waitFor(() => expect(document.querySelectorAll('[data-advisor-import-done]').length).toBe(2));
+    expect(document.querySelector('[data-advisor-import-done]')!.textContent).toContain('set1.dvw');
+    expect(document.querySelectorAll('[data-advisor-import-done]')[1]!.textContent).toContain('già importato');
+    expect((document.querySelector('[data-advisor-stats-team="own"]') as HTMLInputElement).value).not.toBe('');
+    expect((document.querySelector('[data-advisor-stats-team="opp"]') as HTMLInputElement).value).not.toBe('');
+  });
+
 describe('tactics advisor, list of requests', () => {
+  it('without data the rotation performance entry is there, asks for data and cannot weigh', async () => {
+    await open();
+    fireEvent.click(screen.getByRole('button', { name: /Scegli la tua tattica per conoscere/ }));
+    fireEvent.click(await screen.findByRole('button', { name: 'P1' }));
+    fireEvent.click(document.querySelector('[data-advisor-opp-first="serve"]')!);
+    fireEvent.click(document.querySelector('[data-advisor-next-step]')!);
+    fireEvent.click(document.querySelector('[data-advisor-case-kind="stats"]')!);
+    expect(document.querySelector('[data-advisor-stats-empty]')).toBeTruthy();
+    expect(document.querySelector('[data-advisor-stats-team]')).toBeNull();
+    expect(document.querySelector('[data-advisor-stats-import]')).toBeTruthy();
+    expect(document.querySelector('[data-advisor-stats-need]')).toBeTruthy();
+    expect(document.querySelector('[data-advisor-stats] button[aria-pressed]')).toBeNull();
+  });
+
   it('lists the requests, opens one on its own form and saves the change back to the list', async () => {
     await saveTactics({ ...emptyTactics(), intents: [{ id: 'i1', kind: 'structure', preference: 'want', priority: 1, mandatory: false, scope: { kind: 'all' }, note: '', mine: 'ATT3', theirs: 'ATT2' }] });
     await open();
     fireEvent.click(screen.getByRole('button', { name: /Scegli la tua tattica per conoscere/ }));
     fireEvent.click(await screen.findByRole('button', { name: 'P1' }));
+    fireEvent.click(document.querySelector('[data-advisor-opp-first="serve"]')!);
     advance(1);
     const item = await waitFor(() => { const b = document.querySelector('[data-intent-open="i1"]'); expect(b).toBeTruthy(); return b!; });
     expect(item.textContent).toMatch(/ATT3/);
@@ -338,20 +389,37 @@ describe('tactics advisor, list of requests', () => {
 });
 
 describe('tactics advisor', () => {
+  it('when the opponent start is not known, says so and offers only the requests that do not need it', async () => {
+    await open();
+    fireEvent.click(screen.getByRole('button', { name: /Scegli la tua tattica per conoscere/ }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Non lo so' }));
+    fireEvent.click(document.querySelector('[data-advisor-opp-first="serve"]')!);
+    fireEvent.click(document.querySelector('[data-advisor-next-step]')!);
+    expect(document.querySelector('[data-advisor-opp-unknown-note]')!.textContent).toContain('Non sapevi');
+    const kinds = [...document.querySelectorAll('[data-advisor-case-kind]')].map((b) => b.getAttribute('data-advisor-case-kind'));
+    expect(kinds).toEqual(['serveOwn', 'stats']);
+  });
+
   it('shows one block at a time: the start of the opponent, then the kind of request, then the proposals', async () => {
     await open();
     fireEvent.click(screen.getByRole('button', { name: /Scegli la tua tattica per conoscere/ }));
     const next = () => document.querySelector('[data-advisor-next-step]') as HTMLButtonElement;
     expect(document.querySelector('[data-advisor-step]')!.textContent).toBe('Passo 1 di 3');
-    expect(next().disabled).toBe(true);
+    fireEvent.click(next());
+    expect(document.querySelector('[data-advisor-opp-missing]')).toBeTruthy();
+    expect(document.querySelector('[data-advisor-step]')!.textContent).toBe('Passo 1 di 3');
     expect(document.querySelector('[data-advisor-back]')).toBeNull();
     expect(document.querySelector('[data-advisor-opp-first]')).toBeTruthy();
     fireEvent.click(await screen.findByRole('button', { name: 'P2' }));
-    expect(next().disabled).toBe(false);
+    fireEvent.click(next());
+    expect(document.querySelector('[data-advisor-opp-missing]')!.textContent).toContain('fase');
+    expect(document.querySelector('[data-advisor-opp-first="both"]')).toBeNull();
+    fireEvent.click(document.querySelector('[data-advisor-opp-first="serve"]')!);
+    expect(document.querySelector('[data-advisor-opp-missing]')).toBeNull();
     fireEvent.click(next());
     expect(document.querySelector('[data-advisor-opp]')).toBeNull();
     const kinds = [...document.querySelectorAll('[data-advisor-case-kind]')].map((b) => b.getAttribute('data-advisor-case-kind'));
-    expect(kinds).toEqual(['matchup', 'serveOwn', 'serveOpp']);
+    expect(kinds).toEqual(['matchup', 'serveOwn', 'serveOpp', 'stats']);
     expect(document.querySelector('[data-advisor-stats]')).toBeNull();
     expect(document.querySelector('.advisor form')).toBeNull();
     fireEvent.click(document.querySelector('[data-advisor-case-kind="serveOpp"]')!);
@@ -370,7 +438,7 @@ describe('tactics advisor', () => {
     expect(document.querySelector('[data-advisor-case-kind]')).toBeNull();
     expect(document.querySelector('[data-block-step]')!.textContent).toBe('Blocco 1 di 2');
     fireEvent.click(document.querySelector('[data-advisor-case-back]')!);
-    expect(document.querySelectorAll('[data-advisor-case-kind]').length).toBe(3);
+    expect(document.querySelectorAll('[data-advisor-case-kind]').length).toBe(4);
     expect(document.querySelector('.advisor form')).toBeNull();
     expect(document.querySelector('[data-advisor-apply]')).toBeTruthy();
     fireEvent.click(document.querySelector('[data-advisor-back]')!);
@@ -380,6 +448,7 @@ describe('tactics advisor', () => {
     await open();
     fireEvent.click(screen.getByRole('button', { name: /Scegli la tua tattica per conoscere/ }));
     fireEvent.click(await screen.findByRole('button', { name: 'P1' }));
+    fireEvent.click(document.querySelector('[data-advisor-opp-first="serve"]')!);
     advance(2);
     expect(document.querySelector('[data-advisor-empty]')).toBeTruthy();
     fireEvent.click(document.querySelector('[data-advisor-apply]')!);
@@ -391,6 +460,7 @@ describe('tactics advisor', () => {
     await waitFor(() => expect(document.querySelector('[data-marks-legend]')).toBeTruthy());
     fireEvent.click(screen.getByRole('button', { name: /Scegli la tua tattica per conoscere/ }));
     fireEvent.click(await screen.findByRole('button', { name: 'P3' }));
+    fireEvent.click(document.querySelector('[data-advisor-opp-first="serve"]')!);
     advance(2);
     const best = await waitFor(() => { const c = document.querySelector('.advisor-card.is-chosen'); expect(c).toBeTruthy(); return c!; });
     expect(best.textContent).toMatch(/contro P3/);

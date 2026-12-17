@@ -248,6 +248,24 @@ button.danger { border-color: #a40000; color: #a40000; font-weight: 600; }
 .intent-list { list-style: none; margin: 0; padding: 0; display: grid; gap: .4rem; }
 .intent-list li { display: flex; gap: .4rem; align-items: stretch; }
 .intent-list .intent-open { flex: 1; text-align: left; }
+/* Loading data in the wizard: one box, the button, the questions about the setters and the log, each with its own room. */
+.advisor .field { display: grid; gap: .25rem; }
+.advisor .field input { width: 100%; box-sizing: border-box; }
+.advisor [data-advisor-stats] { display: grid; gap: .8rem; }
+.advisor [data-advisor-stats] > p, .advisor .stats-import p { margin: 0; }
+.advisor-stats-teams { display: grid; gap: .6rem; grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); }
+.stats-import { display: grid; gap: .6rem; padding: .8rem; border: 1px solid var(--line); border-radius: .6rem; }
+.stats-import label.file { display: inline-flex; align-items: center; justify-content: center; justify-self: start; min-height: 44px; padding: .35rem .9rem; border: 1px solid var(--accent); border-radius: .5rem; background: var(--accent); color: var(--accent-ink); cursor: pointer; font-weight: 600; position: relative; }
+.stats-import label.file input { position: absolute; inset: 0; opacity: 0; cursor: pointer; width: 100%; min-height: 0; }
+.stats-import label.file:focus-within { outline: 3px solid var(--accent); outline-offset: 2px; }
+.stats-import label.file.is-busy { opacity: .6; cursor: progress; }
+.setter-asks { display: grid; gap: .6rem; }
+.setter-ask { margin: 0; padding: .6rem .8rem; border: 1px solid var(--line); border-radius: .5rem; display: grid; gap: .4rem; min-width: 0; }
+.setter-ask legend { font-weight: 600; padding: 0 .3rem; }
+.setter-list { display: grid; gap: .3rem .8rem; grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr)); }
+.setter-item { display: flex; align-items: center; gap: .5rem; min-height: 36px; }
+.setter-item input { min-height: 0; width: 1.2rem; height: 1.2rem; }
+.import-log { list-style: none; margin: 0; padding: 0; display: grid; gap: .3rem; }
 .advisor-cases { display: grid; gap: .5rem; }
 .advisor-cases button { text-align: left; }
 .advisor-cards { display: grid; gap: .6rem; grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr)); }

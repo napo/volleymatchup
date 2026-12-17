@@ -15,7 +15,7 @@ export interface SideFile {
   names: Record<TeamSide, string>;
   /** Day of the match as YYYY-MM-DD, when the file says it. */
   date?: string | null;
-  /** Counts the rallies of one team. `setter` (jersey number) is asked only by files that do not say who the setter is. */
+  /** Counts the rallies of one team. `setter` (jersey number, or several separated by commas) is asked only by files that do not say who the setter is. */
   read: (side: TeamSide, setter?: string) => MatchupRotationsData;
   players: (side: TeamSide) => ArchivePlayer[];
   /** Candidates for the setter of a team, when the file does not say: the app asks the user. */
