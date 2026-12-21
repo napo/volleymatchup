@@ -288,4 +288,15 @@ button.danger { border-color: #a40000; color: #a40000; font-weight: 600; }
   .card p a, .card li a, .card dd a { display: inline-block; padding-block: .6rem; margin-block: -.6rem; }
 }
 .advisor label.check { display: flex; align-items: center; gap: .5rem; font-weight: 600; } .advisor-stats-summary { border: 1px solid currentColor; border-radius: .4rem; padding: .4rem .8rem; margin: .6rem 0; } .advisor-stats-summary h5 { margin: .2rem 0; font-size: 1rem; } .advisor-stats-summary ul { margin: .2rem 0; padding-left: 1.2rem; }
-.team-data { border-collapse: collapse; width: 100%; margin: .6rem 0; } .team-data caption { text-align: left; font-weight: 600; padding-bottom: .3rem; } .team-data th, .team-data td { padding: .35rem .5rem; border-bottom: 1px solid currentColor; text-align: left; } .team-data td:nth-child(3), .team-data td:nth-child(4), .team-data thead th:nth-child(3), .team-data thead th:nth-child(4) { text-align: center; } .team-data input[type=radio] { width: 1.3rem; height: 1.3rem; }
+.team-data { border-collapse: collapse; width: 100%; margin: .6rem 0; } .team-data caption { text-align: left; font-weight: 600; padding-bottom: .3rem; } .team-data th, .team-data td { padding: .35rem .5rem; border-bottom: 1px solid currentColor; text-align: left; } .team-data td:nth-child(4), .team-data td:nth-child(5), .team-data thead th:nth-child(4), .team-data thead th:nth-child(5) { text-align: center; } .team-data input[type=radio] { width: 1.3rem; height: 1.3rem; }
+.team-card-toggle { min-width: 2.2rem; min-height: 2.2rem; } .team-card { padding: .4rem 0 .6rem; } .team-card h5 { margin: .5rem 0 .2rem; font-size: .95rem; } .team-card ul { margin: .2rem 0; padding-left: 1.2rem; } .team-card-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); gap: 0 1rem; } .team-data tr.team-card-row td { border-bottom: 2px solid currentColor; }
+.advisor-modes { display: grid; gap: .6rem; margin: .6rem 0; } .advisor .advisor-modes button { display: block; width: 100%; text-align: left; padding: .8rem 1rem; } .advisor .advisor-modes button strong { display: block; font-size: 1.05rem; margin-bottom: .3rem; } .advisor .advisor-modes button span { display: block; font-weight: 400; font-size: .92rem; line-height: 1.35; } .synth-wheel { max-width: 26rem; margin: .4rem auto; } .synth-wheel svg { width: 100%; height: auto; display: block; } .synth-legend { font-weight: 600; }
+/* The answer of the synthesis: the start of my team, large, then against what and how sure. */
+.synth-answer { border: 2px solid var(--accent); border-radius: .6rem; padding: .7rem 1rem; margin: .8rem 0; }
+.synth-answer p { margin: .15rem 0; }
+.synth-answer-label { font-weight: 600; }
+.synth-answer-pos { font-size: 2.2rem; font-weight: 800; line-height: 1.1; }
+.data-edges-toggle { margin: .5rem 0; }
+.data-edges-toggle p { margin: .3rem 0 0; font-size: .9rem; }
+.wheel-who { font-weight: 600; margin: .4rem 0; }
+.synth-wheel { touch-action: none; cursor: grab; }

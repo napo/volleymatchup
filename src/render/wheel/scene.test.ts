@@ -16,3 +16,16 @@ describe('wheel scene, compact', () => {
     expect(compact).not.toContain('data-front-roles');
   });
 });
+
+describe('phases read from the data', () => {
+  it('tints each phase and writes its sign next to the number, dashed when the data are few', () => {
+    const edges = Array.from({ length: 12 }, (_, i) => ({ tone: (['advantage', 'even', 'disadvantage'] as const)[i % 3]!, lowData: i === 0 }));
+    const scene = buildWheelScene({ start: { ra0: 0, rb0: 0, aServesFirst: true }, structureLabel: () => '', phaseNumbers: true, edges });
+    const flat = JSON.stringify(scene);
+    expect((flat.match(/"data-edge":"advantage"/g) ?? []).length).toBe(4);
+    expect((flat.match(/"data-edge-sign":"disadvantage"/g) ?? []).length).toBe(4);
+    expect(flat).toContain('"text":"1+"');
+    expect(flat).toContain('"text":"3-"');
+    expect((flat.match(/"data-low-data":"true"/g) ?? []).length).toBe(1);
+  });
+});

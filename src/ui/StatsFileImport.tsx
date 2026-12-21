@@ -10,6 +10,7 @@ import { REFERTO_VOLLEY_URL } from '../config';
 import { readZrv, ZrvError } from '../exchange/zrv';
 import type { TeamSide } from '../import/datavolley/common';
 import { DvwError, readDvw, type DvwErrorCode } from '../import/datavolley/rotations';
+import type { SetterGuess } from '../import/referto/infer-setters';
 import { fromDvw, type SideFile } from '../import/side-file';
 import { loadKnownSetters, saveKnownSetters } from '../storage/setters';
 import { addMatch, loadAliases, makeRecord, matchName, teamOfName } from '../storage/matches';
@@ -29,8 +30,10 @@ interface Job {
   /** What to ask per team: the players to flag, and the setters already known (not asked again). */
   ask: Partial<Record<TeamSide, string[]>>;
   known: Partial<Record<TeamSide, string[]>>;
-  /** The setters flagged by the coach. */
+  /** The setters flagged by the coach (at first, the ones the file lets deduce). */
   setters: Partial<Record<TeamSide, string[]>>;
+  /** What the file lets deduce about the setters, shown as a proposal to check. */
+  guess: Partial<Record<TeamSide, SetterGuess | null>>;
   /** The coach has answered: what is flagged is used. */
   answered: boolean;
 }
@@ -39,6 +42,22 @@ interface Line { id: number; ok: boolean; text: string }
 interface Props {
   /** Called when the archive has changed, so the analysis can read it again. */
   onImported: () => void;
+}
+
+const numbers = (xs: readonly string[]): string => xs.map((n) => `#${n}`).join(', ');
+
+/** What the scoresheet lets deduce about the setters: a proposal to check, never a fact. */
+function GuessNote({ t, guess }: { t: Translate; guess: SetterGuess | null }) {
+  if (!guess) return null;
+  if (guess.how === 'marked') return <p role="note" data-setter-guess="marked">{t('advisorSettersMarked', { list: numbers(guess.setters) })}</p>;
+  if (guess.setters.length === 0 && guess.pair) return <p role="note" data-setter-guess="pair">{t('advisorSettersPair', { a: `#${guess.pair[0]}`, b: `#${guess.pair[1]}` })}</p>;
+  const [first, ...seconds] = guess.setters;
+  return (
+    <p role="note" data-setter-guess="deduced">
+      {t('advisorSettersGuess', { setter: `#${first}` })}
+      {seconds.length > 0 && <> {t('advisorSettersGuessSecond', { list: numbers(seconds) })}</>}
+    </p>
+  );
 }
 
 const errorText = (t: Translate, err: unknown, fallback: DvwErrorCode): string =>
@@ -87,6 +106,8 @@ export function StatsFileImport({ onImported }: Props) {
     const need: TeamSide[] = [];
     const ask: Job['ask'] = {};
     const known: Job['known'] = {};
+    const proposed: Job['setters'] = { ...job.setters };
+    const guess: Job['guess'] = {};
     const remembered = await loadKnownSetters();
     let firstError: unknown = null;
     for (const side of SIDES) {
@@ -100,7 +121,14 @@ export function StatsFileImport({ onImported }: Props) {
         const id = await findTeamId(name);
         const q = setterQuestion(id ? remembered[id] : undefined, numbers);
         setters = [...new Set([...q.setters, ...(job.setters[side] ?? [])])];
-        if (!job.answered && (q.ask.length > 0 || q.setters.length === 0)) { need.push(side); ask[side] = q.ask; known[side] = q.setters; continue; }
+        if (!job.answered && (q.ask.length > 0 || q.setters.length === 0)) {
+          need.push(side); ask[side] = q.ask; known[side] = q.setters;
+          // The setters the sheet lets deduce are flagged at first: the coach checks them and can change them.
+          const g = job.file.setterGuess?.(side) ?? null;
+          guess[side] = g;
+          if (proposed[side] === undefined && g) proposed[side] = g.setters.filter((n) => q.ask.includes(n));
+          continue;
+        }
       }
       const setter = setters.length ? setters.join(',') : undefined;
       try {
@@ -114,7 +142,7 @@ export function StatsFileImport({ onImported }: Props) {
         else if (reads.length === 0 && firstError === null) firstError = e;
       }
     }
-    if (need.length > 0) return { ...job, need, ask, known };
+    if (need.length > 0) return { ...job, need, ask, known, setters: proposed, guess };
     if (reads.length === 0) throw firstError ?? new DvwError('noRallies');
     const ids: string[] = [];
     let saved = 0;
@@ -137,7 +165,7 @@ export function StatsFileImport({ onImported }: Props) {
   };
 
   const jobsOf = async (f: File, firstId: number): Promise<Job[]> => {
-    const mk = (file: SideFile, source: MatchSource, label: string, n: number): Job => ({ id: firstId + n, label, file, source, need: [], ask: {}, known: {}, setters: {}, answered: false });
+    const mk = (file: SideFile, source: MatchSource, label: string, n: number): Job => ({ id: firstId + n, label, file, source, need: [], ask: {}, known: {}, setters: {}, guess: {}, answered: false });
     if (/\.pdf$/i.test(f.name)) {
       const { readRefertoPdf, refertoFile } = await import('../import/referto/rotations');
       return [mk(refertoFile(await readRefertoPdf(f)), 'referto', f.name, 0)];
@@ -220,6 +248,7 @@ export function StatsFileImport({ onImported }: Props) {
             <fieldset key={`${job.id}-${side}`} className="setter-ask" data-setter-ask={`${job.id}-${side}`}>
               <legend>{job.file.names[side]} <span className="muted">({job.label})</span></legend>
               <p className="muted">{(job.known[side]?.length ?? 0) > 0 ? t('advisorSettersNew') : t('advisorSettersWho')}</p>
+              <GuessNote t={t} guess={job.guess[side] ?? null} />
               <div className="setter-list">
                 {(job.file.setterChoices?.(side) ?? []).filter((p) => (job.ask[side] ?? []).includes(p.number)).map((p) => (
                   <label key={p.number} className="setter-item">

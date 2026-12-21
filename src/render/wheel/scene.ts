@@ -50,6 +50,8 @@ export interface HexagonOptions {
   cut?: boolean;
   /** Slice outline in mm. */
   edge?: number;
+  /** Slices without the colour of their kind (the data estimate is drawn over them). */
+  plain?: boolean;
 }
 
 const sliceCorner = (angle: number, radius: number, cx: number, cy: number, turn: number): [number, number] =>
@@ -77,7 +79,8 @@ export function hexagonNode(options: HexagonOptions): Node {
     const [tx, ty] = [px, top + options.codeSize * 0.78 - options.codeSize * 0.35];
     const [sx, sy] = [px, top + options.codeSize + 1 + options.structureSize * 0.78 - options.structureSize * 0.35];
     const [rx, ry] = [px, top + options.codeSize + 1 + options.structureSize + 0.8 + rolesSize * 0.78];
-    const fill = slice.kind === 'S' ? palette.rotation[slice.rotation] : palette.receive;
+    // With the data estimate on, the slices are plain: the only colours are the ones of the estimate.
+    const fill = options.plain ? palette.paper : slice.kind === 'S' ? palette.rotation[slice.rotation] : palette.receive;
     const slot = mod12(slice.slice + (options.offset ?? 0));
     const attrs = { 'data-team': options.team, 'data-slot': slot, 'data-slice': slice.code, 'data-rotation': slice.setterPosition, 'data-structure': slice.structure };
     const parts: Node[] = [{ kind: 'poly', points, fill, stroke: palette.line, strokeWidth: edge }];
@@ -132,7 +135,16 @@ export interface WheelSceneOptions {
    * Needs `phaseNumbers`.
    */
   marks?: ReadonlyArray<{ want: number; avoid: number }>;
+  /**
+   * For each phase (index 0..11): what the data estimate for my team. The slices are drawn plain and each phase is tinted, both
+   * hexagons, with the colour of its estimate; next to the phase number a sign (+ advantage, = even, - disadvantage), so the colour is
+   * never alone, and `pct` (estimated share of rallies won by my team in that phase) when given. A phase with little data has a dashed
+   * outline. Needs `phaseNumbers`.
+   */
+  edges?: ReadonlyArray<{ tone: 'advantage' | 'even' | 'disadvantage'; lowData: boolean; pct?: number }>;
 }
+
+const EDGE_SIGN = { advantage: '+', even: '=', disadvantage: '-' } as const;
 
 export const WHEEL_SCENE_SIZE = { width: 190, height: 166 } as const;
 
@@ -145,7 +157,8 @@ export function buildWheelScene(options: WheelSceneOptions): Scene {
   const cx = WHEEL_SCENE_SIZE.width / 2;
   const cy = WHEEL_SCENE_SIZE.height / 2;
   const selected = options.selectedPhase !== undefined && options.selectedPhase !== null ? alignment.phaseSlots[options.selectedPhase] ?? null : null;
-  const common = { palette, structureLabel: options.structureLabel, ...(options.lineLabel ? { lineLabel: options.lineLabel } : {}), ...(options.kindLabel ? { kindLabel: options.kindLabel } : {}), ...(options.rolesLabel ? { rolesLabel: options.rolesLabel } : {}), cx, cy };
+  const plain = Boolean(options.edges);
+  const common = { palette, plain, structureLabel: options.structureLabel, ...(options.lineLabel ? { lineLabel: options.lineLabel } : {}), ...(options.kindLabel ? { kindLabel: options.kindLabel } : {}), ...(options.rolesLabel ? { rolesLabel: options.rolesLabel } : {}), cx, cy };
   const outer = hexagonNode({
     ...common, name: 'Outer', team: 'B', lineWidth: 25, radius: OUTER_RADIUS, codeSize: codeOnly ? (compact ? 11 : 9) : compact ? 8 : 7, structureSize: codeOnly ? 0 : options.lineLabel ? (compact ? 4.6 : 3.8) : compact ? 4.2 : 3.4, rolesSize: compact ? 0 : 2.8, codeAt: codeOnly ? 0.78 : 0.86, structureAt: codeOnly ? 0.78 : 0.74,
     selectedSlice: selected, startSlice: alignment.startSlot,
@@ -155,8 +168,11 @@ export function buildWheelScene(options: WheelSceneOptions): Scene {
     ...common, name: 'Inner', team: 'A', lineWidth: 17, radius: INNER_RADIUS, offset: alignment.offset, codeSize: codeOnly ? (compact ? 11 : 8) : compact ? 8.5 : 6, structureSize: codeOnly ? 0 : options.lineLabel ? (compact ? 4.6 : 3.6) : compact ? 5 : 3, rolesSize: compact ? 0 : 2.6,
     codeAt: codeOnly ? 0.62 : compact ? 0.82 : 0.8, structureAt: codeOnly ? 0.62 : compact ? 0.58 : 0.6, selectedSlice: innerSlice(selected), startSlice: innerSlice(alignment.startSlot), edge: 0.4,
   });
-  const children: Node[] = [{ kind: 'rect', x: 0, y: 0, width: WHEEL_SCENE_SIZE.width, height: WHEEL_SCENE_SIZE.height, fill: palette.paper }, outer, inner];
-  if (options.phaseNumbers) children.push(phaseNumbers(alignment, cx, cy, palette, options.marks, compact ? 5.6 : 3.4));
+  const children: Node[] = [{ kind: 'rect', x: 0, y: 0, width: WHEEL_SCENE_SIZE.width, height: WHEEL_SCENE_SIZE.height, fill: palette.paper }, outer];
+  children.push(inner);
+  // Over both hexagons: the whole phase (the opponent's slice and mine) has the colour of the estimate.
+  if (options.edges) children.push(edgeTints(alignment, cx, cy, palette, options.edges));
+  if (options.phaseNumbers) children.push(phaseNumbers(alignment, cx, cy, palette, options.marks, compact ? 5.6 : 3.4, options.edges));
   return {
     width: WHEEL_SCENE_SIZE.width,
     height: WHEEL_SCENE_SIZE.height,
@@ -166,10 +182,31 @@ export function buildWheelScene(options: WheelSceneOptions): Scene {
   };
 }
 
-/** Order of play on the rim of the outer hexagon, with the marks of the coach's requests when given. */
-function phaseNumbers(alignment: Alignment, cx: number, cy: number, palette: WheelPalette, marks?: ReadonlyArray<{ want: number; avoid: number }>, size = 3.4): Node {
+/** The tint of each phase read from the data, on the slot of the outer hexagon (the inner one is drawn over its centre). */
+function edgeTints(alignment: Alignment, cx: number, cy: number, palette: WheelPalette, edges: NonNullable<WheelSceneOptions['edges']>): Node {
+  const nodes: Node[] = alignment.phaseSlots.map((slot, index): Node => {
+    const e = edges[index] ?? { tone: 'even' as const, lowData: true };
+    const a0 = slot * 30;
+    const points: [number, number][] = [[cx, cy], polar(cx, cy, hexRadiusAt(a0, OUTER_RADIUS), a0), polar(cx, cy, hexRadiusAt(a0 + 30, OUTER_RADIUS), a0 + 30)];
+    const colour = palette.edge[e.tone];
+    return { kind: 'poly', points, fill: colour, fillOpacity: e.tone === 'even' ? 0.1 : 0.3, stroke: colour, strokeWidth: 0.6, ...(e.lowData ? { dash: [2, 1.2] } : {}), attrs: { 'data-edge': e.tone, 'data-phase': index + 1, 'data-low-data': e.lowData ? 'true' : 'false' } };
+  });
+  return group('Data estimate', nodes);
+}
+
+/** Order of play on the rim of the outer hexagon, with the marks of the coach's requests and the sign of the data estimate when given. */
+function phaseNumbers(alignment: Alignment, cx: number, cy: number, palette: WheelPalette, marks?: ReadonlyArray<{ want: number; avoid: number }>, size = 3.4, edges?: WheelSceneOptions['edges']): Node {
   const nodes: Node[] = alignment.phaseSlots.map((slot, index): Node => {
     const [x, y] = polar(cx, cy, OUTER_RADIUS * 0.93, slot * 30 + 15);
+    const edge = edges?.[index];
+    if (edge) {
+      const text = `${index + 1}${EDGE_SIGN[edge.tone]}${edge.pct !== undefined ? ` ${edge.pct}%` : ''}`;
+      // A longer text grows away from the wheel, so it does not cover the slices.
+      const dx = x - cx;
+      const anchor: 'start' | 'middle' | 'end' = edge.pct === undefined ? 'middle' : dx > 25 ? 'start' : dx < -25 ? 'end' : 'middle';
+      const shift = anchor === 'start' ? -2 : anchor === 'end' ? 2 : 0;
+      return { kind: 'text', x: round(x + shift), y: round(y + 1.2), text, size: size * 1.15, anchor, bold: true, fill: palette.edge[edge.tone], attrs: { 'data-phase': index + 1, 'data-edge-sign': edge.tone, ...(edge.pct !== undefined ? { 'data-edge-pct': edge.pct } : {}) } };
+    }
     const m = marks?.[index];
     const want = m?.want ?? 0;
     const avoid = m?.avoid ?? 0;

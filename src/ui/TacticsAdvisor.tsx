@@ -8,15 +8,13 @@ import { advise } from '../core/tactics/advise';
 import { explainCandidate } from '../core/tactics/evaluate';
 import type { Candidate } from '../core/tactics/evaluate';
 import { useApp } from './app-state';
-import { StatsFileImport } from './StatsFileImport';
-import { useRoster } from './roster-state';
+import { StatsAdvisor } from './StatsAdvisor';
 import { explainLines } from './explain-lines';
 import { Modal } from './Modal';
 import { RequestsEditor } from './RequestsEditor';
 import type { FixedCase } from './RequestsEditor';
 import type { Intent } from '../core/tactics/types';
 import { useTactics, useTacticsEnv } from './tactics-state';
-import { TeamDataTable } from './TeamDataTable';
 import { useStatsWeighting } from './use-stats-weighting';
 
 const POSITIONS: readonly CourtPos[] = [1, 2, 3, 4, 5, 6];
@@ -27,16 +25,16 @@ type OppFirst = 'serve' | 'receive';
 /** The wizard shows one block at a time: the opponent's start (rotation and phase), the kind of requests, then the proposals. */
 const STEPS = ['opp', 'cases', 'result'] as const;
 type Step = (typeof STEPS)[number];
-/** The cases of tactical request the coach can write; 'stats' is not a request: it weighs the phases by the data and needs them. */
-type CaseKey = 'matchup' | 'serveOwn' | 'serveOpp' | 'stats' | 'structure' | 'start';
-const CASE_FORM: Record<Exclude<CaseKey, 'stats'>, FixedCase> = {
+/** The cases of tactical request the coach can write. */
+type CaseKey = 'matchup' | 'serveOwn' | 'serveOpp' | 'structure' | 'start';
+const CASE_FORM: Record<CaseKey, FixedCase> = {
   matchup: { kind: 'matchup' },
   structure: { kind: 'structure' },
   start: { kind: 'start' },
   serveOwn: { kind: 'serve', side: 'own' },
   serveOpp: { kind: 'serve', side: 'opp' },
 };
-const CASE_LABEL = { matchup: 'advisorCaseMatchup', serveOwn: 'advisorCaseServeOwn', serveOpp: 'advisorCaseServeOpp', stats: 'advisorCaseStats', structure: 'kind.structure', start: 'kind.start' } as const;
+const CASE_LABEL = { matchup: 'advisorCaseMatchup', serveOwn: 'advisorCaseServeOwn', serveOpp: 'advisorCaseServeOpp', structure: 'kind.structure', start: 'kind.start' } as const;
 /** The case whose form changes a request that is already in the list. */
 const caseOf = (i: Intent): CaseKey => (i.kind === 'serve' ? (i.side === 'own' ? 'serveOwn' : 'serveOpp') : i.kind);
 
@@ -53,9 +51,8 @@ interface Props {
  */
 export function TacticsAdvisor({ onApply, onClose }: Props) {
   const { t, settings } = useApp();
-  const { state, change } = useTactics();
+  const { state } = useTactics();
   const env = useTacticsEnv();
-  const roster = useRoster();
   const weighting = useStatsWeighting(state.phaseWeighting);
   const [caseKey, setCaseKey] = useState<CaseKey | null>(null);
   const [editing, setEditing] = useState<Intent | null>(null);
@@ -65,6 +62,8 @@ export function TacticsAdvisor({ onApply, onClose }: Props) {
   const [oppFirst, setOppFirst] = useState<OppFirst | null>(null);
   const [picked, setPicked] = useState<string | null>(null);
   const [stepNo, setStepNo] = useState(0);
+  /** The first question: the analysis of the rotation performance (needs data) or the requests of the coach. */
+  const [mode, setMode] = useState<'stats' | 'rules' | null>(null);
   const step: Step = STEPS[stepNo]!;
   const headingRef = useRef<HTMLHeadingElement>(null);
   useEffect(() => { if (stepNo > 0) headingRef.current?.focus(); }, [stepNo]);
@@ -104,6 +103,29 @@ export function TacticsAdvisor({ onApply, onClose }: Props) {
 
   const next = advice && chosen ? advice.ranking.filter((c) => keyOf(c) !== keyOf(chosen)).slice(0, NEXT_SHOWN) : [];
 
+  if (mode !== 'rules') {
+    return (
+      <Modal title={t('advisorTitle')} onClose={onClose}>
+        <div className="advisor" data-view="tactics-advisor">
+          {mode === null ? (
+            <>
+              <h3 id="advisor-mode-label">{t('advisorModeQ')}</h3>
+              <div className="advisor-modes" role="group" aria-labelledby="advisor-mode-label">
+                <button type="button" onClick={() => setMode('stats')} data-advisor-mode="stats"><strong>{t('advisorModeStats')}</strong><span>{t('advisorModeStatsHint')}</span></button>
+                <button type="button" onClick={() => setMode('rules')} data-advisor-mode="rules"><strong>{t('advisorModeRules')}</strong><span>{t('advisorModeRulesHint')}</span></button>
+              </div>
+            </>
+          ) : (
+            <>
+              <h3>{t('advisorModeStats')}</h3>
+              <StatsAdvisor onBack={() => setMode(null)} onApply={(s) => { onApply(s); onClose(); }} />
+            </>
+          )}
+        </div>
+      </Modal>
+    );
+  }
+
   return (
     <Modal title={t('advisorTitle')} onClose={finish}>
       <div className="advisor" data-view="tactics-advisor">
@@ -131,7 +153,7 @@ export function TacticsAdvisor({ onApply, onClose }: Props) {
             {opp === 'unknown' && <p role="note" data-advisor-opp-unknown-note="true">{t('advisorOppUnknownNote')}</p>}
             <p className="muted">{t('advisorRequestsHint')}</p>
             <div className="advisor-cases" role="group" aria-labelledby="advisor-step-heading">
-              {((opp === 'unknown' ? ['serveOwn'] : ['matchup', 'serveOwn', 'serveOpp']) as readonly CaseKey[]).concat(['stats']).map((k) => (
+              {((opp === 'unknown' ? ['serveOwn'] : ['matchup', 'serveOwn', 'serveOpp']) as readonly CaseKey[]).map((k) => (
                 <button key={k} type="button" onClick={() => { setEditing(null); setCaseKey(k); }} data-advisor-case-kind={k}>{t(CASE_LABEL[k])}</button>
               ))}
             </div>
@@ -143,31 +165,7 @@ export function TacticsAdvisor({ onApply, onClose }: Props) {
         {step === 'cases' && caseKey !== null && (
           <div data-advisor-subview={caseKey}>
             <h4>{t(CASE_LABEL[caseKey])}</h4>
-            {caseKey === 'stats' ? (
-              <div data-advisor-stats="true">
-                <p className="muted">{t('advisorStatsHelp')}</p>
-                <TeamDataTable teams={roster.teams} stats={weighting.statsByTeam} ownId={roster.pick.ownTeamId} oppId={roster.pick.oppTeamId} onPick={roster.setPick} />
-                {weighting.teamsWithData.length === 0 && <p role="note" data-advisor-stats-empty="true">{t('advisorStatsNoArchive')}</p>}
-                <StatsFileImport onImported={weighting.reload} />
-                {weighting.canWeigh
-                  ? (
-                    <>
-                      <section className="advisor-stats-summary" aria-labelledby="advisor-stats-loaded" data-advisor-stats-summary="true">
-                        <h5 id="advisor-stats-loaded">{t('advisorStatsLoaded')}</h5>
-                        <ul>{[weighting.summary.own, weighting.summary.opp].map((x, n) => x && <li key={n}>{t('advisorStatsTeamLine', { name: x.name, matches: x.matches, rallies: x.rallies, fewest: x.fewestInRotation })}</li>)}</ul>
-                        {(weighting.summary.own?.thin || weighting.summary.opp?.thin) && <p role="note" data-advisor-stats-thin="true">{t('advisorStatsThin')}</p>}
-                      </section>
-                      <label className="check" data-advisor-stats-toggle="true">
-                        <input type="checkbox" checked={state.phaseWeighting === 'visits'} onChange={(e) => change({ ...state, phaseWeighting: e.target.checked ? 'visits' : 'equal' })} />
-                        {' '}{t('advisorStatsOn')}
-                      </label>
-                      <p className="muted">{t(state.phaseWeighting === 'visits' ? 'advisorStatsActive' : 'advisorStatsToggleHint')}</p>
-                      <p className="muted">{t('advisorStatsDoneHint')}</p>
-                    </>
-                  )
-                  : <p role="note" data-advisor-stats-need="true">{t('advisorStatsNeedBoth')}</p>}
-              </div>
-            ) : <RequestsEditor key={`${caseKey}-${editing?.id ?? 'new'}`} fixed={CASE_FORM[caseKey]} showList={false} onAdded={backToList} {...(editing ? { edit: editing } : {})} />}
+            <RequestsEditor key={`${caseKey}-${editing?.id ?? 'new'}`} fixed={CASE_FORM[caseKey]} showList={false} onAdded={backToList} {...(editing ? { edit: editing } : {})} />
           </div>
         )}
         {step === 'result' && advice && (
@@ -207,11 +205,11 @@ export function TacticsAdvisor({ onApply, onClose }: Props) {
         <div className="buttons">
           {step === 'cases' && caseKey !== null ? (
             <>
-              <button type="button" className={caseKey === 'stats' ? 'primary' : ''} onClick={backToList} data-advisor-case-back="true">{t(caseKey === 'stats' ? 'advisorCaseDone' : 'advisorCaseCancel')}</button>
+              <button type="button" onClick={backToList} data-advisor-case-back="true">{t('advisorCaseCancel')}</button>
             </>
           ) : (
             <>
-              {stepNo > 0 && <button type="button" onClick={() => setStepNo(stepNo - 1)} data-advisor-back="true">{t('advisorBack')}</button>}
+              <button type="button" onClick={() => (stepNo > 0 ? setStepNo(stepNo - 1) : setMode(null))} data-advisor-back="true">{t('advisorBack')}</button>
               {!isLast && <button type="button" className={step === 'cases' ? '' : 'primary'} onClick={() => { if (!canNext) { setNeedOpp(true); return; } setNeedOpp(false); setStepNo(stepNo + 1); }} data-advisor-next-step="true">{t(step === 'cases' ? 'advisorSeeStarts' : 'advisorNextStep')}</button>}
               {step !== 'opp' && <button type="button" className="primary" onClick={finish} data-advisor-apply="true">{chosen ? t('advisorApply') : t('close')}</button>}
             </>

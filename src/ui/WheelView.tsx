@@ -1,14 +1,14 @@
 // SPDX-FileCopyrightText: 2026 Maurizio Napolitano <maurizio.napolitano@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import type { KeyboardEvent, PointerEvent as ReactPointerEvent } from 'react';
+import type { KeyboardEvent } from 'react';
 import { phasesOf } from '../core/clash/phases';
 import type { MatchupStart } from '../core/clash/phases';
 import { ROTATION_INDEXES, setterPositionOfRotation } from '../core/rotation/types';
 import type { RotationIndex } from '../core/rotation/types';
 import { sceneToSvg } from '../render/svg';
 import { alignmentOf, turnInner } from '../render/wheel/geometry';
-import { INNER_RADIUS, WHEEL_SCENE_SIZE, buildWheelScene } from '../render/wheel/scene';
+import { WHEEL_SCENE_SIZE, buildWheelScene } from '../render/wheel/scene';
 
 /** Duration of the turn of the inner hexagon, in ms. */
 export const TURN_MS = 380;
@@ -21,15 +21,11 @@ import { TacticsAdvisor } from './TacticsAdvisor';
 import { describeIntent } from './tactics-text';
 import { phaseSituations } from '../core/tactics/evaluate';
 import { useTactics, useTacticsEnv } from './tactics-state';
+import { Switch } from './Switch';
+import { useDataEdges, wheelEdges } from './use-data-edges';
+import { useWheelDrag } from './use-wheel-drag';
 
 const DEFAULT_START: MatchupStart = { ra0: 0, rb0: 0, aServesFirst: true };
-/** Below this turn a press on the wheel is a tap, not a drag. */
-const DRAG_THRESHOLD = 12;
-
-interface Drag { pointerId: number; startAngle: number; base: MatchupStart; steps: number; moved: boolean }
-
-/** Angle of a point around the centre, clockwise from the top, in degrees. */
-const angleOf = (x: number, y: number): number => (Math.atan2(x, -y) * 180) / Math.PI;
 
 /** True on a phone-sized screen: the wheel is then drawn with larger labels. */
 function useCompactScreen(): boolean {
@@ -48,16 +44,15 @@ function useCompactScreen(): boolean {
 export function WheelView() {
   const { settings, update, t } = useApp();
   const [selectedPhase, setSelectedPhase] = useState(0);
-  const [live, setLive] = useState<MatchupStart | null>(null);
   const [helpOpen, setHelpOpen] = useState(false);
   const [advisorOpen, setAdvisorOpen] = useState(false);
   const [notice, setNotice] = useState<MatchupStart | null>(null);
   const closeAdvisor = useCallback(() => setAdvisorOpen(false), []);
-  const drag = useRef<Drag | null>(null);
-  const suppressClick = useRef(false);
   const stage = useRef<HTMLDivElement>(null);
 
-  const start = live ?? settings.wheel;
+  const setStartRef = useRef<(next: MatchupStart) => void>(() => {});
+  const wheelDrag = useWheelDrag(stage, settings.wheel, (next) => setStartRef.current(next));
+  const start = wheelDrag.live ?? settings.wheel;
   const phases = useMemo(() => phasesOf(start.ra0, start.rb0, start.aServesFirst), [start.ra0, start.rb0, start.aServesFirst]);
   const alignment = useMemo(() => alignmentOf(start), [start]);
   const phase = phases[selectedPhase] ?? phases[0]!;
@@ -68,6 +63,14 @@ export function WheelView() {
   const situations = useMemo(() => phaseSituations(tactics.intents, start, env.ctx), [tactics.intents, start, env.ctx]);
   const marks = useMemo(() => situations.map((s) => ({ want: s.want.length, avoid: s.avoid.length })), [situations]);
   const anyMarks = marks.some((m) => m.want > 0 || m.avoid > 0);
+
+  // The data estimate of the two teams picked, read again on every start: MatchUp shows, the coach turns and decides.
+  const data = useDataEdges();
+  const reloadArchive = data.archive.reload;
+  // biome-ignore lint/correctness/useExhaustiveDependencies: read the archive again when the advisor closes (it may have imported files)
+  useEffect(() => { if (!advisorOpen) reloadArchive(); }, [advisorOpen]);
+  const edges = useMemo(() => (settings.dataEdges ? data.edgesOf(start) : null), [settings.dataEdges, data, start]);
+  const edge = edges?.[selectedPhase] ?? null;
 
   const compact = useCompactScreen();
   const svg = useMemo(() => sceneToSvg(buildWheelScene({
@@ -80,7 +83,8 @@ export function WheelView() {
     description: t('wheelDescription'),
     phaseNumbers: true,
     marks,
-  }), { physicalSize: false }), [start, compact, selectedPhase, settings.palette, t, marks, env.ctx.ownSequence, env.ctx.oppSequence]);
+    ...(edges ? { edges: wheelEdges(edges) } : {}),
+  }), { physicalSize: false }), [start, compact, selectedPhase, settings.palette, t, marks, env.ctx.ownSequence, env.ctx.oppSequence, edges]);
 
   // The inner hexagon turns to its new place instead of jumping (not with "no animations", nor where the browser cannot animate).
   const lastOffset = useRef<number | null>(null);
@@ -99,47 +103,11 @@ export function WheelView() {
   const setStart = (next: MatchupStart) => { update({ wheel: next }); setSelectedPhase(0); };
   const turn = (steps: number) => setStart(turnInner(settings.wheel, steps));
   const reset = () => setStart(DEFAULT_START);
+  setStartRef.current = setStart;
 
-  /** Point of the pointer in the coordinates of the drawing, relative to the centre of the wheel. */
-  const toWheel = (event: { clientX: number; clientY: number }): { x: number; y: number } => {
-    const rect = stage.current!.getBoundingClientRect();
-    const scale = WHEEL_SCENE_SIZE.width / rect.width;
-    return { x: (event.clientX - rect.left) * scale - WHEEL_SCENE_SIZE.width / 2, y: (event.clientY - rect.top) * scale - WHEEL_SCENE_SIZE.height / 2 };
-  };
-
-  const onPointerDown = (event: ReactPointerEvent<HTMLDivElement>) => {
-    const point = toWheel(event);
-    if (Math.hypot(point.x, point.y) > INNER_RADIUS) return; // only the inner hexagon is turned
-    drag.current = { pointerId: event.pointerId, startAngle: angleOf(point.x, point.y), base: settings.wheel, steps: 0, moved: false };
-    stage.current!.setPointerCapture?.(event.pointerId);
-  };
-  const onPointerMove = (event: ReactPointerEvent<HTMLDivElement>) => {
-    const current = drag.current;
-    if (!current || current.pointerId !== event.pointerId) return;
-    const point = toWheel(event);
-    let delta = angleOf(point.x, point.y) - current.startAngle;
-    delta = ((((delta + 180) % 360) + 360) % 360) - 180;
-    if (Math.abs(delta) > DRAG_THRESHOLD) current.moved = true;
-    const steps = Math.round(delta / 60);
-    if (current.moved && steps !== current.steps) {
-      current.steps = steps;
-      setLive(turnInner(current.base, steps)); // follows the finger one step at a time
-    }
-  };
-  const endDrag = (commit: boolean) => {
-    const current = drag.current;
-    drag.current = null;
-    if (!current) return;
-    if (current.moved) {
-      suppressClick.current = true;
-      window.setTimeout(() => { suppressClick.current = false; }, 0);
-      if (commit && current.steps !== 0) setStart(turnInner(current.base, current.steps));
-    }
-    setLive(null);
-  };
 
   const onClick = (event: React.MouseEvent<HTMLDivElement>) => {
-    if (suppressClick.current) return;
+    if (wheelDrag.wasDrag()) return;
     const group = (event.target as Element).closest?.('[data-slot]');
     const slot = group ? Number(group.getAttribute('data-slot')) : NaN;
     const index = alignment.phaseSlots.indexOf(slot);
@@ -202,16 +170,20 @@ export function WheelView() {
           </div>
         </div>
 
+        {data.ready && (
+          <div className="data-edges-toggle" data-edges-toggle="true">
+            <Switch checked={settings.dataEdges} onChange={(v) => update({ dataEdges: v })} label={t('wheelEdgesLabel')} yes={t('wheelEdgesOn')} no={t('wheelEdgesOff')} />
+            {edges && <p className="muted">{t('wheelEdgesLegend', { own: data.ownName, opp: data.oppName })}</p>}
+          </div>
+        )}
+        {data.ownName && data.oppName && <p className="wheel-who" data-wheel-who="true">{t('wheelWhoIsWho', { own: data.ownName, opp: data.oppName })}</p>}
         <div
           className="wheel-stage"
           ref={stage}
           tabIndex={0}
           role="group"
           aria-label={`${t('wheelTitle')}. ${t('wheelHelp')}`}
-          onPointerDown={onPointerDown}
-          onPointerMove={onPointerMove}
-          onPointerUp={() => endDrag(true)}
-          onPointerCancel={() => endDrag(false)}
+          {...wheelDrag.handlers}
           onClick={onClick}
           onKeyDown={onKeyDown}
           // The string comes from our own renderer, which escapes every text it is given.
@@ -232,6 +204,12 @@ export function WheelView() {
             <p><strong>{t('phaseCounter', { n: selectedPhase + 1, total: 12 })}</strong></p>
             <p><PhaseSentence ownServes={phase.aServes} ownSetter={phase.A.setterPosition} oppSetter={phase.B.setterPosition} /></p>
             <p>{kindText}</p>
+            {edge && (
+              <p data-phase-edge={edge.tone}>
+                {t('wheelEdgePhase', { sign: edge.tone === 'advantage' ? '+' : edge.tone === 'disadvantage' ? '-' : '=', tone: t(`wheelEdgeTone.${edge.tone}`), own: data.ownName, opp: data.oppName, a: Math.round(edge.pA * 100), b: 100 - Math.round(edge.pA * 100) })}
+                {edge.lowData && <> {t('wheelEdgeLow', { n: edge.minRallies })}</>}
+              </p>
+            )}
             <p data-structures={`${phase.A.structure}-${phase.B.structure}`}>{t('clashPlain', { a: phase.A.structure === 'ATT3' ? 3 : 2, b: phase.B.structure === 'ATT3' ? 3 : 2 })}</p>
           </div>
           <button type="button" onClick={() => setSelectedPhase((selectedPhase + 1) % 12)} aria-label={t('phaseNext')} data-phase-nav="next">{'→'}</button>

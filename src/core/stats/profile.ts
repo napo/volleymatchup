@@ -8,7 +8,7 @@
 
 import { phaseSequence } from '../clash/phases';
 import { ROTATION_INDEXES, rotationIndexFromSetterPosition, type RotationIndex } from '../rotation/types';
-import { setWinProb, simulateSet, type EngineTeam } from './engine';
+import { pRally, setWinProb, simulateSet, type EngineTeam } from './engine';
 import type { MatchupRotationsData, RallyCount } from './exchange';
 
 export type Reliability = 'low' | 'medium' | 'high';
@@ -159,3 +159,33 @@ export function estimateStarts(A: TeamStats, B: TeamStats, oppStart: RotationInd
 }
 
 export { setWinProb };
+
+/** How far a phase must be from the reference of the match (in rally win share) to count as an advantage or a disadvantage. */
+export const EDGE_THRESHOLD = 0.05;
+export type EdgeTone = 'advantage' | 'even' | 'disadvantage';
+
+/** One of the 12 phases of a start read from the data: an estimate under the model, not an observed rate. */
+export interface PhaseEdge {
+  /** Estimated share of rallies A wins in this phase. */
+  pA: number;
+  /** What a team wins in this phase on average in the match: the reference CP when A receives, 1 - CP when A serves. */
+  reference: number;
+  tone: EdgeTone;
+  /** Fewest rallies behind the two rates used: with fewer than the medium reliability the phase is flagged. */
+  minRallies: number;
+  lowData: boolean;
+}
+
+/** The 12 phases of a start (index 0..11 as in phaseSequence), each marked as an advantage, even or a disadvantage for A. */
+export function phaseEdges(A: TeamStats, B: TeamStats, start: { ra0: RotationIndex; rb0: RotationIndex; aServesFirst: boolean }, threshold = EDGE_THRESHOLD): PhaseEdge[] {
+  const m = referenceCpOf(A, B);
+  const ea = engineTeamOf(A), eb = engineTeamOf(B);
+  return phaseSequence(start.ra0, start.rb0, start.aServesFirst).map((st) => {
+    const pA = pRally(ea, eb, st.ra, st.rb, st.aServes, m);
+    const reference = st.aServes ? 1 - m : m;
+    const d = pA - reference;
+    const a = A.rotations[st.ra]!, b = B.rotations[st.rb]!;
+    const minRallies = Math.min(st.aServes ? a.bp.rallies : a.cp.rallies, st.aServes ? b.cp.rallies : b.bp.rallies);
+    return { pA, reference, tone: d >= threshold ? 'advantage' : d <= -threshold ? 'disadvantage' : 'even', minRallies, lowData: reliabilityOf(minRallies) === 'low' };
+  });
+}

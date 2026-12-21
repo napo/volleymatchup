@@ -23,6 +23,8 @@ export interface Settings {
   still: boolean;
   palette: PaletteName;
   wheel: MatchupStart;
+  /** The wheel shows, phase by phase, the advantage or disadvantage estimated from the data of the two teams. */
+  dataEdges: boolean;
 }
 
 /** First browser language that MatchUp supports; English when none is set or none is supported. */
@@ -45,6 +47,7 @@ export const defaultSettings = (): Settings => ({
   still: typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches,
   palette: 'neutral',
   wheel: { ra0: 0, rb0: 0, aServesFirst: true },
+  dataEdges: false,
 });
 
 const oneOf = <T extends string>(value: unknown, allowed: readonly T[], fallback: T): T =>
@@ -64,6 +67,7 @@ export function sanitizeSettings(raw: Partial<Record<keyof Settings, unknown>> |
     still: typeof r.still === 'boolean' ? r.still : d.still,
     palette: oneOf(r.palette, ['neutral', 'classic', 'mono'] as const, d.palette),
     wheel: { ra0: rotation(wheel.ra0, d.wheel.ra0), rb0: rotation(wheel.rb0, d.wheel.rb0), aServesFirst: typeof wheel.aServesFirst === 'boolean' ? wheel.aServesFirst : d.wheel.aServesFirst },
+    dataEdges: typeof r.dataEdges === 'boolean' ? r.dataEdges : d.dataEdges,
   };
 }
 
