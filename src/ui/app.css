@@ -305,3 +305,14 @@ button.danger { border-color: #a40000; color: #a40000; font-weight: 600; }
 .import-progress p { margin: .1rem 0; }
 .spinner { flex: none; width: 1.2rem; height: 1.2rem; margin-top: .15rem; border: 3px solid var(--line); border-top-color: var(--accent); border-radius: 50%; animation: spin 0.9s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
+/* The result of a loading: a small window with its own scrollbar, so a large archive does not stretch the page. */
+.import-log-box { border: 1px solid var(--line); border-radius: .5rem; padding: .4rem .6rem; margin: .5rem 0; }
+.import-log-summary { margin: 0 0 .3rem; font-weight: 600; }
+.import-log-box .import-log { max-height: 9rem; overflow-y: auto; font-size: .92rem; }
+.import-log li.is-error { font-weight: 600; }
+.similar-asks { max-height: 22rem; overflow-y: auto; }
+/* How to read a drawing: a "?" that opens a short text in small print. */
+.how-to-read { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; margin: .4rem 0; }
+.how-to-read .help-toggle { min-width: 32px; min-height: 32px; padding: 0; }
+.how-to-read-label { font-size: .85rem; }
+.how-to-read-text { flex-basis: 100%; margin: 0; font-size: .82rem; line-height: 1.4; color: var(--muted); }

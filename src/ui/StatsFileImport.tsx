@@ -1,19 +1,19 @@
 // SPDX-FileCopyrightText: 2026 Maurizio Napolitano <maurizio.napolitano@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { useState } from 'react';
-import { normName, playedOnOf, type MatchSource } from '../core/stats/archive';
+import { normName, playedOnOf, similarMatch, SOURCE_RANK, type MatchRecord, type MatchSource } from '../core/stats/archive';
 import type { MatchupRotationsData } from '../core/stats/exchange';
 import type { MatchSequence } from '../core/stats/sequence';
 import { rememberSetters, setterQuestion } from '../core/stats/setters';
 import { newTeam } from '../core/team/team';
 import { REFERTO_VOLLEY_URL } from '../config';
-import { readZrvSidesAsync, ZrvError } from '../exchange/zrv';
+import { readZrvMatchesAsync, ZrvError, type ZrvErrorCode, type ZrvMatch } from '../exchange/zrv';
 import type { TeamSide } from '../import/datavolley/common';
 import { DvwError, readDvw, type DvwErrorCode } from '../import/datavolley/rotations';
 import type { SetterGuess } from '../import/referto/infer-setters';
 import { fromDvw, type SideFile } from '../import/side-file';
 import { loadKnownSetters, saveKnownSetters } from '../storage/setters';
-import { addMatch, loadAliases, makeRecord, matchName, teamOfName } from '../storage/matches';
+import { addMatch, deleteMatch, listMatches, loadAliases, makeRecord, matchName, teamOfName } from '../storage/matches';
 import type { Translate } from '../i18n/messages';
 import { useApp } from './app-state';
 import { useRoster } from './roster-state';
@@ -36,7 +36,12 @@ interface Job {
   guess: Partial<Record<TeamSide, SetterGuess | null>>;
   /** The coach has answered: what is flagged is used. */
   answered: boolean;
+  /** Matches of the archive that look like this one read from another file: the coach says whether it is the same match. */
+  similar?: Similar[];
+  /** The answer: the same match (the better reading is kept, dvw, then zrv, then PDF) or different matches (both are kept). */
+  same?: 'same' | 'different';
 }
+interface Similar { team: string; date: string; opp: string | null; source: MatchSource; mineIsBetter: boolean }
 interface Line { id: number; ok: boolean; text: string }
 
 interface Props {
@@ -81,16 +86,14 @@ interface Progress { name: string; size: number; index: number; total: number; s
 const errorText = (t: Translate, err: unknown, fallback: DvwErrorCode): string =>
   err instanceof ZrvError ? t(`st.zrvErr.${err.code}`) : t(`st.dvwErr.${err instanceof DvwError ? err.code : fallback}`);
 
-/** The archive of Referto Volley (.zrv) as a two-team file: the counts of both teams are read at once. */
-async function zrvFile(bytes: Uint8Array): Promise<SideFile> {
-  const both = await readZrvSidesAsync(bytes);
-  if (both.own instanceof Error) throw both.own;
-  const own = both.own;
-  const other: MatchupRotationsData | null = both.other instanceof Error ? null : both.other;
-  const data: Record<TeamSide, MatchupRotationsData | null> = { home: own, away: other };
+/** One match of a Referto Volley archive (.zrv) as a two-team file: the counts of both teams are already read. */
+function zrvMatchFile(m: ZrvMatch): SideFile {
+  const data: Record<TeamSide, MatchupRotationsData | ZrvErrorCode> = { home: m.own, away: m.other };
   return {
-    names: { home: own.team.name, away: other?.team.name ?? '' },
-    read: (side) => { const d = data[side]; if (!d) throw new DvwError('noRallies'); return d; },
+    names: { home: m.names.own, away: typeof m.other === 'string' ? '' : m.names.other },
+    date: m.date,
+    championship: m.championship,
+    read: (side) => { const d = data[side]; if (typeof d === 'string') throw new ZrvError(d); return d; },
     players: () => [],
   };
 }
@@ -166,16 +169,35 @@ export function StatsFileImport({ onImported }: Props) {
     }
     if (need.length > 0) return { ...job, need, ask, known, setters: proposed, guess };
     if (reads.length === 0) throw firstError ?? new DvwError('noRallies');
+    // The same match from another file (a scoresheet and the scout of the same day)? Asked before anything is saved.
+    const recordOf = async (r: (typeof reads)[number], teamId: string | null) => makeRecord(teamId, r.data, job.source, { playedOn: playedOnOf(r.data) ?? job.file.date ?? null, opponentName: job.file.names[r.side === 'home' ? 'away' : 'home'] || null, sequence: r.sequence, championship: job.file.championship ?? null });
+    const archived = await listMatches();
+    const twins = new Map<TeamSide, MatchRecord>();
+    for (const r of reads) {
+      const twin = similarMatch(archived, await recordOf(r, (await findTeamId(r.data.team.name)) ?? null));
+      if (twin) twins.set(r.side, twin);
+    }
+    if (twins.size > 0 && job.same === undefined) {
+      const similar = [...twins.values()].map((x): Similar => ({ team: x.teamName, date: x.playedOn ?? '', opp: x.opponentName, source: x.source, mineIsBetter: SOURCE_RANK[job.source] < SOURCE_RANK[x.source] }));
+      return { ...job, need: [], similar };
+    }
     await stepTo('save');
     const ids: string[] = [];
     let saved = 0;
-    for (const { side, data, numbers, setters, sequence } of reads) {
+    let kept = 0;
+    for (const r of reads) {
+      const { data, numbers, setters } = r;
       const id = await teamIdOf(data.team.name);
       if (numbers.length > 0) await saveKnownSetters(id, rememberSetters((await loadKnownSetters())[id], numbers, setters));
       ids.push(id);
       await matchName(data.team.name, id);
-      const rec = makeRecord(id, data, job.source, { playedOn: playedOnOf(data) ?? job.file.date ?? null, opponentName: job.file.names[side === 'home' ? 'away' : 'home'] || null, sequence });
-      const outcome = await addMatch(rec, 'skip');
+      const twin = twins.get(r.side);
+      if (twin && job.same === 'same') {
+        // the same match: only the better reading stays (dvw and Tiebreak, then the .zrv archive, then the scoresheet PDF)
+        if (SOURCE_RANK[job.source] >= SOURCE_RANK[twin.source]) { kept += 1; continue; }
+        await deleteMatch(twin.id);
+      }
+      const outcome = await addMatch(await recordOf(r, id), 'skip');
       if (outcome === 'saved' || outcome === 'replaced') saved += 1;
     }
     // the teams of the first file fill the empty places of the match
@@ -183,7 +205,7 @@ export function StatsFileImport({ onImported }: Props) {
     if (!places.own && ids[0]) { patch.ownTeamId = ids[0]; places.own = ids[0]; }
     if (!places.opp && ids[1] && ids[1] !== places.own) { patch.oppTeamId = ids[1]; places.opp = ids[1]; }
     if (patch.ownTeamId || patch.oppTeamId) roster.setPick(patch);
-    setLines((cur) => [...cur, { id: job.id, ok: true, text: saved > 0 ? t('advisorImportDone', { name: job.label, names: reads.map((r) => r.data.team.name).join(', ') }) : t('advisorImportAlready', { name: job.label }) }]);
+    setLines((cur) => [...cur, { id: job.id, ok: true, text: saved > 0 ? t('advisorImportDone', { name: job.label, names: reads.map((r) => r.data.team.name).join(', ') }) : kept > 0 ? t('advisorImportKeptOther', { name: job.label }) : t('advisorImportAlready', { name: job.label }) }]);
     return null;
   };
 
@@ -197,7 +219,12 @@ export function StatsFileImport({ onImported }: Props) {
     const bytes = new Uint8Array(await f.arrayBuffer());
     await stepTo('read');
     if (/\.dvw$/i.test(f.name)) return [mk(fromDvw(readDvw(bytes)), 'dvw', f.name, 0)];
-    if (/\.zrv$/i.test(f.name)) return [mk(await zrvFile(bytes), 'zrv', f.name, 0)];
+    if (/\.zrv$/i.test(f.name)) {
+      // an archive holds many matches: one job each, with its date, so each can be compared and deleted on its own
+      const matches = (await readZrvMatchesAsync(bytes)).filter((m) => typeof m.own !== 'string' || typeof m.other !== 'string');
+      if (matches.length === 0) throw new ZrvError('noRallies');
+      return matches.map((m, n) => mk(zrvMatchFile(m), 'zrv', matches.length > 1 ? `${f.name} (${m.date ?? '?'} ${m.names.own} - ${m.names.other})` : f.name, n));
+    }
     const { tiebreakGames, readTiebreak } = await import('../import/tiebreak/rotations');
     const games = await tiebreakGames(bytes);
     const out: Job[] = [];
@@ -252,11 +279,27 @@ export function StatsFileImport({ onImported }: Props) {
     if (changed) onImported();
   };
 
+  /** The coach says whether a match that looks like one of the archive is the same match. */
+  const answerSimilar = async (job: Job, same: 'same' | 'different'): Promise<void> => {
+    setBusy(true);
+    const places = { own: roster.pick.ownTeamId, opp: roster.pick.oppTeamId };
+    let left: Job | null = null;
+    try { left = await run({ ...job, same, answered: true }, places); }
+    catch (err) { setLines((cur) => [...cur, { id: job.id, ok: false, text: `${job.label}: ${errorText(t, err, 'damaged')}` }]); }
+    setPending((cur) => cur.flatMap((j) => (j.id !== job.id ? [j] : left ? [left] : [])));
+    setBusy(false);
+    if (!left) onImported();
+  };
+
+  /** The same answer for every match that looks like one of the archive (a large archive can ask many times). */
+  const answerAll = async (same: 'same' | 'different'): Promise<void> => { for (const job of pending.filter((j) => j.similar && j.same === undefined)) await answerSimilar(job, same); };
+
   const toggle = (jobId: number, side: TeamSide, number: string): void => setPending((cur) => cur.map((j) => {
     if (j.id !== jobId) return j;
     const now = j.setters[side] ?? [];
     return { ...j, setters: { ...j.setters, [side]: now.includes(number) ? now.filter((x) => x !== number) : [...now, number] } };
   }));
+  const asking = pending.filter((j) => j.similar && j.same === undefined);
   const ready = pending.every((j) => j.need.every((s) => (j.setters[s]?.length ?? 0) + (j.known[s]?.length ?? 0) > 0));
 
   return (
@@ -280,7 +323,31 @@ export function StatsFileImport({ onImported }: Props) {
         </div>
       )}
       {sawPdf && <p role="note" data-advisor-referto-better="true">{t('advisorRefertoBetter')}</p>}
-      {pending.length > 0 && (
+      {asking.length > 0 && (
+        <div className="similar-asks" data-import-similar="true">
+          {asking.length > 1 && (
+            <div className="buttons" data-similar-all="true">
+              <span>{t('advisorSimilarMany', { n: asking.length })}</span>
+              <button type="button" disabled={busy} onClick={() => void answerAll('same')}>{t('advisorSimilarAllSame')}</button>
+              <button type="button" disabled={busy} onClick={() => void answerAll('different')}>{t('advisorSimilarAllDifferent')}</button>
+            </div>
+          )}
+          {asking.map((job) => (
+            <fieldset key={job.id} className="setter-ask" data-similar-ask={job.id}>
+              <legend>{job.label}</legend>
+              {(job.similar ?? []).slice(0, 1).map((x) => (
+                <p key={x.team} role="alert">{t('advisorSimilar', { team: x.team, date: x.date, opp: x.opp ?? '-', src: t(`st.src.${x.source}`) })}</p>
+              ))}
+              <p className="muted">{t((job.similar ?? [])[0]?.mineIsBetter ? 'advisorSimilarKeepNew' : 'advisorSimilarKeepOld', { src: t(`st.src.${job.source}`), old: t(`st.src.${(job.similar ?? [])[0]?.source ?? 'json'}`) })}</p>
+              <div className="buttons">
+                <button type="button" className="primary" disabled={busy} onClick={() => void answerSimilar(job, 'same')} data-similar-same={job.id}>{t('advisorSimilarSame')}</button>
+                <button type="button" disabled={busy} onClick={() => void answerSimilar(job, 'different')} data-similar-different={job.id}>{t('advisorSimilarDifferent')}</button>
+              </div>
+            </fieldset>
+          ))}
+        </div>
+      )}
+      {pending.some((j) => j.need.length > 0) && (
         <div className="setter-asks" data-advisor-import-setters="true">
           <p className="muted">{t('advisorSettersHelp')}</p>
           {pending.map((job) => job.need.map((side) => (
@@ -302,9 +369,13 @@ export function StatsFileImport({ onImported }: Props) {
         </div>
       )}
       {lines.length > 0 && (
-        <ul className="import-log" aria-live="polite">
-          {lines.map((l) => <li key={l.id} role={l.ok ? 'status' : 'alert'} data-advisor-import-done={l.ok ? 'true' : undefined}>{l.text}</li>)}
-        </ul>
+        <div className="import-log-box" data-import-log="true">
+          <p className="import-log-summary">{t('advisorImportSummary', { ok: lines.filter((l) => l.ok).length, ko: lines.filter((l) => !l.ok).length })}</p>
+          {/* a window of fixed height, newest first: a large archive gives one line per match and must not stretch the page */}
+          <ul className="import-log" aria-live="polite" tabIndex={0} aria-label={t('advisorImportLog')}>
+            {[...lines].reverse().map((l) => <li key={l.id} role={l.ok ? undefined : 'alert'} className={l.ok ? undefined : 'is-error'} data-advisor-import-done={l.ok ? 'true' : undefined}>{l.ok ? '✓ ' : '✗ '}{l.text}</li>)}
+          </ul>
+        </div>
       )}
     </div>
   );

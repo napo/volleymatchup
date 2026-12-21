@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Maurizio Napolitano <maurizio.napolitano@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { describe, expect, it } from 'vitest';
-import { fingerprint, isoDateOf, isSameMatch, latestMatches, normName, playedOnOf, recordsOfTeam, suggestTeam, sumRotations, type MatchRecord } from './archive';
+import { fingerprint, isoDateOf, isSameMatch, latestMatches, normName, playedOnOf, recordsOfTeam, similarMatch, SOURCE_RANK, suggestTeam, sumRotations, type MatchRecord } from './archive';
 import { sample } from './test-data';
 
 const rec = (id: string, playedOn: string | null, n = 10, teamId: string | null = 't1', name = 'Trento'): MatchRecord => ({
@@ -72,5 +72,23 @@ describe('archive of matches', () => {
     expect(isoDateOf('13/13/2026')).toBeNull();
     expect(isoDateOf('boh')).toBeNull();
     expect(isoDateOf(undefined)).toBeNull();
+  });
+});
+
+describe('the same match from another file', () => {
+  const rec = (source: MatchRecord['source'], over: Partial<MatchRecord> = {}): MatchRecord => ({
+    id: Math.random().toString(36), teamId: 't1', teamName: 'Rossa', opponentName: 'Blu', source, playedOn: '2026-01-10', importedAt: '',
+    data: sample('Rossa', 0.6, 0.4, source === 'dvw' ? 12 : 10), ...over,
+  });
+  it('looks alike: same team, day and opponent, other counts', () => {
+    const pdf = rec('referto');
+    expect(similarMatch([pdf], rec('dvw'))?.id).toBe(pdf.id);
+    expect(similarMatch([pdf], rec('dvw', { playedOn: '2026-01-11' }))).toBeUndefined();
+    expect(similarMatch([pdf], rec('dvw', { opponentName: 'Verde' }))).toBeUndefined();
+    expect(similarMatch([pdf], rec('dvw', { playedOn: null }))).toBeUndefined();
+  });
+  it('keeps dvw, then zrv, then the scoresheet', () => {
+    expect(SOURCE_RANK.dvw).toBeLessThan(SOURCE_RANK.zrv);
+    expect(SOURCE_RANK.zrv).toBeLessThan(SOURCE_RANK.referto);
   });
 });

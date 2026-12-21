@@ -17,6 +17,8 @@ export interface MatchRecord {
   /** The name as written in the file (the key of the aliases). */
   teamName: string;
   opponentName: string | null;
+  /** The championship written in the file (league of Data Volley and Tiebreak, "campionato" of the scoresheet), when there is one. */
+  championship?: string | null;
   source: MatchSource;
   /** YYYY-MM-DD, or null when the date is not known. */
   playedOn: string | null;
@@ -61,6 +63,22 @@ export const isSameMatch = (a: MatchRecord, b: MatchRecord): boolean => {
   const fa = fingerprint(a);
   return fa !== null && fa === fingerprint(b);
 };
+
+/** Which reading of a match to keep when the same match comes from more files: a scout (Data Volley, Tiebreak) sees every rally
+ *  with who served and who scored, the Referto Volley archive rebuilds them, the scoresheet PDF is read here. Lower is better. */
+export const SOURCE_RANK: Record<MatchSource, number> = { dvw: 0, tiebreak: 0, zrv: 1, referto: 2, json: 3, earlier: 4, manual: 5 };
+
+/**
+ * A match of the archive that looks like the same match read from another file: same team, same day and, when both files say it,
+ * the same opponent; the counts can differ (each format rebuilds the rallies its own way). Not the same match imported twice
+ * (isSameMatch) and never typed counts or a match without a date. Only a suspicion: the coach says whether it is the same.
+ */
+export function similarMatch(records: readonly MatchRecord[], r: MatchRecord): MatchRecord | undefined {
+  if (r.playedOn === null || r.source === 'manual') return undefined;
+  const sameTeam = (x: MatchRecord) => (x.teamId !== null && x.teamId === r.teamId) || normName(x.teamName) === normName(r.teamName);
+  const sameOpp = (x: MatchRecord) => !x.opponentName || !r.opponentName || normName(x.opponentName) === normName(r.opponentName);
+  return records.find((x) => x.id !== r.id && x.source !== 'manual' && x.playedOn === r.playedOn && sameTeam(x) && sameOpp(x) && !isSameMatch(x, r));
+}
 
 const add = (a: RallyCount, b: RallyCount): RallyCount => ({ rallies: a.rallies + b.rallies, won: a.won + b.won });
 

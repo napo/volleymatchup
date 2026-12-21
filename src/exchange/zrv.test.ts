@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { describe, expect, it } from 'vitest';
 import { zip } from './test-zip';
-import { dataFromCsv, parseCsv, readZrv, ZrvError } from './zrv';
+import { dataFromCsv, matchesFromCsv, parseCsv, readZrv, readZrvMatches, ZrvError } from './zrv';
 
 // ---- invented rallies (fictitious) ----
 const HEAD = ['gara_id', 'set', 'rally', 'vinto_da', 'fase', 'P_squadra', 'P_avversaria', 'ricostruzione_affidabile'];
@@ -81,5 +81,23 @@ describe('players of the archive (only for checking)', () => {
     expect((await readZrvPlayers(withIt, 'own')).map((p) => p.number)).toEqual(['7', '12']);
     expect(await readZrvPlayers(await zip({ 'csv/rally.csv': rallyCsv(ROWS) }, 0), 'own')).toEqual([]);
     expect(await readZrvPlayers(new Uint8Array([1, 2, 3]), 'own')).toEqual([]);
+  });
+});
+
+describe('an archive read match by match', () => {
+  const GARE2 = '\uFEFFgara_id;data;campionato;squadra;avversaria\r\nm1;10/01/2026;Serie C;Rossa;Blu\r\nm2;2026-01-17;Serie C;Rossa;Verde\r\n';
+  it('gives each match its date, championship, names and counts of both teams', async () => {
+    const ms = matchesFromCsv(rallyCsv(ROWS), GARE2);
+    expect(ms.map((m) => [m.garaId, m.date, m.championship, m.names.own, m.names.other])).toEqual([
+      ['m1', '2026-01-10', 'Serie C', 'Rossa', 'Blu'],
+      ['m2', '2026-01-17', 'Serie C', 'Rossa', 'Verde'],
+    ]);
+    const m1 = ms[0]!.own;
+    if (typeof m1 === 'string') throw new Error(m1);
+    expect(m1.sample).toMatchObject({ matches: 1, rallies: 4 });
+    expect(m1.period).toEqual({ from: '2026-01-10', to: '2026-01-10' });
+    // the same archive zipped
+    const bytes = await zip({ 'csv/rally.csv': rallyCsv(ROWS), 'csv/gare.csv': GARE2 }, 8);
+    expect((await readZrvMatches(bytes)).length).toBe(2);
   });
 });

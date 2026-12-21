@@ -138,9 +138,10 @@ export function StatsView() {
     const date = isIsoDate(playedOn) ? playedOn : null;
     const opponentName = dvw ? dvw.names[dvwSide === 'home' ? 'away' : 'home'] : null;
     const seqOf = (from: TeamSide, chosenSetter?: string) => { try { return dvw?.sequence?.(from, chosenSetter) ?? null; } catch { return null; } };
-    const mine = makeRecord(team.id, preview, source, { playedOn: date, opponentName, sequence: seqOf(dvwSide, setter || undefined) });
+    const championship = dvw?.championship ?? null;
+    const mine = makeRecord(team.id, preview, source, { playedOn: date, opponentName, sequence: seqOf(dvwSide, setter || undefined), championship });
     const recs = [mine];
-    if (other && saveOther) recs.push(makeRecord(teamOfName(aliases, other.name), other.data, source, { playedOn: date, opponentName: preview.team.name, sequence: seqOf(dvwSide === 'home' ? 'away' : 'home') }));
+    if (other && saveOther) recs.push(makeRecord(teamOfName(aliases, other.name), other.data, source, { playedOn: date, opponentName: preview.team.name, sequence: seqOf(dvwSide === 'home' ? 'away' : 'home'), championship }));
     match(preview.team.name, team.id);
     if (commit(recs, 'ask')) { setPreview(null); setPasted(''); setOther(null); setJustSaved(true); }
   };

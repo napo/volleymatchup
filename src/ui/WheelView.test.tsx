@@ -376,8 +376,10 @@ describe('tactics advisor, statistical analysis', () => {
     await waitFor(() => expect(document.querySelector('[data-advisor-import-done]'), document.querySelector('[data-stats-advisor]')?.textContent ?? 'none').toBeTruthy(), { timeout: 4000 });
     await waitFor(() => expect((document.querySelector('[data-stats-advisor-analyse]') as HTMLButtonElement).disabled).toBe(false));
     await waitFor(() => expect(document.querySelectorAll('[data-advisor-import-done]').length).toBe(2));
-    expect(document.querySelector('[data-advisor-import-done]')!.textContent).toContain('set1.dvw');
-    expect(document.querySelectorAll('[data-advisor-import-done]')[1]!.textContent).toContain('già importato');
+    // newest first, in a window of its own
+    expect(document.querySelectorAll('[data-advisor-import-done]')[1]!.textContent).toContain('set1.dvw');
+    expect(document.querySelector('[data-advisor-import-done]')!.textContent).toContain('già importato');
+    expect(document.querySelector('[data-import-log] .import-log-summary')!.textContent).toContain('lette: 2');
     expect(document.querySelectorAll('[data-team-data-table] input[name="team-data-own"]:checked').length).toBe(1);
     expect(document.querySelectorAll('[data-team-data-table] input[name="team-data-opp"]:checked').length).toBe(1);
     expect(document.querySelector('[data-team-data-table]')!.textContent).toContain('sequenze in 1');

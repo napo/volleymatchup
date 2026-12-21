@@ -19,6 +19,8 @@ export interface SideFile {
   date?: string | null;
   /** Counts the rallies of one team. `setter` (jersey number, or several separated by commas) is asked only by files that do not say who the setter is. */
   read: (side: TeamSide, setter?: string) => MatchupRotationsData;
+  /** The championship written in the file, when there is one. */
+  championship?: string | null;
   players: (side: TeamSide) => ArchivePlayer[];
   /** The order of the rallies of one team (set starts, service turns, serves in a row), when the file has the rallies one by one. */
   sequence?: (side: TeamSide, setter?: string) => MatchSequence | null;
@@ -31,6 +33,7 @@ export interface SideFile {
 export const fromDvw = (file: DvwFile): SideFile => ({
   names: file.names,
   date: isoDateOf(file.match.metadata?.date),
+  championship: file.match.metadata?.league?.trim() || null,
   read: (side) => dvwRotations(file, side),
   sequence: (side) => dvwSequence(file, side),
   players: (side) => dvwPlayers(file, side),

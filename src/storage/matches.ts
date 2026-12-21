@@ -30,6 +30,7 @@ export function sanitizeMatch(raw: unknown): MatchRecord | null {
     teamId: typeof r.teamId === 'string' && r.teamId ? r.teamId : null,
     teamName: name,
     opponentName: typeof r.opponentName === 'string' && r.opponentName ? r.opponentName : null,
+    ...(typeof r.championship === 'string' && r.championship.trim() ? { championship: r.championship.trim().slice(0, 120) } : {}),
     source: SOURCES.includes(r.source as MatchSource) ? (r.source as MatchSource) : 'json',
     playedOn: isIsoDate(r.playedOn) ? r.playedOn : null,
     importedAt: typeof r.importedAt === 'string' ? r.importedAt : '',
@@ -120,10 +121,11 @@ export async function unmatchName(name: string): Promise<void> {
 }
 
 /** A new record for counts read or typed for a team. The date is the one of the counts, when they carry a single day. */
-export function makeRecord(teamId: string | null, data: MatchupRotationsData, source: MatchSource, extra: { playedOn?: string | null; opponentName?: string | null; sequence?: MatchSequence | null } = {}): MatchRecord {
+export function makeRecord(teamId: string | null, data: MatchupRotationsData, source: MatchSource, extra: { playedOn?: string | null; opponentName?: string | null; sequence?: MatchSequence | null; championship?: string | null } = {}): MatchRecord {
   return {
     id: source === 'manual' && teamId ? manualId(teamId) : newMatchId(), teamId, teamName: data.team.name, opponentName: extra.opponentName ?? null,
     source, playedOn: extra.playedOn !== undefined ? extra.playedOn : playedOnOf(data), importedAt: new Date().toISOString(), data,
     ...(extra.sequence ? { sequence: extra.sequence } : {}),
+    ...(extra.championship && extra.championship.trim() ? { championship: extra.championship.trim() } : {}),
   };
 }

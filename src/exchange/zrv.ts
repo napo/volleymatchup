@@ -9,6 +9,7 @@
 // Nothing here reads points per turn or the share of BP points, and nothing is read as individual efficiency.
 
 import { validateRotationsData, type MatchupRotationsData, type RallyCount } from '../core/stats/exchange';
+import { isoDateOf } from '../core/stats/archive';
 import { listEntries, readEntry, ZipError } from './zip';
 
 export type ZrvSide = 'own' | 'other';
@@ -35,7 +36,8 @@ export function parseCsv(text: string): string[][] {
   return rows.filter((r) => r.length > 1 || (r[0] ?? '') !== '');
 }
 
-const table = (text: string): { col: (name: string) => number; rows: string[][] } => {
+type Table = { col: (name: string) => number; rows: string[][] };
+const table = (text: string): Table => {
   const all = parseCsv(text);
   const head = all[0] ?? [];
   return { col: (n) => head.indexOf(n), rows: all.slice(1) };
@@ -48,7 +50,11 @@ export interface ZrvSummary { teamNames: string[]; matches: number }
 
 /** Counts the rallies of one side. Exported for tests: it takes the two CSV texts. */
 export function dataFromCsv(rallyCsv: string, gareCsv: string | null, side: ZrvSide, appVersion = ''): MatchupRotationsData {
-  const r = table(rallyCsv);
+  return dataFromTables(table(rallyCsv), gareCsv ? table(gareCsv) : null, side, appVersion);
+}
+
+/** Counts of one side from the parsed tables; `r` can hold the rallies of one match only. */
+function dataFromTables(r: Table, g: Table | null, side: ZrvSide, appVersion: string, date: string | null = null): MatchupRotationsData {
   const need = ['gara_id', 'set', 'vinto_da', 'fase', 'P_squadra', 'P_avversaria', 'ricostruzione_affidabile'];
   const ix = Object.fromEntries(need.map((n) => [n, r.col(n)])) as Record<string, number>;
   if (need.some((n) => ix[n]! < 0)) throw new ZrvError('badColumns');
@@ -73,8 +79,7 @@ export function dataFromCsv(rallyCsv: string, gareCsv: string | null, side: ZrvS
   if (used === 0) throw new ZrvError('noRallies');
   // Team name: the most frequent in gare.csv for that side.
   let name = side === 'own' ? 'Squadra analizzata' : 'Avversaria';
-  if (gareCsv) {
-    const g = table(gareCsv);
+  if (g) {
     const nc = g.col(side === 'own' ? 'squadra' : 'avversaria'), ic = g.col('gara_id');
     const count = new Map<string, number>();
     for (const row of g.rows) if (nc >= 0 && matches.has(row[ic] ?? '') && row[nc]) count.set(row[nc]!, (count.get(row[nc]!) ?? 0) + 1);
@@ -87,6 +92,7 @@ export function dataFromCsv(rallyCsv: string, gareCsv: string | null, side: ZrvS
     source: { app: 'Referto Volley (.zrv)', version: appVersion || 'archive v2', exportedAt: new Date().toISOString() },
     team: { name, system: '5-1' },
     sample: { matches: matches.size, sets: sets.size, rallies: used, excludedRallies: excluded, reconstructed: true },
+    ...(date ? { period: { from: date, to: date } } : {}),
     rotations: POS.map((p) => ({ setterPosition: p, bp: { ...(bp.get(p) ?? empty()) }, cp: { ...(cp.get(p) ?? empty()) } })),
   };
   const checked = validateRotationsData(data);
@@ -163,23 +169,74 @@ export function compareRosters(archive: readonly ArchivePlayer[], teamJerseys: r
   };
 }
 
-/** Both teams of an archive read in a worker, so the page does not freeze on a large file. Where there is no worker (tests, old
+
+/** One match of an archive: its date, championship and team names from csv/gare.csv, and the counts of each team (or the error). */
+export interface ZrvMatch {
+  garaId: string;
+  date: string | null;
+  championship: string | null;
+  names: Record<ZrvSide, string>;
+  own: MatchupRotationsData | ZrvErrorCode;
+  other: MatchupRotationsData | ZrvErrorCode;
+}
+
+/** The matches of an archive one by one, in the order of csv/rally.csv: each can then be dated, compared and deleted on its own. */
+export function matchesFromCsv(rallyCsv: string, gareCsv: string | null, appVersion = ''): ZrvMatch[] {
+  const r = table(rallyCsv);
+  const g = gareCsv ? table(gareCsv) : null;
+  const gc = r.col('gara_id');
+  if (gc < 0) throw new ZrvError('badColumns');
+  const byGara = new Map<string, string[][]>();
+  for (const row of r.rows) { const id = row[gc] ?? ''; const list = byGara.get(id); if (list) list.push(row); else byGara.set(id, [row]); }
+  const info = new Map<string, string[]>();
+  const gi = g ? g.col('gara_id') : -1;
+  if (g && gi >= 0) for (const row of g.rows) info.set(row[gi] ?? '', row);
+  const cell = (id: string, name: string): string => { const c = g ? g.col(name) : -1; return c >= 0 ? (info.get(id)?.[c] ?? '').trim() : ''; };
+  const out: ZrvMatch[] = [];
+  for (const [id, rows] of byGara) {
+    const date = isoDateOf(cell(id, 'data'));
+    const one = (side: ZrvSide): MatchupRotationsData | ZrvErrorCode => {
+      try { return dataFromTables({ col: r.col, rows }, g, side, appVersion, date); } catch (e) { return e instanceof ZrvError ? e.code : 'damaged'; }
+    };
+    const own = one('own'), other = one('other');
+    out.push({
+      garaId: id, date, championship: cell(id, 'campionato') || null,
+      names: { own: cell(id, 'squadra') || (typeof own === 'string' ? '' : own.team.name), other: cell(id, 'avversaria') || (typeof other === 'string' ? '' : other.team.name) },
+      own, other,
+    });
+  }
+  return out;
+}
+
+/** The matches of an archive file (unzipped once). */
+export async function readZrvMatches(bytes: Uint8Array): Promise<ZrvMatch[]> {
+  try {
+    const entries = listEntries(bytes);
+    const dec = new TextDecoder();
+    const rally = dec.decode(await readEntry(bytes, entries, 'csv/rally.csv'));
+    const gare = entries.has('csv/gare.csv') ? dec.decode(await readEntry(bytes, entries, 'csv/gare.csv')) : null;
+    return matchesFromCsv(rally, gare, 'archive v2');
+  } catch (e) {
+    if (e instanceof ZipError || e instanceof ZrvError) throw new ZrvError(e.code);
+    throw e;
+  }
+}
+
+/** The matches of an archive read in a worker, so the page does not freeze on a large file. Where there is no worker (tests, old
  *  browsers) the reading happens in the page. */
-export function readZrvSidesAsync(bytes: Uint8Array): Promise<Record<ZrvSide, MatchupRotationsData | Error>> {
-  if (typeof Worker === 'undefined') return readZrvSides(bytes);
-  return new Promise((resolve) => {
+export function readZrvMatchesAsync(bytes: Uint8Array): Promise<ZrvMatch[]> {
+  if (typeof Worker === 'undefined') return readZrvMatches(bytes);
+  return new Promise((resolve, reject) => {
     let worker: Worker;
     try { worker = new Worker(new URL('./zrv-worker.ts', import.meta.url), { type: 'module' }); }
-    catch { resolve(readZrvSides(bytes)); return; }
-    const back = (x: { data?: MatchupRotationsData; error?: ZrvErrorCode }): MatchupRotationsData | Error => (x.data ? x.data : new ZrvError(x.error ?? 'damaged'));
-    worker.onmessage = (event: MessageEvent<{ ok: boolean; own?: { data?: MatchupRotationsData; error?: ZrvErrorCode }; other?: { data?: MatchupRotationsData; error?: ZrvErrorCode }; code?: ZrvErrorCode }>) => {
+    catch { readZrvMatches(bytes).then(resolve, reject); return; }
+    worker.onmessage = (event: MessageEvent<{ ok: true; matches: ZrvMatch[] } | { ok: false; code: ZrvErrorCode }>) => {
       worker.terminate();
       const a = event.data;
-      if (!a.ok) { const e = new ZrvError(a.code ?? 'damaged'); resolve({ own: e, other: e }); return; }
-      resolve({ own: back(a.own ?? {}), other: back(a.other ?? {}) });
+      if (a.ok) resolve(a.matches); else reject(new ZrvError(a.code));
     };
     // the worker could not start or crashed: read in the page
-    worker.onerror = () => { worker.terminate(); resolve(readZrvSides(bytes)); };
+    worker.onerror = () => { worker.terminate(); readZrvMatches(bytes).then(resolve, reject); };
     worker.postMessage(bytes);
   });
 }

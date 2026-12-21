@@ -85,7 +85,7 @@ export function StatsArchive({ records, aliases, teams, focus, onDelete, onMatch
             <table className="starts">
               <thead><tr>
                 <th scope="col"><input type="checkbox" checked={allFlagged} onChange={flagAll} aria-label={t('st.arch.selectAll')} data-arch-select-all="true" /></th>
-                <th scope="col">{t('st.arch.date')}</th><th scope="col">{t('st.arch.nameInFile')}</th><th scope="col">{t('st.arch.opponent')}</th>
+                <th scope="col">{t('st.arch.date')}</th><th scope="col">{t('st.arch.nameInFile')}</th><th scope="col">{t('st.arch.opponent')}</th><th scope="col">{t('teamDataChampionship')}</th>
                 <th scope="col">{t('st.arch.source')}</th><th scope="col">{t('st.arch.rallies')}</th><th scope="col">{t('st.arch.team')}</th><th scope="col" />
               </tr></thead>
               <tbody>
@@ -95,6 +95,7 @@ export function StatsArchive({ records, aliases, teams, focus, onDelete, onMatch
                     <th scope="row">{dateOf(r)}</th>
                     <td>{r.teamName}</td>
                     <td>{r.opponentName ?? '-'}</td>
+                    <td>{r.championship ?? '-'}</td>
                     <td>{t(`st.src.${r.source}`)}</td>
                     <td>{r.data.sample.rallies}</td>
                     <td>{teamName(r.teamId) ?? t('st.arch.unmatched')}</td>

@@ -137,6 +137,7 @@ export function refertoFile(match: RefertoMatch): SideFile {
   return {
     names: { home: match.team, away: match.opponent },
     date: isoDateOf(match.date),
+    championship: match.championship?.trim() || null,
     read: (side, setter) => refertoRotations(match, side, setter),
     sequence: (side, setter) => refertoSequence(match, side, setter),
     players: (side) => players(match, side, false),

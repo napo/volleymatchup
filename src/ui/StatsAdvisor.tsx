@@ -12,6 +12,7 @@ import { sceneToSvg } from '../render/svg';
 import { useApp } from './app-state';
 import { useRoster } from './roster-state';
 import { StatsFileImport } from './StatsFileImport';
+import { HowToRead } from './HowToRead';
 import { Switch } from './Switch';
 import { TeamDataTable } from './TeamDataTable';
 import { sliceKindLabel } from '../render/wheel/roles-label';
@@ -135,7 +136,7 @@ export function StatsAdvisor({ onApply, onBack }: Props) {
             </p>
           )}
           <p className="synth-legend" data-synth-counts="true">{t('synthCounts', { adv: count('advantage'), even: count('even'), dis: count('disadvantage') })}</p>
-          <p className="muted">{t('synthLegend', { opp: oppName })}</p>
+          <HowToRead text={t('synthLegend', { opp: oppName })} />
         </>
       )}
       <div className="buttons">

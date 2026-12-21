@@ -21,6 +21,7 @@ import { TacticsAdvisor } from './TacticsAdvisor';
 import { describeIntent } from './tactics-text';
 import { phaseSituations } from '../core/tactics/evaluate';
 import { useTactics, useTacticsEnv } from './tactics-state';
+import { HowToRead } from './HowToRead';
 import { Switch } from './Switch';
 import { useDataEdges, wheelEdges } from './use-data-edges';
 import { useWheelDrag } from './use-wheel-drag';
@@ -173,7 +174,7 @@ export function WheelView() {
         {data.ready && (
           <div className="data-edges-toggle" data-edges-toggle="true">
             <Switch checked={settings.dataEdges} onChange={(v) => update({ dataEdges: v })} label={t('wheelEdgesLabel')} yes={t('wheelEdgesOn')} no={t('wheelEdgesOff')} />
-            {edges && <p className="muted">{t('wheelEdgesLegend', { own: data.ownName, opp: data.oppName })}</p>}
+            {edges && <HowToRead text={t('wheelEdgesLegend', { own: data.ownName, opp: data.oppName })} />}
           </div>
         )}
         {data.ownName && data.oppName && <p className="wheel-who" data-wheel-who="true">{t('wheelWhoIsWho', { own: data.ownName, opp: data.oppName })}</p>}
