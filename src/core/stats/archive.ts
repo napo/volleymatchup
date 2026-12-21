@@ -5,6 +5,7 @@
 // Counts of several matches are summed (a rate is always won / rallies, computed by the reader), never averaged
 // as rates. Nothing is estimated here: the sample size always travels with the sum.
 
+import type { MatchRoleFacts } from '../team/infer-roles';
 import type { MatchSequence } from './sequence';
 import type { MatchupRotationsData, PairingCounts, RallyCount, RotationCounts } from './exchange';
 
@@ -19,6 +20,10 @@ export interface MatchRecord {
   opponentName: string | null;
   /** The championship written in the file (league of Data Volley and Tiebreak, "campionato" of the scoresheet), when there is one. */
   championship?: string | null;
+  /** The numbers and names written in the file for this team (no statistic is read from them): to fill the roster. */
+  players?: ReadonlyArray<{ number: string; name: string; libero?: boolean }>;
+  /** Lineups of the sets with the setter, and the numbers the libero went in for: to propose the roles of the roster. */
+  roleFacts?: MatchRoleFacts;
   source: MatchSource;
   /** YYYY-MM-DD, or null when the date is not known. */
   playedOn: string | null;

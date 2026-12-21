@@ -77,7 +77,7 @@ describe('court model', () => {
   it('shows the jersey of the assigned player, and the role code when there is no player (geometric mode)', () => {
     const base = { side: 'A' as const, layout: standardLayout({ view: 'rotation' }, 1), serverAtLine: false, liberoOn: false, captions: true, roleCode: code, selection: null, facing: new Set<string>(), paired: new Set<string>(), faultRoles: new Set<string>() };
     const withTeam = tokensOf({ ...base, model: model(1) });
-    expect(withTeam.find((x) => x.key === 'setter')).toMatchObject({ jersey: '10', setter: true, caption: 'Fogliati' });
+    expect(withTeam.find((x) => x.key === 'setter')).toMatchObject({ jersey: '10', setter: true, caption: 'SET' }); // the role, never the name
     const bare = tokensOf({ ...base, model: { team: null, lineup: null, setterPosition: 1 } });
     expect(bare.find((x) => x.key === 'setter')!.jersey).toBe('SET');
     expect(bare.filter((x) => x.setter)).toHaveLength(1);
@@ -98,7 +98,7 @@ describe('court model', () => {
     expect(facingOf({ side: 'A', role: 'setter' }, 1, 1).B.size).toBe(0);
     expect(facingOf({ side: 'A', role: 'outside1' }, 1, null).B.size).toBe(0);
   });
-  it('names a player by jersey and description', () => {
-    expect(playerName(model(1), 'setter', code)).toBe('#10 Fogliati');
+  it('names a player by the jersey only', () => {
+    expect(playerName(model(1), 'setter', code)).toBe('#10');
   });
 });

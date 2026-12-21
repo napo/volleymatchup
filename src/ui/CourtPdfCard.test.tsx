@@ -16,7 +16,7 @@ afterEach(async () => { cleanup(); await closeDatabase(); indexedDB.deleteDataba
 const open = async () => {
   render(<App />);
   fireEvent.click(await screen.findByRole('button', { name: 'Squadre' }));
-  fireEvent.click(screen.getByRole('button', { name: 'Carica squadre dimostrative' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Nuova squadra' })); fireEvent.click(screen.getByRole('button', { name: 'Usa le squadre di esempio' }));
   fireEvent.click(screen.getByRole('button', { name: 'MatchUp: vai alla rotellina' }));
   // The export lives next to the court of the phase, in the wheel page, and nowhere else.
   const button = await waitFor(() => { const d = document.querySelector('[data-court-export]') as HTMLButtonElement | null; if (!d) throw new Error('no export'); return d; });

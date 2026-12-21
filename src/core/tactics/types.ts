@@ -24,6 +24,8 @@ interface Base {
   scope: Scope;
   /** For a 'want': at least once in the scope ('some', default) or in EVERY phase of the scope ('always'). Not for 'serve' and 'start'. */
   coverage?: 'some' | 'always';
+  /** For a 'want' with coverage 'some': at least this many phases of the scope (2 or more; absent means once). */
+  atLeast?: number;
   /** Free text of the coach about this intention. Not interpreted. */
   note: string;
 }

@@ -18,7 +18,7 @@ function sanitizeIntent(raw: unknown): Intent | null {
   const priority: Priority = raw.priority === 1 || raw.priority === 2 || raw.priority === 3 ? raw.priority : 2;
   const scope = isObj(raw.scope) && raw.scope.kind === 'first' && typeof raw.scope.phases === 'number'
     ? { kind: 'first' as const, phases: Math.max(1, Math.min(12, Math.floor(raw.scope.phases))) } : { kind: 'all' as const };
-  const common = { id: raw.id, preference: raw.preference === 'avoid' ? 'avoid' as const : 'want' as const, priority, mandatory: raw.mandatory === true, scope, ...(raw.coverage === 'always' ? { coverage: 'always' as const } : {}), note: typeof raw.note === 'string' ? raw.note : '' };
+  const common = { id: raw.id, preference: raw.preference === 'avoid' ? 'avoid' as const : 'want' as const, priority, mandatory: raw.mandatory === true, scope, ...(raw.coverage === 'always' ? { coverage: 'always' as const } : {}), ...(raw.coverage !== 'always' && typeof raw.atLeast === 'number' && Number.isInteger(raw.atLeast) && raw.atLeast >= 2 && raw.atLeast <= 12 ? { atLeast: raw.atLeast } : {}), note: typeof raw.note === 'string' ? raw.note : '' };
   const str = (v: unknown): string => (typeof v === 'string' ? v : '');
   const positions = (v: unknown): Array<1 | 2 | 3 | 4 | 5 | 6> => (Array.isArray(v) ? v.filter((x): x is 1 | 2 | 3 | 4 | 5 | 6 => [1, 2, 3, 4, 5, 6].includes(x as number)) : []);
   const att = (v: unknown): 'ATT2' | 'ATT3' | null => (v === 'ATT2' || v === 'ATT3' ? v : null);

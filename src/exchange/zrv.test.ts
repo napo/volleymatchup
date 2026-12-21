@@ -86,6 +86,13 @@ describe('players of the archive (only for checking)', () => {
 
 describe('an archive read match by match', () => {
   const GARE2 = '\uFEFFgara_id;data;campionato;squadra;avversaria\r\nm1;10/01/2026;Serie C;Rossa;Blu\r\nm2;2026-01-17;Serie C;Rossa;Verde\r\n';
+  it('gives each match the numbers and names of both teams, with the libero', () => {
+    const atleti = '\uFEFFgara_id;squadra;nome_squadra;numero;nome;possibile_palleggiatore;libero\r\nm1;squadra;Rossa;7;ROSSI ANNA;no;\r\nm1;squadra;Rossa;3;BIANCHI LUCA;no;L1\r\nm1;avversaria;Blu;12;VERDI;no;\r\nm2;squadra;Rossa;9;NERI;no;\r\n';
+    const ms = matchesFromCsv(rallyCsv(ROWS), GARE2, '', atleti);
+    expect(ms[0]!.players.own).toEqual([{ number: '3', name: 'BIANCHI LUCA', libero: true }, { number: '7', name: 'ROSSI ANNA' }]);
+    expect(ms[0]!.players.other).toEqual([{ number: '12', name: 'VERDI' }]);
+    expect(ms[1]!.players.own.map((p) => p.number)).toEqual(['9']);
+  });
   it('gives each match its date, championship, names and counts of both teams', async () => {
     const ms = matchesFromCsv(rallyCsv(ROWS), GARE2);
     expect(ms.map((m) => [m.garaId, m.date, m.championship, m.names.own, m.names.other])).toEqual([

@@ -8,6 +8,7 @@
 // rebuilt, or without the setter position (P) of the team, are left out and counted as excluded.
 // Nothing here reads points per turn or the share of BP points, and nothing is read as individual efficiency.
 
+import type { LineupFact, MatchRoleFacts } from '../core/team/infer-roles';
 import { validateRotationsData, type MatchupRotationsData, type RallyCount } from '../core/stats/exchange';
 import { isoDateOf } from '../core/stats/archive';
 import { sequenceOf, type MatchSequence, type SequenceRally } from '../core/stats/sequence';
@@ -130,7 +131,7 @@ export async function readZrvSides(bytes: Uint8Array): Promise<Record<ZrvSide, M
   }
 }
 
-export interface ArchivePlayer { number: string; name: string }
+export interface ArchivePlayer { number: string; name: string; /** Marked as libero in the file. */ libero?: boolean }
 
 /** The players listed for one team in csv/atleti.csv. Only for the user's check: no statistic is read from them. */
 export function playersFromCsv(atletiCsv: string, side: ZrvSide): ArchivePlayer[] {
@@ -181,6 +182,10 @@ export interface ZrvMatch {
   other: MatchupRotationsData | ZrvErrorCode;
   /** Set starts, service turns and serves in a row of each team, from the rallies in order (null when the columns are missing). */
   sequence: Record<ZrvSide, MatchSequence | null>;
+  /** The numbers and names of each team in this match (csv/atleti.csv), for the roster: no statistic is read from them. */
+  players: Record<ZrvSide, ArchivePlayer[]>;
+  /** The lineup of each set (columns I..VI) with the setter, and the numbers the libero went in for: to propose the roles. */
+  roleFacts: Record<ZrvSide, MatchRoleFacts>;
 }
 
 /** The order of the rallies of one side of a match: set, rally number, who serves and with which jersey, the setter position. */
@@ -198,8 +203,22 @@ function sequenceOfRows(r: Table, rows: readonly string[][], side: ZrvSide): Mat
 }
 
 /** The matches of an archive one by one, in the order of csv/rally.csv: each can then be dated, compared and deleted on its own. */
-export function matchesFromCsv(rallyCsv: string, gareCsv: string | null, appVersion = ''): ZrvMatch[] {
+export function matchesFromCsv(rallyCsv: string, gareCsv: string | null, appVersion = '', atletiCsv: string | null = null, setCsv: string | null = null): ZrvMatch[] {
   const r = table(rallyCsv);
+  // the players of each match and side, when the archive lists them with the match id
+  const people = new Map<string, ArchivePlayer[]>();
+  if (atletiCsv) {
+    const a = table(atletiCsv);
+    const [ai, si, ni, nmi, li] = [a.col('gara_id'), a.col('squadra'), a.col('numero'), a.col('nome'), a.col('libero')];
+    if (ai >= 0 && si >= 0 && ni >= 0) for (const row of a.rows) {
+      const n = (row[ni] ?? '').trim();
+      if (!/^\d{1,3}$/.test(n)) continue;
+      const key = `${row[ai] ?? ''}|${row[si] === 'avversaria' ? 'other' : 'own'}`;
+      const list = people.get(key) ?? [];
+      if (!list.some((p) => p.number === n)) list.push({ number: n, name: nmi >= 0 ? (row[nmi] ?? '').trim() : '', ...(li >= 0 && (row[li] ?? '').trim() ? { libero: true } : {}) });
+      people.set(key, list);
+    }
+  }
   const g = gareCsv ? table(gareCsv) : null;
   const gc = r.col('gara_id');
   if (gc < 0) throw new ZrvError('badColumns');
@@ -209,6 +228,26 @@ export function matchesFromCsv(rallyCsv: string, gareCsv: string | null, appVers
   const gi = g ? g.col('gara_id') : -1;
   if (g && gi >= 0) for (const row of g.rows) info.set(row[gi] ?? '', row);
   const cell = (id: string, name: string): string => { const c = g ? g.col(name) : -1; return c >= 0 ? (info.get(id)?.[c] ?? '').trim() : ''; };
+  // lineups and libero changes per set (csv/set.csv), the setter from the first rally of the set (rally.csv)
+  const st = setCsv ? table(setCsv) : null;
+  const setRows = new Map<string, string[][]>();
+  if (st && st.col('gara_id') >= 0) for (const row of st.rows) { const k = row[st.col('gara_id')] ?? ''; setRows.set(k, [...(setRows.get(k) ?? []), row]); }
+  const roleFactsOf = (id: string, rows: readonly string[][], side: ZrvSide): MatchRoleFacts => {
+    const suffix = side === 'own' ? 'squadra' : 'avversaria';
+    const [fc, lc, sc] = st ? [st.col(`formazione_${suffix}`), st.col(`libero_${suffix}`), st.col('set')] : [-1, -1, -1];
+    const [rs, pc] = [r.col('set'), r.col(`P_${suffix}`)];
+    const lineups: LineupFact[] = [];
+    const liberoFor: string[] = [];
+    for (const row of setRows.get(id) ?? []) {
+      const six = fc >= 0 ? (row[fc] ?? '').trim().split(/\s+/).filter(Boolean) : [];
+      const first = rows.find((x) => (x[rs] ?? '') === (row[sc] ?? ''));
+      const p = first && pc >= 0 ? Number(first[pc]) : NaN;
+      const at = Number.isInteger(p) && p >= 1 && p <= 6 ? r.col(`${suffix}_posto${p}`) : -1;
+      if (six.length === 6) lineups.push({ six, setter: at >= 0 && first ? ((first[at] ?? '').trim() || null) : null });
+      for (const change of lc >= 0 ? (row[lc] ?? '').trim().split(/\s+/).filter(Boolean) : []) { const out = change.split('-')[0]; if (out && /^\d{1,3}$/.test(out)) liberoFor.push(out); }
+    }
+    return { lineups, liberoFor };
+  };
   const out: ZrvMatch[] = [];
   for (const [id, rows] of byGara) {
     const date = isoDateOf(cell(id, 'data'));
@@ -221,6 +260,8 @@ export function matchesFromCsv(rallyCsv: string, gareCsv: string | null, appVers
       names: { own: cell(id, 'squadra') || (typeof own === 'string' ? '' : own.team.name), other: cell(id, 'avversaria') || (typeof other === 'string' ? '' : other.team.name) },
       own, other,
       sequence: { own: sequenceOfRows(r, rows, 'own'), other: sequenceOfRows(r, rows, 'other') },
+      roleFacts: { own: roleFactsOf(id, rows, 'own'), other: roleFactsOf(id, rows, 'other') },
+      players: { own: (people.get(`${id}|own`) ?? []).sort((x, y) => Number(x.number) - Number(y.number)), other: (people.get(`${id}|other`) ?? []).sort((x, y) => Number(x.number) - Number(y.number)) },
     });
   }
   return out;
@@ -233,7 +274,9 @@ export async function readZrvMatches(bytes: Uint8Array): Promise<ZrvMatch[]> {
     const dec = new TextDecoder();
     const rally = dec.decode(await readEntry(bytes, entries, 'csv/rally.csv'));
     const gare = entries.has('csv/gare.csv') ? dec.decode(await readEntry(bytes, entries, 'csv/gare.csv')) : null;
-    return matchesFromCsv(rally, gare, 'archive v2');
+    const atleti = entries.has('csv/atleti.csv') ? dec.decode(await readEntry(bytes, entries, 'csv/atleti.csv')) : null;
+    const sets = entries.has('csv/set.csv') ? dec.decode(await readEntry(bytes, entries, 'csv/set.csv')) : null;
+    return matchesFromCsv(rally, gare, 'archive v2', atleti, sets);
   } catch (e) {
     if (e instanceof ZipError || e instanceof ZrvError) throw new ZrvError(e.code);
     throw e;

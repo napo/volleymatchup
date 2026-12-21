@@ -15,7 +15,7 @@ import { Modal } from './Modal';
 import { TeamPicker } from './TeamPicker';
 import { buildCourt, playerName } from './court-model';
 import type { Selection } from './court-model';
-import { sidesOf, useRoster } from './roster-state';
+import { sidesOf, useRoster, useSideNames } from './roster-state';
 
 interface Props {
   /** Setter position of our team and of the opponent in the selected phase of the wheel. */
@@ -32,6 +32,7 @@ interface Props {
 export function PhaseCourt({ ownSetter, oppSetter, ownServes, phase, onPrevious, onNext }: Props) {
   const { t } = useApp();
   const roster = useRoster();
+  const names = useSideNames({ own: t('courtOwnName'), opp: t('courtOppName') });
   const [orientation, setOrientation] = useState<Orientation>('horizontal');
   const [selection, setSelection] = useState<Selection | null>(null);
   const [liberoOn, setLiberoOn] = useState(true);
@@ -46,7 +47,7 @@ export function PhaseCourt({ ownSetter, oppSetter, ownServes, phase, onPrevious,
   };
   const built = buildCourt({
     moment: 'start', aServes: ownServes, own, opp, orientation, liberoOn, captions, pairsOn: true, selection,
-    labels: { ownName: t('courtOwnName'), oppName: t('courtOppName'), tag: (n) => t('inRotation', { n }), action: actionLabel, roleCode, title: t('phaseCourtTitle'), description: t('courtDescription') },
+    labels: { ownName: names.own, oppName: names.opp, tag: (n) => t('inRotation', { n }), action: actionLabel, roleCode, title: t('phaseCourtTitle'), description: t('courtDescription') },
   });
   const toggle = (s: Selection): void => setSelection((cur) => (cur?.side === s.side && cur.role === s.role ? null : s));
   return (

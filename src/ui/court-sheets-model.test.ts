@@ -34,7 +34,9 @@ describe('courts PDF formats', () => {
   });
 
   it('draws the players of the chosen lineups on the courts', () => {
-    expect(JSON.stringify(build('booklet-reading')[3])).toContain('Fogliati');
+    const sheet = JSON.stringify(build('booklet-reading')[3]);
+    expect(sheet).toContain('"10"');
+    expect(sheet).not.toContain('Fogliati'); // the numbers only, never the names
   });
 
   it('puts the header and the footer on every page, and the logo, the address and the idea on the cover of the booklet', () => {

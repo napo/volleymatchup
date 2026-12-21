@@ -96,7 +96,8 @@ function zrvMatchFile(m: ZrvMatch): SideFile {
     championship: m.championship,
     read: (side) => { const d = data[side]; if (typeof d === 'string') throw new ZrvError(d); return d; },
     sequence: (side) => m.sequence[side === 'home' ? 'own' : 'other'],
-    players: () => [],
+    players: (side) => m.players?.[side === 'home' ? 'own' : 'other'] ?? [],
+    roleFacts: (side) => m.roleFacts?.[side === 'home' ? 'own' : 'other'] ?? { lineups: [], liberoFor: [] },
   };
 }
 
@@ -172,7 +173,7 @@ export function StatsFileImport({ onImported }: Props) {
     if (need.length > 0) return { ...job, need, ask, known, setters: proposed, guess };
     if (reads.length === 0) throw firstError ?? new DvwError('noRallies');
     // The same match from another file (a scoresheet and the scout of the same day)? Asked before anything is saved.
-    const recordOf = async (r: (typeof reads)[number], teamId: string | null) => makeRecord(teamId, r.data, job.source, { playedOn: playedOnOf(r.data) ?? job.file.date ?? null, opponentName: job.file.names[r.side === 'home' ? 'away' : 'home'] || null, sequence: r.sequence, championship: job.file.championship ?? null });
+    const recordOf = async (r: (typeof reads)[number], teamId: string | null) => makeRecord(teamId, r.data, job.source, { playedOn: playedOnOf(r.data) ?? job.file.date ?? null, opponentName: job.file.names[r.side === 'home' ? 'away' : 'home'] || null, sequence: r.sequence, championship: job.file.championship ?? null, players: job.file.players(r.side), ...(job.file.roleFacts ? { roleFacts: job.file.roleFacts(r.side, r.setters) } : {}) });
     const archived = await listMatches();
     const twins = new Map<TeamSide, MatchRecord>();
     for (const r of reads) {

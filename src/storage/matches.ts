@@ -5,6 +5,7 @@
 // which team of MatchUp. Everything stays on the device. Every call resolves even when storage is blocked. What is read
 // back is validated again with the contract: a damaged record is dropped.
 
+import type { MatchRoleFacts } from '../core/team/infer-roles';
 import { isIsoDate, isSameMatch, normName, playedOnOf, type MatchRecord, type MatchSource } from '../core/stats/archive';
 import { sanitizeSequence, type MatchSequence } from '../core/stats/sequence';
 import { validateRotationsData, type MatchupRotationsData } from '../core/stats/exchange';
@@ -31,6 +32,8 @@ export function sanitizeMatch(raw: unknown): MatchRecord | null {
     teamName: name,
     opponentName: typeof r.opponentName === 'string' && r.opponentName ? r.opponentName : null,
     ...(typeof r.championship === 'string' && r.championship.trim() ? { championship: r.championship.trim().slice(0, 120) } : {}),
+    ...(roleFactsOf(r.roleFacts) ? { roleFacts: roleFactsOf(r.roleFacts)! } : {}),
+    ...(Array.isArray(r.players) ? { players: (r.players as unknown[]).filter((p): p is { number: string; name: string } => !!p && typeof (p as { number?: unknown }).number === 'string' && typeof (p as { name?: unknown }).name === 'string').slice(0, 60).map((p) => ({ number: p.number.slice(0, 4), name: p.name.slice(0, 80), ...((p as { libero?: unknown }).libero === true ? { libero: true } : {}) })) } : {}),
     source: SOURCES.includes(r.source as MatchSource) ? (r.source as MatchSource) : 'json',
     playedOn: isIsoDate(r.playedOn) ? r.playedOn : null,
     importedAt: typeof r.importedAt === 'string' ? r.importedAt : '',
@@ -121,11 +124,24 @@ export async function unmatchName(name: string): Promise<void> {
 }
 
 /** A new record for counts read or typed for a team. The date is the one of the counts, when they carry a single day. */
-export function makeRecord(teamId: string | null, data: MatchupRotationsData, source: MatchSource, extra: { playedOn?: string | null; opponentName?: string | null; sequence?: MatchSequence | null; championship?: string | null } = {}): MatchRecord {
+const num = (v: unknown): v is string => typeof v === 'string' && /^\d{1,3}$/.test(v);
+/** The role facts as stored, or null when missing or malformed. */
+function roleFactsOf(v: unknown): MatchRoleFacts | null {
+  if (!v || typeof v !== 'object') return null;
+  const o = v as { lineups?: unknown; liberoFor?: unknown };
+  const lineups = (Array.isArray(o.lineups) ? o.lineups : []).filter((l): l is { six: string[]; setter: unknown } => !!l && Array.isArray((l as { six?: unknown }).six) && (l as { six: unknown[] }).six.length === 6 && (l as { six: unknown[] }).six.every(num)).slice(0, 10)
+    .map((l) => ({ six: [...l.six], setter: num(l.setter) ? l.setter : null }));
+  const liberoFor = (Array.isArray(o.liberoFor) ? o.liberoFor : []).filter(num).slice(0, 200);
+  return lineups.length > 0 || liberoFor.length > 0 ? { lineups, liberoFor } : null;
+}
+
+export function makeRecord(teamId: string | null, data: MatchupRotationsData, source: MatchSource, extra: { playedOn?: string | null; opponentName?: string | null; sequence?: MatchSequence | null; championship?: string | null; players?: ReadonlyArray<{ number: string; name: string; libero?: boolean }>; roleFacts?: MatchRoleFacts } = {}): MatchRecord {
   return {
     id: source === 'manual' && teamId ? manualId(teamId) : newMatchId(), teamId, teamName: data.team.name, opponentName: extra.opponentName ?? null,
     source, playedOn: extra.playedOn !== undefined ? extra.playedOn : playedOnOf(data), importedAt: new Date().toISOString(), data,
     ...(extra.sequence ? { sequence: extra.sequence } : {}),
     ...(extra.championship && extra.championship.trim() ? { championship: extra.championship.trim() } : {}),
+    ...(extra.roleFacts && (extra.roleFacts.lineups.length > 0 || extra.roleFacts.liberoFor.length > 0) ? { roleFacts: extra.roleFacts } : {}),
+    ...(extra.players && extra.players.length > 0 ? { players: extra.players.map((p) => ({ number: p.number, name: p.name, ...(p.libero ? { libero: true } : {}) })) } : {}),
   };
 }

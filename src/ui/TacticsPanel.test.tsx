@@ -14,7 +14,7 @@ afterEach(async () => { cleanup(); await closeDatabase(); indexedDB.deleteDataba
 
 const loadDemo = async () => {
   fireEvent.click(await screen.findByRole('button', { name: 'Squadre' }));
-  fireEvent.click(screen.getByRole('button', { name: 'Carica squadre dimostrative' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Nuova squadra' })); fireEvent.click(screen.getByRole('button', { name: 'Usa le squadre di esempio' }));
   fireEvent.click(screen.getByRole('button', { name: 'MatchUp: vai alla rotellina' }));
   fireEvent.click(await screen.findByRole('tab', { name: 'Tattica' }));
 };

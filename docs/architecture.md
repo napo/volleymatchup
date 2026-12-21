@@ -16,7 +16,7 @@ La logica pallavolistica e' TypeScript puro, senza React, DOM o Tauri, e vive in
 ```
 src/
   core/                 TypeScript puro, nessuna dipendenza da UI/piattaforma
-    rotation/           indici di rotazione, posizioni, 5-1 (e predisposizione 6-2)
+    rotation/           indici di rotazione, posizioni, 5-1 (e 4-2 come appunto)
     clash/              phaseSequence, 12 fasi, Bx/Rx, ATT2/ATT3, coppie a rete   (da OVS: incastro, phase-bar)
     court/              coppie a rete dai ruoli
     schemes/            ricezione, difesa, muro, falli di posizione (versione regolamento esplicita)

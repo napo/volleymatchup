@@ -126,7 +126,7 @@ export function faultsOfLayout(layout: Layout, setterPosition: CourtPos, sequenc
  *  - counter: the serving team attacks after the defence, the receiving team defends.
  */
 export type Moment = 'rotation' | 'start' | 'attack' | 'block' | 'counter';
-export const MOMENTS: readonly Moment[] = ['start', 'attack', 'block', 'counter', 'rotation'];
+export const MOMENTS: readonly Moment[] = ['start', 'attack', 'counter', 'rotation'];
 
 export interface MomentPlan { A: SchemeChoice; B: SchemeChoice; /** The server stands behind the end line. */ serverAtLine: boolean; }
 

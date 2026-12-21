@@ -3,7 +3,7 @@
 import { useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
 import type { CourtPos } from '../core/rotation/types';
-import { readRequests } from '../core/tactics/evaluate';
+import { countOptionsOf, maxCountsOf, readRequests } from '../core/tactics/evaluate';
 import { INTENT_KINDS } from '../core/tactics/types';
 import type { Intent, IntentKind, Preference, Priority, Scope } from '../core/tactics/types';
 import { makeId } from '../core/team/team';
@@ -24,6 +24,8 @@ interface Draft {
   scopeFirst: boolean;
   scopePhases: number;
   always: boolean;
+  /** 'At least N times' of a want (1 = at least once). */
+  atLeast: number;
   note: string;
   myPlayerId: string;
   theirPlayerIds: string[];
@@ -39,13 +41,13 @@ interface Draft {
 }
 
 const emptyDraft = (): Draft => ({
-  kind: 'matchup', preference: 'want', priority: 2, mandatory: false, scopeFirst: false, scopePhases: 4, always: false, note: '',
+  kind: 'matchup', preference: 'want', priority: 2, mandatory: false, scopeFirst: false, scopePhases: 4, always: false, atLeast: 1, note: '',
   myPlayerId: '', theirPlayerIds: [], side: 'own', mine: '', theirs: '', playerId: '', rotations: [], firstServe: '', countReceive: '', countServe: '',
 });
 
 /** The form filled with what an existing request says, to change it. */
 function draftFromIntent(i: Intent): Draft {
-  const d: Draft = { ...emptyDraft(), kind: i.kind, preference: i.preference, priority: i.priority, mandatory: i.mandatory, note: i.note, always: i.coverage === 'always', scopeFirst: i.scope.kind === 'first', scopePhases: i.scope.kind === 'first' ? i.scope.phases : 4 };
+  const d: Draft = { ...emptyDraft(), kind: i.kind, preference: i.preference, priority: i.priority, mandatory: i.mandatory, note: i.note, always: i.coverage === 'always', atLeast: i.atLeast ?? 1, scopeFirst: i.scope.kind === 'first', scopePhases: i.scope.kind === 'first' ? i.scope.phases : 4 };
   switch (i.kind) {
     case 'matchup': return { ...d, myPlayerId: i.myPlayerId, theirPlayerIds: [...i.theirPlayerIds], countReceive: i.counts?.receive == null ? '' : String(i.counts.receive), countServe: i.counts?.serve == null ? '' : String(i.counts.serve) };
     case 'structure': return { ...d, mine: i.mine ?? '', theirs: i.theirs ?? '' };
@@ -58,7 +60,7 @@ const parseCount = (v: string): number | 'max' | null => (v === '' ? null : v ==
 
 function intentFromDraft(d: Draft): Intent | null {
   const scope: Scope = d.scopeFirst ? { kind: 'first', phases: Math.max(1, Math.min(12, d.scopePhases)) } : { kind: 'all' };
-  const coverage = d.always && d.preference === 'want' && (d.kind === 'matchup' || d.kind === 'structure') ? { coverage: 'always' as const } : {};
+  const coverage = d.always && d.preference === 'want' && (d.kind === 'matchup' || d.kind === 'structure') ? { coverage: 'always' as const } : !d.always && d.atLeast > 1 && d.preference === 'want' && (d.kind === 'matchup' || d.kind === 'structure') ? { atLeast: d.atLeast } : {};
   const base = { id: makeId(), preference: d.preference, priority: d.priority, mandatory: d.mandatory, scope, note: d.note, ...coverage };
   switch (d.kind) {
     case 'matchup': {
@@ -93,6 +95,29 @@ export function RequestsEditor({ extra, onSelectPhase, selectedPhase, fixed, sho
   const first = blocks[0]!;
   const lastBlock = blockNo >= blocks.length - 1;
   const inBlock = (name: string): boolean => !blocked || block === name;
+  // "How often": every count that can happen in the phases considered, given the athletes chosen (one opponent: at most 5 of 12).
+  const scopeLength = draft.scopeFirst ? Math.max(1, Math.min(12, draft.scopePhases)) : 12;
+  const reachable = useMemo(() => {
+    if (draft.kind !== 'matchup' || !draft.myPlayerId || draft.theirPlayerIds.length === 0) return scopeLength;
+    const m = maxCountsOf({ id: '', kind: 'matchup', preference: 'want', priority: 2, mandatory: false, scope: { kind: 'all' }, note: '', myPlayerId: draft.myPlayerId, theirPlayerIds: draft.theirPlayerIds }, env.ctx, scopeLength);
+    return m ? Math.min(scopeLength, m.serve + m.receive) : scopeLength;
+  }, [draft.kind, draft.myPlayerId, draft.theirPlayerIds, scopeLength, env.ctx]);
+  const alwaysPossible = reachable >= scopeLength;
+  // Matchup: every combination at the net (front row only) that some start really gives, when the two roles are known.
+  const countOpts = useMemo(() => {
+    if (draft.kind !== 'matchup' || !draft.myPlayerId || draft.theirPlayerIds.length === 0) return null;
+    return countOptionsOf({ id: '', kind: 'matchup', preference: 'want', priority: 2, mandatory: false, scope: { kind: 'all' }, note: '', myPlayerId: draft.myPlayerId, theirPlayerIds: draft.theirPlayerIds }, env.ctx, scopeLength);
+  }, [draft.kind, draft.myPlayerId, draft.theirPlayerIds, scopeLength, env.ctx]);
+  const totals = countOpts ? Array.from({ length: Math.max(0, (alwaysPossible ? scopeLength - 1 : reachable) - 1) }, (_, k) => k + 2) : [];
+  const timesValue = draft.countReceive === '' && draft.countServe === ''
+    ? (draft.always ? 'always' : draft.atLeast > 1 ? `atleast:${draft.atLeast}` : 'any')
+    : countOpts?.some((o) => String(o.receive) === draft.countReceive && String(o.serve) === draft.countServe) ? `exact:${draft.countReceive}:${draft.countServe}` : 'custom';
+  const pickTimes = (v: string) => {
+    const [kind, x, y] = v.split(':');
+    setDraft((d) => ({ ...d, always: kind === 'always', atLeast: kind === 'atleast' ? Number(x) : 1, countReceive: kind === 'exact' ? x! : kind === 'custom' ? d.countReceive : '', countServe: kind === 'exact' ? y! : kind === 'custom' ? d.countServe : '' }));
+  };
+  // "at least as many as the phases" is the same as "always": the last number is left to "Sempre"
+  const oftenCap = alwaysPossible ? scopeLength - 1 : reachable;
   const readings = useMemo(() => readRequests(state.intents, settings.wheel, env.ctx), [state.intents, settings.wheel, env.ctx]);
   const set = <K extends keyof Draft>(key: K, value: Draft[K]): void => setDraft((d) => ({ ...d, [key]: value }));
   const togglePos = (p: CourtPos): void => setDraft((d) => ({ ...d, rotations: d.rotations.includes(p) ? d.rotations.filter((x) => x !== p) : [...d.rotations, p].sort() as CourtPos[] }));
@@ -147,7 +172,24 @@ export function RequestsEditor({ extra, onSelectPhase, selectedPhase, fixed, sho
               {env.playersOf('opp').map((p) => <label key={p.id} className="check"><input type="checkbox" checked={draft.theirPlayerIds.includes(p.id)} onChange={() => toggleTheirs(p.id)} />{p.text}</label>)}
             </fieldset>
           </>}
-          {draft.kind === 'matchup' && inBlock('howmany') && <>
+          {draft.kind === 'matchup' && inBlock('howmany') && countOpts && (
+            <label>{t('fieldTimes')}
+              <select value={timesValue} onChange={(e) => pickTimes(e.target.value)} data-times="true">
+                <option value="any">{t(draft.preference === 'want' ? 'timesAnyWant' : 'timesAnyAvoid')}</option>
+                {draft.preference === 'want' && totals.length > 0 && (
+                  <optgroup label={t('timesTotalGroup')}>
+                    {totals.map((n) => <option key={n} value={`atleast:${n}`}>{t('howOftenAtLeast', { n })}</option>)}
+                  </optgroup>
+                )}
+                <optgroup label={t('timesExactGroup')}>
+                  {countOpts.filter((o) => o.receive + o.serve > 0).map((o) => <option key={`${o.receive}-${o.serve}`} value={`exact:${o.receive}:${o.serve}`}>{t('timesExact', { r: o.receive, s: o.serve })}</option>)}
+                  {timesValue === 'custom' && <option value="custom">{t('timesCustom', { r: draft.countReceive || '-', s: draft.countServe || '-' })}</option>}
+                </optgroup>
+                {draft.preference === 'want' && <option value="always">{alwaysPossible ? t('howOftenAlways') : t('howOftenAlwaysOut', { n: reachable, total: scopeLength })}</option>}
+              </select>
+            </label>
+          )}
+          {draft.kind === 'matchup' && inBlock('howmany') && !countOpts && <>
             <label>{t('fieldCountReceive')}
               <select value={draft.countReceive} onChange={(e) => set('countReceive', e.target.value)} data-count="receive">
                 <option value="">{t('fieldCountAny')}</option><option value="max">{t('fieldCountMax')}</option>{[0, 1, 2, 3, 4, 5, 6].map((n) => <option key={n} value={n}>{n}</option>)}
@@ -177,11 +219,13 @@ export function RequestsEditor({ extra, onSelectPhase, selectedPhase, fixed, sho
             {POSITIONS.map((p) => <label key={p} className="check"><input type="checkbox" checked={draft.rotations.includes(p)} onChange={() => togglePos(p)} />{t('rotation', { n: p })}</label>)}
           </fieldset>
         )}
-        {draft.preference === 'want' && (draft.kind === 'structure' || (draft.kind === 'matchup' && draft.countReceive === '' && draft.countServe === '')) && inBlock(draft.kind === 'matchup' ? 'howmany' : 'details') && (
+        {draft.preference === 'want' && (draft.kind === 'structure' || (draft.kind === 'matchup' && !countOpts && draft.countReceive === '' && draft.countServe === '')) && inBlock(draft.kind === 'matchup' ? 'howmany' : 'details') && (
           <div className="controls">
             <label>{t('howOften')}
-              <select value={draft.always ? 'always' : 'some'} onChange={(e) => set('always', e.target.value === 'always')}>
-                <option value="some">{t('howOftenSome')}</option><option value="always">{t('howOftenAlways')}</option>
+              <select value={draft.always ? 'always' : String(Math.min(draft.atLeast, oftenCap))} onChange={(e) => { const v = e.target.value; set('always', v === 'always'); set('atLeast', v === 'always' ? 1 : Number(v)); }} data-how-often="true">
+                <option value="1">{t('howOftenSome')}</option>
+                {Array.from({ length: Math.max(0, oftenCap - 1) }, (_, k) => k + 2).map((n) => <option key={n} value={n}>{t('howOftenAtLeast', { n })}</option>)}
+                <option value="always">{alwaysPossible ? t('howOftenAlways') : t('howOftenAlwaysOut', { n: reachable, total: scopeLength })}</option>
               </select>
             </label>
           </div>

@@ -300,7 +300,7 @@ describe('tactics advisor, statistical analysis', () => {
     for (const r of [rec('demo-hollywood-blockers', 'Under 17', 1), rec('demo-hollywood-blockers', 'Coppa', 2), rec('demo-hollywood-blockers', 'Serie C', 3), rec('demo-melodic-spikers', 'Under 17', 4)]) await saveMatch(r);
     render(<App />);
     fireEvent.click(await screen.findByRole('button', { name: 'Squadre' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Carica squadre dimostrative' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Nuova squadra' })); fireEvent.click(screen.getByRole('button', { name: 'Usa le squadre di esempio' }));
     fireEvent.click(await screen.findByRole('button', { name: 'MatchUp: vai alla rotellina' }));
     fireEvent.click(await screen.findByRole('button', { name: /Scegli la tua tattica per conoscere/ }));
     fireEvent.click(await screen.findByRole('button', { name: /Analisi prestazioni per rotazione/ }));
@@ -330,7 +330,7 @@ describe('tactics advisor, statistical analysis', () => {
     for (const [id, e] of Object.entries({ 'demo-hollywood-blockers': entry('Hollywood Blockers', 0.62, 0.4), 'demo-melodic-spikers': entry('Melodic Spikers', 0.58, 0.38)})) await saveMatch(makeRecord(id, e.data, 'manual'));
     render(<App />);
     fireEvent.click(await screen.findByRole('button', { name: 'Squadre' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Carica squadre dimostrative' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Nuova squadra' })); fireEvent.click(screen.getByRole('button', { name: 'Usa le squadre di esempio' }));
     fireEvent.click(await screen.findByRole('button', { name: 'MatchUp: vai alla rotellina' }));
     fireEvent.click(await screen.findByRole('button', { name: /Scegli la tua tattica per conoscere/ }));
     fireEvent.click(await screen.findByRole('button', { name: /Analisi prestazioni per rotazione/ }));

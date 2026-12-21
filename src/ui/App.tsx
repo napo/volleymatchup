@@ -12,6 +12,7 @@ import { STORAGE_ERROR_EVENT } from '../storage/db';
 import { Header } from './Header';
 import { CoachProvider } from './coach-state';
 import { RosterProvider } from './roster-state';
+import { AutoRosters } from './AutoRosters';
 import { TacticsProvider } from './tactics-state';
 import { TeamsView } from './TeamsView';
 import { WheelView } from './WheelView';
@@ -63,6 +64,8 @@ function Shell() {
   return (
     <NavContext.Provider value={go}>
       <Header section={section} onSelect={go} />
+      {/* rosters and automatic lineups in step with the imported files, read again at each section */}
+      <AutoRosters key={section} />
       {newVersion && (
         <div className="update-notice" role="status" data-update-notice="true">
           <span>{t('upd.notice', { v: newVersion })}</span>

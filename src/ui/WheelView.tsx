@@ -1,5 +1,6 @@
 // SPDX-FileCopyrightText: 2026 Maurizio Napolitano <maurizio.napolitano@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later
+import { useSideNames } from './roster-state';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { KeyboardEvent } from 'react';
 import { phasesOf } from '../core/clash/phases';
@@ -22,6 +23,7 @@ import { describeIntent } from './tactics-text';
 import { phaseSituations } from '../core/tactics/evaluate';
 import { useTactics, useTacticsEnv } from './tactics-state';
 import { HowToRead } from './HowToRead';
+import { ResetAll } from './ResetAll';
 import { Switch } from './Switch';
 import { useDataEdges, wheelEdges } from './use-data-edges';
 import { EDGE_SIGN, rotationReading, type TeamStats } from '../core/stats/profile';
@@ -71,6 +73,7 @@ export function WheelView() {
 
   // The data estimate of the two teams picked, read again on every start: MatchUp shows, the coach turns and decides.
   const data = useDataEdges();
+  const names = useSideNames({ own: t('courtOwnName'), opp: t('courtOppName') });
   const reloadArchive = data.archive.reload;
   // biome-ignore lint/correctness/useExhaustiveDependencies: read the archive again when the advisor closes (it may have imported files)
   useEffect(() => { if (!advisorOpen) reloadArchive(); }, [advisorOpen]);
@@ -149,14 +152,14 @@ export function WheelView() {
         )}
         {advisorOpen && <TacticsAdvisor onApply={(next) => { setStart(next); setNotice(next); }} onClose={closeAdvisor} />}
         <div className="controls">
-          <label>{t('startOwn')}
+          <label>{names.ownPicked ? t('startOwnNamed', { team: names.own }) : t('startOwn')}
             <select value={settings.wheel.ra0} onChange={(e) => setStart({ ...settings.wheel, ra0: Number(e.target.value) as RotationIndex })} data-start-select="A">{rotationOptions('ra0')}</select>
           </label>
-          <label>{t('startOpponent')}
+          <label>{names.oppPicked ? t('startOppNamed', { team: names.opp }) : t('startOpponent')}
             <select value={settings.wheel.rb0} onChange={(e) => setStart({ ...settings.wheel, rb0: Number(e.target.value) as RotationIndex })} data-start-select="B">{rotationOptions('rb0')}</select>
           </label>
           <div className="field-group">
-            <span id="first-serve-label">{t('firstServe')}</span>
+            <span id="first-serve-label">{names.ownPicked ? t('firstServeNamed', { team: names.own }) : t('firstServe')}</span>
           <div role="group" aria-labelledby="first-serve-label" className="segmented">
             <button type="button" aria-pressed={settings.wheel.aServesFirst} onClick={() => setStart({ ...settings.wheel, aServesFirst: true })} data-first-serve="A">{t('firstServeOwn')}</button>
             <button type="button" aria-pressed={!settings.wheel.aServesFirst} onClick={() => setStart({ ...settings.wheel, aServesFirst: false })} data-first-serve="B">{t('firstServeOpponent')}</button>
@@ -170,7 +173,7 @@ export function WheelView() {
             {edges && <HowToRead text={t('wheelEdgesLegend', { own: data.ownName, opp: data.oppName })} />}
           </div>
         )}
-        {data.ownName && data.oppName && <p className="wheel-who" data-wheel-who="true">{t('wheelWhoIsWho', { own: data.ownName, opp: data.oppName })}</p>}
+        {data.ownName && data.oppName && <p className="wheel-who" data-wheel-who="true">{t('wheelWhoInner', { team: data.ownName })}<br />{t('wheelWhoOuter', { team: data.oppName })}</p>}
         <div
           className="wheel-stage"
           ref={stage}
@@ -191,6 +194,7 @@ export function WheelView() {
           <button type="button" className="help-toggle" onClick={() => setHelpOpen(!helpOpen)} aria-expanded={helpOpen} aria-controls="wheel-help" aria-label={t('wheelHelpToggle')} title={t('wheelHelpToggle')} data-help-toggle="true">?</button>
         </div>
         {helpOpen && <p id="wheel-help" className="muted" role="note">{t('wheelHelp')}</p>}
+        <div className="reset-all-row"><ResetAll onDone={() => { setSelectedPhase(0); setPhaseView('state'); }} /></div>
 
         <div className="phase-nav">
           <button type="button" onClick={() => setSelectedPhase((selectedPhase + 11) % 12)} aria-label={t('phasePrev')} data-phase-nav="previous">{'←'}</button>

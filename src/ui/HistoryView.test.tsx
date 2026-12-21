@@ -19,7 +19,13 @@ const go = async (name: string) => {
   await waitFor(() => expect(screen.getByRole('button', { name }).getAttribute('aria-current')).toBe('page'));
   await waitFor(() => expect(document.querySelector('[data-loading-section]')).toBeNull());
 };
-const tab = (name: string) => fireEvent.click(screen.getByRole('tab', { name: new RegExp(`^${name}`) }));
+// Tactics: the summary and the requests are always in view; the comparison opens with "Approfondisci", then its tabs.
+const tab = (name: string) => {
+  const find = () => screen.queryByRole('tab', { name: new RegExp(`^${name}`) });
+  if (!find()) { const more = document.querySelector('[data-tactics-more][aria-expanded="false"]'); if (more) fireEvent.click(more); }
+  const el = find();
+  if (el) fireEvent.click(el);
+};
 
 const record = (i: number): DecisionRecord => ({
   id: `r${i}`, profileId: 'p1', date: `2026-02-0${i}T10:00:00.000Z`, ownTeamId: 'a', ownTeamName: 'Squadra A', oppTeamId: 'b', oppTeamName: 'Squadra B', ownLineupId: '', oppLineupId: '',
@@ -154,7 +160,7 @@ describe('recording a choice and the personal criterion', () => {
   const withDemoAndRequest = async (): Promise<void> => {
     render(<App />);
     await go('Squadre');
-    fireEvent.click(screen.getByRole('button', { name: 'Carica squadre dimostrative' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Nuova squadra' })); fireEvent.click(screen.getByRole('button', { name: 'Usa le squadre di esempio' }));
     await go('Tattica');
     addStructure();
     tab('Criteri');

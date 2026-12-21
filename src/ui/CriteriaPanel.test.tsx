@@ -19,7 +19,13 @@ const go = async (name: string) => {
   await waitFor(() => expect(screen.getByRole('button', { name }).getAttribute('aria-current')).toBe('page'));
   await waitFor(() => expect(document.querySelector('[data-loading-section]')).toBeNull());
 };
-const tab = (name: string) => fireEvent.click(screen.getByRole('tab', { name: new RegExp(`^${name}`) }));
+// Tactics: the summary and the requests are always in view; the comparison opens with "Approfondisci", then its tabs.
+const tab = (name: string) => {
+  const find = () => screen.queryByRole('tab', { name: new RegExp(`^${name}`) });
+  if (!find()) { const more = document.querySelector('[data-tactics-more][aria-expanded="false"]'); if (more) fireEvent.click(more); }
+  const el = find();
+  if (el) fireEvent.click(el);
+};
 const rows = () => [...document.querySelectorAll('table[data-table="criteria"] tbody tr')];
 const addStructure = (extra?: () => void) => {
   tab('Richieste');
@@ -34,7 +40,7 @@ const addStructure = (extra?: () => void) => {
 const withDemo = async () => {
   render(<App />);
   await go('Squadre');
-  fireEvent.click(screen.getByRole('button', { name: 'Carica squadre dimostrative' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Nuova squadra' })); fireEvent.click(screen.getByRole('button', { name: 'Usa le squadre di esempio' }));
   await go('Tattica');
 };
 const withStats = async () => {

@@ -13,12 +13,14 @@ export interface Column<T> {
   sort?: (row: T) => string | number;
 }
 
-const PAGE_SIZES = [10, 25, 50] as const;
+const PAGE_SIZES = [5, 10, 25, 50] as const;
 
 /** Filter, sort and page the rows. `text` gives what the filter searches in a row. */
-export function useTableView<T>(rows: readonly T[], columns: readonly Column<T>[], text: (row: T) => string, initial: { key: string; dir: SortDir }) {
+export function useTableView<T>(rows: readonly T[], columns: readonly Column<T>[], text: (row: T) => string, initial: { key: string; dir: SortDir }, pinned?: (row: T) => boolean) {
   const [query, setQuery] = useState('');
   const [sort, setSort] = useState(initial);
+  // rows to keep on top (a team just made) until the user sorts the table himself
+  const [touched, setTouched] = useState(false);
   const [page, setPage] = useState(0);
   const [size, setSize] = useState<number>(PAGE_SIZES[0]);
   const shown = useMemo(() => {
@@ -32,13 +34,14 @@ export function useTableView<T>(rows: readonly T[], columns: readonly Column<T>[
         return sort.dir === 'asc' ? c : -c;
       });
     }
+    if (pinned && !touched) return [...kept.filter(pinned), ...kept.filter((r) => !pinned(r))];
     return kept;
-  }, [rows, columns, text, query, sort]);
+  }, [rows, columns, text, query, sort, pinned, touched]);
   const pages = Math.max(1, Math.ceil(shown.length / size));
   const current = Math.min(page, pages - 1);
   return {
     query, setQuery: (q: string) => { setQuery(q); setPage(0); },
-    sort, sortBy: (key: string) => { setSort((s) => (s.key === key ? { key, dir: s.dir === 'asc' ? 'desc' : 'asc' } : { key, dir: 'asc' })); setPage(0); },
+    sort, sortBy: (key: string) => { setTouched(true); setSort((s) => (s.key === key ? { key, dir: s.dir === 'asc' ? 'desc' : 'asc' } : { key, dir: 'asc' })); setPage(0); },
     page: current, pages, setPage, size, setSize: (n: number) => { setSize(n); setPage(0); },
     total: rows.length, found: shown.length, all: shown,
     rows: shown.slice(current * size, current * size + size),

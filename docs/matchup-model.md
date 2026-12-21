@@ -28,7 +28,7 @@ Si passa da una all'altra aggiungendo dati, senza perdere il lavoro.
 ## Entita' (tipi di dominio, schema logico)
 
 ```ts
-Team        { id, name, system: '5-1' | '6-2' (predisposto), notes }
+Team        { id, name, system: '5-1' | '4-2', sequence: 'PSC' | 'PCS', notes, fileLineup? }
 Player      { id /*stabile*/, teamId, jersey, role: 'S'|'O'|'OH'|'MB'|'L', label /*libero*/, notes }
 Squad       { id, teamId, name, playerIds }                    // la rosa
 Lineup      { id, teamId, name, startRotation, slots[6]: playerId, libero?: playerId, derivedFrom? }
@@ -60,11 +60,19 @@ Applicati al servizio sulla squadra in ricezione, con la versione del regolament
 
 ## Squadre, formazioni e campo (fase 2)
 
-- **Rosa e formazione sono separate.** `Team` ha i giocatori (id stabile, maglia, ruolo, descrizione libera, note); `Lineup` assegna un giocatore a ciascun ruolo (palleggiatore, opposto, S1, S2, C1, C2, libero opzionale) e ricorda il posto iniziale del palleggiatore. Il sistema di gioco (`system`: '5-1' o '6-2') si dichiara su squadra e formazione; per ora e' un appunto dell'allenatore, i conteggi ATT2/ATT3 restano quelli del 5-1 e l'interfaccia lo dice.
-- **Ruoli e posti.** La sequenza dei ruoli si dichiara nella formazione: PSC (posti 1..6 con il palleggiatore in 1: P, S1, C2, O, S2, C1) oppure PCS (P, C1, S2, O, C2, S1). Il numero 1 e' chi sta vicino al palleggiatore, il 2 chi gli sta di fronte nella coppia. Le formazioni salvate senza sequenza valgono PSC. A ogni rotazione i giocatori scalano di un posto (P2 -> P1 -> P6). `courtPositionOfRole` e `roleAtPosition` sono una la inversa dell'altra (testato per entrambe le sequenze e tutti i sei posti del palleggiatore). Le etichette di prima linea sulla rotellina seguono la sequenza di ciascuna squadra.
+- **Rosa e formazione sono separate.** `Team` ha i giocatori (id stabile, maglia, ruolo, descrizione libera, note); `Lineup` assegna un giocatore a ciascun ruolo (palleggiatore, opposto, S1, S2, C1, C2, libero opzionale) e ricorda il posto iniziale del palleggiatore. Il sistema di gioco (`system`: '5-1' o '4-2'; il vecchio '6-2' si legge come '4-2') e la sequenza dei ruoli si dichiarano sulla squadra e valgono per tutte le sue formazioni; per ora e' un appunto dell'allenatore, i conteggi ATT2/ATT3 restano quelli del 5-1 e l'interfaccia lo dice.
+- **Ruoli e posti.** La sequenza dei ruoli si dichiara sulla squadra: PSC (posti 1..6 con il palleggiatore in 1: P, S1, C2, O, S2, C1) oppure PCS (P, C1, S2, O, C2, S1). Il numero 1 e' chi sta vicino al palleggiatore, il 2 chi gli sta di fronte nella coppia. Le formazioni salvate senza sequenza valgono PSC. A ogni rotazione i giocatori scalano di un posto (P2 -> P1 -> P6). `courtPositionOfRole` e `roleAtPosition` sono una la inversa dell'altra (testato per entrambe le sequenze e tutti i sei posti del palleggiatore). Le etichette di prima linea sulla rotellina seguono la sequenza di ciascuna squadra.
 - **Posto di rotazione e posto effettivo restano separati.** Le viste `attacco` e `muro` portano la prima linea alle posizioni di rete per ruolo: schiacciatore in 4, centrale in 3, opposto o palleggiatore in 2. In prima linea c'e' sempre uno solo per ciascuna coppia (P/O, S1/S2, C1/C2).
 - **Incastri a rete (teorici).** La zona 4 di una squadra affronta la zona 2 dell'altra, la 3 la 3. Sono ricavati dai ruoli, non da azioni osservate, e non portano un giudizio. Il palleggiatore in prima linea va a muro in zona 2, quindi affronta sempre l'attaccante di posto 4 avversario: due palleggiatori non si incontrano mai.
 - **Libero.** Sostituisce il centrale di seconda linea (5, 6, 1), mai quello al servizio.
 - **Orientamento.** Ogni squadra guarda la rete con la zona 4 alla propria sinistra. In verticale la squadra A e' in basso, in orizzontale a sinistra; le zone non cambiano significato.
 - **Momenti.** Il campo mostra un momento dell'azione: se una squadra e' in ricezione l'altra e' in battuta e difesa (il battitore dietro la linea di fondo, poi lo schema di difesa dopo battuta come in OVS). Momenti: battuta e ricezione, attacco e difesa, muro, difesa e contrattacco, rotazione. Nella rotellina il campo usa chi batte e le due rotazioni della fase scelta.
 - **Schemi.** Gli schemi standard (ricezione, difesa dopo battuta e dopo ricezione) vengono dai default di OpenVolleyScout e non sono dati osservati. Gli schemi personalizzati si disegnano trascinando i giocatori, si salvano in archivio (IndexedDB, store `schemes`) e sono sempre etichettati come personalizzati. I falli di posizione (FIVB 2025-2028, regola 7.4) si controllano solo per la ricezione, perche' valgono solo alla battuta.
+
+## Rosa dai file e ruoli dedotti (0.5.0)
+
+- Ogni partita importata (dvw, zrv, referto PDF) salva le divise lette dal file. Una rosa vuota si riempie da sola; altrimenti la sezione Squadre propone le divise che mancano.
+- Nella rosa il ruolo e' generico (P, O, S, C, L): la numerazione S1/S2 e C1/C2 vive solo nelle formazioni, perche' puo' cambiare da una partita all'altra.
+- I ruoli si deducono dalle formazioni di partenza dei set (`src/core/team/infer-roles.ts`): il palleggiatore dalla sua posizione al primo scambio, gli altri dalla sequenza della squadra contando dalla colonna del palleggiatore, e chi e' sostituito dal libero e' centrale (indizio piu' forte della formazione). Sono proposte segnate "da controllare": i ruoli corretti dall'allenatore non cambiano.
+- La formazione automatica parte dal sestetto reale dell'ultima partita, con la posizione di partenza del palleggiatore; resta automatica finche' l'allenatore non la modifica.
+

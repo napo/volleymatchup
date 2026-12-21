@@ -12,6 +12,7 @@
 
 import type { RefertoMatch, RefertoSet } from '../../vendor/referto/parser-api';
 import { doubleChangeEntrants, liberoChains } from '../../vendor/referto/rally-state.js';
+import type { LineupFact, MatchRoleFacts } from '../../core/team/infer-roles';
 import type { TeamSide } from '../datavolley/common';
 
 export interface SetterGuess {
@@ -93,4 +94,22 @@ export function inferSetters(match: RefertoMatch, side: TeamSide): SetterGuess |
   seconds.delete(setter);
   seconds.delete(opposite);
   return { setters: [setter, ...[...seconds].sort((x, y) => Number(x) - Number(y))], pair, how: 'deduced' };
+}
+
+/**
+ * What the scoresheet says about the roles of one team: the lineup of each set (columns I..VI) with its setter (the first of the
+ * setters given that is in the lineup) and whom the libero replaced. Read by core/team/infer-roles to propose the roles.
+ */
+export function refertoRoleFacts(match: RefertoMatch, side: TeamSide, setters: readonly string[]): MatchRoleFacts {
+  const own = side === 'home';
+  const team = own ? 'own' : 'other';
+  const wanted = setters.map(num).filter(Boolean);
+  const lineups: LineupFact[] = [];
+  const liberoFor: string[] = [];
+  for (const set of match.sets) {
+    const six = lineupOf(set, own);
+    if (six.length === 6 && six.every(Boolean)) lineups.push({ six, setter: wanted.find((s) => six.includes(s)) ?? null });
+    for (const chain of liberoChains(set, team)) { const n = num(chain.player); if (n) liberoFor.push(n); }
+  }
+  return { lineups, liberoFor };
 }

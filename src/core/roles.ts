@@ -30,6 +30,14 @@ export const ROLE_SEQUENCES: Record<RoleSequence, readonly Exclude<Role, 'libero
 export const sequenceOf = (lineup: { sequence?: RoleSequence } | null | undefined): RoleSequence =>
   lineup?.sequence === 'PCS' ? 'PCS' : 'PSC';
 
+/**
+ * The roles of a roster: the role only, without 1 or 2 (which outside or middle stands next to the setter changes from match to
+ * match and is chosen in each lineup). An outside is stored as outside1 and a middle as middle1.
+ */
+export type RosterRole = 'setter' | 'opposite' | 'outside1' | 'middle1' | 'libero';
+export const ROSTER_ROLES: readonly RosterRole[] = ['setter', 'opposite', 'outside1', 'middle1', 'libero'];
+export const rosterRole = (role: Role): RosterRole => (role === 'outside2' ? 'outside1' : role === 'middle2' ? 'middle1' : role);
+
 export const roleGroup = (role: Role): RoleGroup =>
   role === 'setter' ? 'setter' : role === 'opposite' ? 'opposite' : role === 'libero' ? 'libero' : role.startsWith('outside') ? 'outside' : 'middle';
 

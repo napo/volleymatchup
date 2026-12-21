@@ -22,9 +22,9 @@ See [docs/roadmap.md](docs/roadmap.md) and [CHANGELOG.md](CHANGELOG.md).
 | Available now | Not yet |
 |---|---|
 | Matchup wheel: two hexagons, S/R slices, setter position, ATT2 / ATT3, the 12 phases at once | iOS build |
-| Teams, players, lineups and the court in the five moments of the rally, with standard and custom schemes and position faults | 6-2 system (the model already carries it) |
-| Tactics: requests (matchup, setter at the net, ATT2 / ATT3 structure, server, start), an advisor, conflict checks and an explanation of every candidate start | Tutorial |
-| Statistics: import from Referto Volley (scoresheet PDF and .zrv), Data Volley and Tiebreak Tech files, JSON, share string/URL and manual entry; an archive of matches per team, with trends and uncertainty | |
+| Teams with system (5-1 / 4-2) and role sequence (PSC / PCS), rosters filled from the imported files with deduced roles, lineups ("Moduli di gioco") and the court in the moments of the rally, with standard and custom schemes | 4-2 counts (ATT2 / ATT3 still follow the 5-1) |
+| Tactics: a guided path from the wheel (requests or data), a summary page with the requests to change or delete, the comparison of the starts on request, and one "Start again" button | Tutorial |
+| Data: one loader for Referto Volley (scoresheet PDF and .zrv, match by match), Data Volley and Tiebreak Tech files, plus JSON, share string and manual entry; an archive of matches to filter and delete, teams split by championship | |
 | Combined criteria (requests, data, compromise, worst case) and coach history and preferences, kept on the device | |
 | "Build your own MatchUp board": two-page A4 vector PDF with assembly instructions, colour / colour-blind / black and white, editable SVG; courts booklet PDF | |
 | Italian and English, light / dark / high contrast, text size, offline (PWA), settings and data saved on the device | |

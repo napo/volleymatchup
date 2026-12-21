@@ -6,7 +6,7 @@ import { netPairs } from '../court/netpairs';
 import { ROTATING_ROLES, roleAtPosition } from '../roles';
 import type { Role } from '../roles';
 import { ROTATION_INDEXES } from '../rotation/types';
-import { roleId, buildCandidates, checkCompatibility, evaluateStart, explainCandidate, matchupBreakdown, measureIntent, phaseSituations, readRequests } from './evaluate';
+import { roleId, buildCandidates, checkCompatibility, evaluateStart, explainCandidate, matchupBreakdown, measureIntent, phaseSituations, readRequests, matchupCountOptions, maxMatchupSeen } from './evaluate';
 import type { TacticsContext } from './evaluate';
 import type { Intent } from './types';
 
@@ -288,6 +288,13 @@ describe('"always" and the serve against a rotation', () => {
     const one = mk({ kind: 'structure', mine: 'ATT3', theirs: null, coverage: 'always', scope: { kind: 'first', phases: 1 } });
     expect(measureIntent(one, s0, phasesFor(s0), ctx).met).toBe(true);
   });
+  it('"at least N times" is met when the situation holds in N phases of the scope', () => {
+    const at = (n: number) => measureIntent(mk({ kind: 'structure', mine: 'ATT3', theirs: null, atLeast: n }), s0, phasesFor(s0), ctx);
+    expect(at(6).met).toBe(true); // ATT3 holds in 6 of 12 phases
+    expect(at(6).fraction).toBe(1);
+    expect(at(7).met).toBe(false);
+    expect(at(12).fraction).toBeCloseTo(0.5);
+  });
   it('"always" does not change an avoid request', () => {
     const avoid = mk({ kind: 'structure', mine: 'ATT3', theirs: null, preference: 'avoid', coverage: 'always' });
     expect(measureIntent(avoid, s0, phasesFor(s0), ctx).met).toBe(false);
@@ -325,5 +332,23 @@ describe('matchup with counts per kind of phase', () => {
       const off = measureIntent(mk({ serve: c.serve + 1, receive: null }), s, phases, ctx);
       expect(off.met).toBe(false); expect(off.fraction).toBeCloseTo(1 - 1 / 3);
     }
+  });
+});
+
+describe('the counts a matchup can really have', () => {
+  it('lists every pair of front-row meetings some start gives, within the maximum', () => {
+    const opts = matchupCountOptions('opposite', ['outside1'], 12);
+    const max = maxMatchupSeen('opposite', ['outside1'], 12);
+    expect(opts.length).toBeGreaterThan(1);
+    for (const o of opts) {
+      expect(o.receive).toBeLessThanOrEqual(max.receive);
+      expect(o.serve).toBeLessThanOrEqual(max.serve);
+    }
+    // sorted by total, no doubles
+    const totals = opts.map((o) => o.receive + o.serve);
+    expect([...totals].sort((a, b) => a - b)).toEqual(totals);
+    expect(new Set(opts.map((o) => `${o.receive}-${o.serve}`)).size).toBe(opts.length);
+    // the first phase only: met there or not
+    expect(matchupCountOptions('opposite', ['outside1'], 1).every((o) => o.receive + o.serve <= 1)).toBe(true);
   });
 });

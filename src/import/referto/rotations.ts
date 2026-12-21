@@ -18,7 +18,7 @@ import { setStates } from '../../vendor/referto/rally-state.js';
 import type { TeamSide } from '../datavolley/common';
 import { DvwError } from '../datavolley/rotations';
 import type { SideFile } from '../side-file';
-import { inferSetters } from './infer-setters';
+import { inferSetters, refertoRoleFacts } from './infer-setters';
 
 export const REFERTO_LABEL = 'Referto di gara (PDF, Italia)';
 
@@ -143,6 +143,7 @@ export function refertoFile(match: RefertoMatch): SideFile {
     players: (side) => players(match, side, false),
     setterChoices: (side) => players(match, side, true),
     setterGuess: (side) => inferSetters(match, side),
+    roleFacts: (side, setters) => refertoRoleFacts(match, side, setters ?? inferSetters(match, side)?.setters ?? []),
   };
 }
 

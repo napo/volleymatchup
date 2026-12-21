@@ -3,26 +3,27 @@
 import { useMemo, useState } from 'react';
 import { netPairs } from '../core/court/netpairs';
 import { ALL_ROLES, ROTATING_ROLES, sequenceOf } from '../core/roles';
-import type { Role, RoleSequence } from '../core/roles';
+import type { Role } from '../core/roles';
 import type { CourtPos } from '../core/rotation/types';
-import { RULEBOOK_VERSION } from '../core/schemes/faults';
 import { MOMENTS, resolveScheme } from '../core/schemes/schemes';
 import type { CustomScheme, Layout, Moment, SchemeChoice } from '../core/schemes/schemes';
 import { duplicateLineup, lineupFromRoster, lineupIssues, makeId } from '../core/team/team';
-import type { Lineup, PlayingSystem } from '../core/team/team';
+import type { Lineup } from '../core/team/team';
+import { HowToRead } from './HowToRead';
 import type { Orientation } from '../render/court/scene';
 import { sceneToSvg } from '../render/svg';
 import { useApp } from './app-state';
 import { CourtStage } from './CourtStage';
 import { buildCourt, playerName } from './court-model';
 import type { Selection } from './court-model';
-import { sidesOf, useRoster } from './roster-state';
+import { sidesOf, useRoster, useSideNames } from './roster-state';
 
 const POSITIONS: readonly CourtPos[] = [1, 2, 3, 4, 5, 6];
 
 export function LineupsView() {
   const { t } = useApp();
   const roster = useRoster();
+  const names = useSideNames({ own: t('courtOwnName'), opp: t('courtOppName') });
   const { teams, lineups, schemes, pick, setPick } = roster;
   const [ownSetter, setOwnSetter] = useState<CourtPos | null>(null);
   const [oppSetter, setOppSetter] = useState<CourtPos>(1);
@@ -66,7 +67,7 @@ export function LineupsView() {
   // biome-ignore lint/correctness/useExhaustiveDependencies: own and opp are rebuilt on every render, so the memo keys on their fields instead
   const built = useMemo(() => buildCourt({
     moment, aServes, own, opp: showOpp ? opp : null, orientation, liberoOn, captions, pairsOn, selection, custom: active, draft: draftLayout,
-    labels: { ownName: t('courtOwnName'), oppName: t('courtOppName'), tag: (n) => t('inRotation', { n }), action: actionLabel, roleCode, title: t('courtTitle'), description: t('courtDescription') },
+    labels: { ownName: names.own, oppName: names.opp, tag: (n) => t('inRotation', { n }), action: actionLabel, roleCode, title: t('courtTitle'), description: t('courtDescription') },
   }), [moment, aServes, own.team, own.lineup, own.setterPosition, opp.team, opp.lineup, opp.setterPosition, showOpp, orientation, liberoOn, captions, pairsOn, selection, active, draftLayout, t]);
   const resolvedOwn = resolveScheme({ ...ownChoice, custom: active }, sa, sequenceOf(ownLineup));
 
@@ -84,7 +85,8 @@ export function LineupsView() {
   };
 
   const issues = ownTeam && ownLineup ? lineupIssues(ownTeam, ownLineup) : [];
-  const setLineup = (next: Lineup): void => roster.putLineup(next);
+  // an edit by the coach: the lineup is his from now on, MatchUp no longer remakes it
+  const setLineup = (next: Lineup): void => { const { auto: _auto, ...mine } = next; roster.putLineup(mine); };
   const pairs = showOpp ? netPairs(sa, oppSetter, sequenceOf(ownLineup), sequenceOf(opp.lineup)) : [];
   const nameA = (r: Role): string => playerName(own, r, roleCode);
   const nameB = (r: Role): string => playerName(opp, r, roleCode);
@@ -146,20 +148,10 @@ export function LineupsView() {
                 </label>
               ))}
               {setterSelect(ownLineup.setterPosition, (p) => { setLineup({ ...ownLineup, setterPosition: p }); setOwnSetter(p); }, t('lineupSetter'))}
-              <label>{t('systemLabel')}
-                <select value={ownLineup.system} onChange={(e) => setLineup({ ...ownLineup, system: e.target.value as PlayingSystem })}>
-                  <option value="5-1">5-1</option>
-                  <option value="6-2">6-2</option>
-                </select>
-              </label>
-              <label>{t('sequenceLabel')}
-                <select value={sequenceOf(ownLineup)} onChange={(e) => setLineup({ ...ownLineup, sequence: e.target.value as RoleSequence })}>
-                  <option value="PSC">{t('sequencePSC')}</option>
-                  <option value="PCS">{t('sequencePCS')}</option>
-                </select>
-              </label>
+              <p className="muted" data-lineup-system="true">{t('lineupSystemFromTeam', { system: ownLineup.system, sequence: t(`sequenceShort.${sequenceOf(ownLineup)}`) })}</p>
+              <HowToRead label={t('systemHelpLabel')} text={t('systemHelp')} />
             </div>
-            {ownLineup.system === '6-2' && <p className="muted" role="status">{t('systemNote62')}</p>}
+            {ownLineup.system === '4-2' && <p className="muted" role="status">{t('systemNote62')}</p>}
             <p className="muted">{t('lineupSaveNote')}</p>
             {issues.length > 0 && (
               <ul className="issues" role="status">
@@ -188,6 +180,19 @@ export function LineupsView() {
           )}
           {showOpp && setterSelect(oppSetter, setOppSetter, t('courtOppSetter'))}
         </div>
+        {/* a lineup made before the roster had its roles (letters on the court instead of numbers): made again, and kept in step */}
+        <div className="buttons">
+          {(['own', 'opp'] as const).map((side) => {
+            const m = side === 'own' ? own : opp;
+            if (!m.team || !m.lineup || m.team.players.length === 0 || (side === 'opp' && !showOpp)) return null;
+            const team = m.team, lineup = m.lineup;
+            return (
+              <button key={side} type="button" onClick={() => { const f = lineupFromRoster(team, lineup.name); roster.putLineup({ ...lineup, assignment: f.assignment, setterPosition: f.setterPosition, auto: true }); if (side === 'own') setOwnSetter(f.setterPosition); }} data-lineup-remake={side}>
+                {t('lineupRemake', { team: team.name })}
+              </button>
+            );
+          })}
+        </div>
       </section>
 
       <section className="card">
@@ -197,18 +202,18 @@ export function LineupsView() {
             {MOMENTS.map((m) => <button key={m} type="button" aria-pressed={moment === m} onClick={() => { setMoment(m); setEditing(false); setActiveSchemeId(''); }}>{t(`moment.${m}`)}</button>)}
           </div>
           <div role="group" aria-label={t('lineupServes')} className="segmented">
-            <button type="button" aria-pressed={aServes} onClick={() => { setAServes(true); setEditing(false); setActiveSchemeId(''); }}>{t('courtOwnName')}</button>
-            <button type="button" aria-pressed={!aServes} onClick={() => { setAServes(false); setEditing(false); setActiveSchemeId(''); }}>{t('courtOppName')}</button>
+            <button type="button" aria-pressed={aServes} onClick={() => { setAServes(true); setEditing(false); setActiveSchemeId(''); }}>{names.own}</button>
+            <button type="button" aria-pressed={!aServes} onClick={() => { setAServes(false); setEditing(false); setActiveSchemeId(''); }}>{names.opp}</button>
           </div>
           <div role="group" aria-label={t('orientation')} className="segmented">
             <button type="button" aria-pressed={orientation === 'vertical'} onClick={() => setOrientation('vertical')}>{t('orientVertical')}</button>
             <button type="button" aria-pressed={orientation === 'horizontal'} onClick={() => setOrientation('horizontal')}>{t('orientHorizontal')}</button>
           </div>
         </div>
-        <p className="muted">{t('lineupServes')}: {aServes ? t('courtOwnName') : t('courtOppName')}</p>
+        <p className="muted">{t('lineupServes')}: {aServes ? names.own : names.opp}</p>
         <p className="muted" data-system-sequence="true">
-          {t('courtOwnName')}: {ownLineup?.system ?? ownTeam?.system ?? '5-1'}, {sequenceOf(ownLineup)}
-          {showOpp && <> - {t('courtOppName')}: {opp.lineup?.system ?? opp.team?.system ?? '5-1'}, {sequenceOf(opp.lineup)}</>}
+          {names.own}: {ownLineup?.system ?? ownTeam?.system ?? '5-1'}, {t(`sequenceShort.${sequenceOf(ownLineup)}`)}
+          {showOpp && <> - {names.opp}: {opp.lineup?.system ?? opp.team?.system ?? '5-1'}, {t(`sequenceShort.${sequenceOf(opp.lineup)}`)}</>}
         </p>
         <div className="controls">
           <label className="check"><input type="checkbox" checked={liberoOn} onChange={(e) => setLiberoOn(e.target.checked)} />{t('courtLibero')}</label>
@@ -259,16 +264,10 @@ export function LineupsView() {
             {saved && <p role="status">{t('schemeSaved')}</p>}
           </>
         ) : <p className="muted">{t('schemeOnlyEditable')}</p>}
-        {ownChoice.view === 'reception' && (
-          <div>
-            <h3>{t('faultsTitle')}</h3>
-            <p className="muted">{t('rulebook', { version: RULEBOOK_VERSION })}. {t('faultsOnlyReception')}</p>
-            {built.faults.length === 0 ? <p>{t('faultsNone')}</p> : (
-              <ul role="alert">
-                {built.faults.map((f, n) => <li key={n}>{t(f.kind === 'frontBack' ? 'faultFrontBack' : 'faultLeftRight', { a: nameA(f.roleA), pa: f.a, b: nameA(f.roleB), pb: f.b })}</li>)}
-              </ul>
-            )}
-          </div>
+        {ownChoice.view === 'reception' && built.faults.length > 0 && (
+          <ul role="alert">
+            {built.faults.map((f, n) => <li key={n}>{t(f.kind === 'frontBack' ? 'faultFrontBack' : 'faultLeftRight', { a: nameA(f.roleA), pa: f.a, b: nameA(f.roleB), pb: f.b })}</li>)}
+          </ul>
         )}
       </section>
 
@@ -280,8 +279,8 @@ export function LineupsView() {
             {pairs.map((p) => (
               <li key={p.netA}>
                 {t('netPairItem', { na: p.netA, a: nameA(p.a.role), nb: p.netB, b: nameB(p.b.role) })}
-                {p.a.isSetter && <strong> ({t('netSetterBlocks')}: {t('courtOwnName')})</strong>}
-                {p.b.isSetter && <strong> ({t('netSetterBlocks')}: {t('courtOppName')})</strong>}
+                {p.a.isSetter && <strong> ({t('netSetterBlocks')}: {names.own})</strong>}
+                {p.b.isSetter && <strong> ({t('netSetterBlocks')}: {names.opp})</strong>}
                 {p.setterVsHitter && <span className="muted"> - {t('netSetterVsHitter')}</span>}
               </li>
             ))}

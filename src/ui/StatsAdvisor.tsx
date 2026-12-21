@@ -146,7 +146,7 @@ export function StatsAdvisor({ onApply, onBack }: Props) {
       </div>
       {best && start && (
         <div className="synth-board">
-          <p className="wheel-who" data-wheel-who="true">{t('wheelWhoIsWho', { own: ownName, opp: oppName })}</p>
+          <p className="wheel-who" data-wheel-who="true">{t('wheelWhoInner', { team: ownName })}<br />{t('wheelWhoOuter', { team: oppName })}</p>
           <div
             ref={stage}
             {...wheelDrag.handlers}

@@ -2,15 +2,19 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //
 // Squad (roster) and lineup (the six used in a set). The roster and the lineup are separate:
-// the same roster gives many lineups. The playing system (5-1 or 6-2) is declared on the team
+// the same roster gives many lineups. The playing system (5-1 or 4-2) is declared on the team
 // and on the lineup; for now it is a label the coach writes, the counts still follow the 5-1.
 // The role sequence (PSC or PCS) belongs to the lineup.
 
-import { ROTATING_ROLES } from '../roles';
+import type { FileLineup } from './infer-roles';
+import { ROTATING_ROLES, rosterRole } from '../roles';
 import type { Role, RoleSequence } from '../roles';
 import type { CourtPos } from '../rotation/types';
 
-export type PlayingSystem = '5-1' | '6-2';
+export type PlayingSystem = '5-1' | '4-2';
+
+/** The playing system as stored: '6-2', written by the earlier versions, is read as the two-setter system '4-2'. */
+export const playingSystemOf = (v: unknown): PlayingSystem => (v === '4-2' || v === '6-2' ? '4-2' : '5-1');
 
 export interface Player {
   /** Stable internal id: never shown, never reused when the jersey number changes. */
@@ -26,6 +30,10 @@ export interface Team {
   id: string;
   name: string;
   system: PlayingSystem;
+  /** Role order around the court used by the team; a new lineup starts from it. Absent in teams saved before: PSC. */
+  sequence?: RoleSequence;
+  /** The starting six of the latest imported match (jersey of each role, setter position): the real order a new lineup starts from. */
+  fileLineup?: FileLineup;
   players: Player[];
   notes: string;
   /** Marks the built-in fictitious example data. */
@@ -46,6 +54,8 @@ export interface Lineup {
   setterPosition: CourtPos;
   notes: string;
   updatedAt: string;
+  /** Made by MatchUp (from the roster and the imported files) and never edited: it follows the team when the roster changes. */
+  auto?: boolean;
 }
 
 export const makeId = (): string => globalThis.crypto.randomUUID();
@@ -62,11 +72,25 @@ export function newTeam(name: string): Team {
 /** A lineup filled with the first player of each role in the roster: quick start, then the coach edits. */
 export function lineupFromRoster(team: Team, name: string): Lineup {
   const assignment: Partial<Record<Role, string>> = {};
-  for (const role of [...ROTATING_ROLES, 'libero' as const]) {
-    const p = team.players.find((pl) => pl.role === role);
-    if (p) assignment[role] = p.id;
+  const used = new Set<string>();
+  // the six of the latest imported match first: it gives the real order around the court
+  for (const [role, jersey] of Object.entries(team.fileLineup?.byRole ?? {}) as Array<[Role, string]>) {
+    const p = team.players.find((pl) => !used.has(pl.id) && String(pl.jersey) === jersey);
+    if (p) { assignment[role] = p.id; used.add(p.id); }
   }
-  return { id: makeId(), teamId: team.id, name, system: team.system, sequence: 'PSC', assignment, setterPosition: 1, notes: '', updatedAt: now() };
+  // then the roster, which says only the role (outside, middle): the first two of each go to 1 and 2
+  for (const role of ['setter', 'opposite', 'outside1', 'outside2', 'middle1', 'middle2', 'libero'] as const) {
+    if (assignment[role]) continue;
+    const p = team.players.find((pl) => !used.has(pl.id) && rosterRole(pl.role) === rosterRole(role));
+    if (p) { assignment[role] = p.id; used.add(p.id); }
+  }
+  // still empty roles (a roster whose roles are not checked yet): the other players, so the court shows numbers, not letters
+  for (const role of ['setter', 'opposite', 'outside1', 'outside2', 'middle1', 'middle2'] as const) {
+    if (assignment[role]) continue;
+    const p = team.players.find((pl) => !used.has(pl.id) && pl.role !== 'libero');
+    if (p) { assignment[role] = p.id; used.add(p.id); }
+  }
+  return { id: makeId(), teamId: team.id, name, system: team.system, sequence: team.sequence ?? 'PSC', assignment, setterPosition: team.fileLineup?.setterPosition ?? 1, notes: '', updatedAt: now() };
 }
 
 export function duplicateLineup(lineup: Lineup, name: string): Lineup {

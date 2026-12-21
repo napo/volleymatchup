@@ -119,7 +119,7 @@ describe('header', () => {
       render(<App />);
       const more = await screen.findByRole('button', { name: 'Altre sezioni' });
       const nav = document.querySelector('.topbar nav')!;
-      expect([...nav.children].map((e) => e.textContent)).toEqual(['Squadre', 'Formazioni', 'Tattica']);
+      expect([...nav.children].map((e) => e.textContent)).toEqual(['Squadre', 'Moduli di gioco', 'Tattica']);
       expect(screen.queryByRole('button', { name: 'FAQ' })).toBeNull();
       // The hamburger comes right before the accessibility button.
       const access = screen.getByRole('button', { name: 'Accessibilità e aspetto' });

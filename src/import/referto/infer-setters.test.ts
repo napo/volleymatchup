@@ -4,7 +4,8 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import type { RefertoMatch, RefertoSet } from '../../vendor/referto/parser-api';
-import { inferSetters } from './infer-setters';
+import { inferSetters, refertoRoleFacts } from './infer-setters';
+import { inferRoles } from '../../core/team/infer-roles';
 import { refertoSequence } from './rotations';
 
 const demo = JSON.parse(readFileSync(`${process.cwd()}/src/import/referto/fixtures/demo-melodic-spikers-hollywood-blockers.json`, 'utf8')) as RefertoMatch;
@@ -64,5 +65,18 @@ describe('setters deduced from the scoresheet', () => {
     const starts = refertoSequence(demo, 'home', '17,15')?.starts.map((s) => s.setterPosition);
     // lineups: 17 in column I in sets 1, 3, 5 and in column II in sets 2 and 4
     expect(starts).toEqual([1, 2, 1, 2, 1]);
+  });
+});
+
+describe('roles proposed from the scoresheet', () => {
+  it('reads the lineups with the setter and the libero changes, and gives setter, opposite and middles', () => {
+    const facts = refertoRoleFacts(demo, 'home', ['17']);
+    expect(facts.lineups.length).toBe(demo.sets.length);
+    expect(facts.lineups.every((l) => l.six.length === 6)).toBe(true);
+    expect(facts.liberoFor.length).toBeGreaterThan(0);
+    const roles = inferRoles([facts]);
+    expect(roles.get('17')).toBe('setter');
+    expect(roles.get('5')).toBe('opposite');
+    for (const n of new Set(facts.liberoFor)) expect(roles.get(n)).toMatch(/^middle/);
   });
 });

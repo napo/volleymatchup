@@ -38,6 +38,7 @@ export function describeIntent(intent: Intent, t: Translate, nameOf: (side: 'own
   const extras: string[] = [];
   if (intent.mandatory) extras.push(t('mandatoryShort'));
   if (intent.preference === 'want' && intent.coverage === 'always' && intent.kind !== 'serve' && intent.kind !== 'start') extras.push(t('alwaysShort'));
+  else if (intent.preference === 'want' && (intent.atLeast ?? 1) > 1 && intent.kind !== 'serve' && intent.kind !== 'start') extras.push(t('atLeastShort', { n: intent.atLeast! }));
   if (intent.scope.kind === 'first') extras.push(t('scopeFirstShort', { n: intent.scope.phases }));
   return `${t(intent.preference === 'want' ? 'prefWant' : 'prefAvoid')}: ${body}${extras.length ? ` (${extras.join(', ')})` : ''}`;
 }

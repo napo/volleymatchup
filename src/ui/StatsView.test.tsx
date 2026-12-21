@@ -2,15 +2,13 @@
 // SPDX-FileCopyrightText: 2026 Maurizio Napolitano <maurizio.napolitano@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import 'fake-indexeddb/auto';
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { sample } from '../core/stats/test-data';
 import { DB_NAME, closeDatabase } from '../storage/db';
 import { listMatches } from '../storage/matches';
 import { loadStats } from '../storage/stats';
 import { readFileSync } from 'node:fs';
-import { zip } from '../exchange/test-zip';
-import { buildDb } from '../import/tiebreak/synthetic-db';
 import { DvwError } from '../import/datavolley/rotations';
 import { App } from './App';
 
@@ -43,7 +41,7 @@ const tab = (name: string) => fireEvent.click(screen.getByRole('tab', { name }))
 const withDemo = async () => {
   render(<App />);
   await go('Squadre');
-  fireEvent.click(screen.getByRole('button', { name: 'Carica squadre dimostrative' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Nuova squadra' })); fireEvent.click(screen.getByRole('button', { name: 'Usa le squadre di esempio' }));
   await go('Dati');
 };
 const importFor = async (json: unknown) => {
@@ -55,10 +53,9 @@ const importFor = async (json: unknown) => {
 describe('statistics section', () => {
   it('with no data says so, invents nothing and keeps the estimate empty', async () => {
     await withDemo();
-    expect(screen.getByText(/non invento statistiche/)).toBeTruthy();
-    tab('Stima');
-    expect(screen.getByText(/Non ci sono dati sufficienti/)).toBeTruthy();
-    expect(document.querySelector('[data-view="estimate"] table')).toBeNull();
+    expect(await screen.findByText(/non invento statistiche/)).toBeTruthy();
+    // the estimate of the starts is in the tactics path, not in a tab of Data
+    expect(screen.queryByRole('tab', { name: 'Stima' })).toBeNull();
   });
 
   it('shows what was read for checking, warns when the names differ, and stores only after confirmation', async () => {
@@ -79,18 +76,14 @@ describe('statistics section', () => {
     expect(await loadStats()).toEqual({});
   });
 
-  it('estimates the 12 starts when both teams have data, as an estimate with reliability, and the data persist', async () => {
+  it('keeps the data of both teams, also after a restart', async () => {
     await withDemo();
     await importFor(sample('Hollywood Blockers', 0.62, 0.4, 25));
     fireEvent.click(screen.getByRole('button', { name: /Usa questi dati/ }));
     fireEvent.click(screen.getByRole('button', { name: 'Squadra avversaria' }));
     await importFor(sample('Melodic Spikers', 0.58, 0.38, 25));
     fireEvent.click(screen.getByRole('button', { name: /Usa questi dati/ }));
-    tab('Stima');
-    const rows = [...document.querySelectorAll('[data-view="estimate"] tbody tr')];
-    expect(rows).toHaveLength(12);
-    expect(rows[0]!.textContent).toMatch(/alta/);
-    expect(screen.getByText(/non una certezza/)).toBeTruthy();
+    await waitFor(async () => expect(await listMatches()).toHaveLength(2));
     cleanup(); await closeDatabase();
     render(<App />);
     await go('Dati');
@@ -106,225 +99,23 @@ describe('statistics section', () => {
     fill(4);
     fireEvent.click(screen.getByRole('button', { name: 'Salva i dati inseriti' }));
     await waitFor(async () => { const s = await loadStats(); expect(Object.values(s)[0]?.origin).toBe('manual'); });
-    expect(screen.getByText(/Inseriti a mano/)).toBeTruthy();
   });
 
-  it('opens a Referto Volley .zrv, lets you pick which team of the archive, shows what was left out, and refuses a wrong file', async () => {
+  it('imports from the files with the same loader as the tactics, and lists the teams read', async () => {
     await withDemo();
-    const HEAD = 'gara_id;set;rally;vinto_da;fase;P_squadra;P_avversaria;ricostruzione_affidabile';
-    const rows = ['m1;1;1;squadra;BP;1;4;si', 'm1;1;2;avversaria;CP;1;4;si', 'm1;1;3;squadra;CP;6;3;no'];
-    const csv = new TextEncoder().encode([HEAD, ...rows].join('\r\n'));
-    // stored zip with one entry, csv/rally.csv
-    const name = new TextEncoder().encode('csv/rally.csv');
-    const lh = new DataView(new ArrayBuffer(30)); lh.setUint32(0, 0x04034b50, true); lh.setUint32(18, csv.length, true); lh.setUint32(22, csv.length, true); lh.setUint16(26, name.length, true);
-    const ch = new DataView(new ArrayBuffer(46)); ch.setUint32(0, 0x02014b50, true); ch.setUint32(20, csv.length, true); ch.setUint32(24, csv.length, true); ch.setUint16(28, name.length, true);
-    const local = [...new Uint8Array(lh.buffer), ...name, ...csv];
-    const end = new DataView(new ArrayBuffer(22)); end.setUint32(0, 0x06054b50, true); end.setUint16(8, 1, true); end.setUint16(10, 1, true); end.setUint32(12, 46 + name.length, true); end.setUint32(16, local.length, true);
-    const zipBytes = new Uint8Array([...local, ...new Uint8Array(ch.buffer), ...name, ...new Uint8Array(end.buffer)]);
-    const file = new File([zipBytes], 'gara.zrv');
-    Object.defineProperty(file, 'arrayBuffer', { value: async () => zipBytes.buffer });
-    fireEvent.change(document.querySelector('input[type="file"]') as HTMLInputElement, { target: { files: [file] } });
-    await waitFor(() => expect(document.querySelector('[data-view="import-preview"]')).toBeTruthy());
-    expect(screen.getByText(/Importato da Referto Volley/)).toBeTruthy();
-    expect(screen.getByText(/2 scambi, 1 set, 1 gare/)).toBeTruthy();
-    expect(screen.getByText(/1 scambi esclusi dalla fonte/)).toBeTruthy();
-    fireEvent.change(screen.getByLabelText("Quale squadra dell'archivio"), { target: { value: 'other' } });
-    await waitFor(() => expect(screen.getByText(/2 scambi, 1 set, 1 gare/)).toBeTruthy());
-    const bad = new File([new Uint8Array([1, 2, 3])], 'x.zrv');
-    Object.defineProperty(bad, 'arrayBuffer', { value: async () => new Uint8Array([1, 2, 3]).buffer });
-    fireEvent.change(document.querySelector('input[type="file"]') as HTMLInputElement, { target: { files: [bad] } });
-    await waitFor(() => expect(screen.getByRole('alert').textContent).toMatch(/non è un archivio/));
-    expect(await loadStats()).toEqual({});
-  });
-
-  it('opens a Data Volley .dvw, proposes the team of the file that matches, lets you pick the other, checks the roster and refuses a wrong file', async () => {
-    await withDemo();
-    const bytes = new Uint8Array(readFileSync(`${process.cwd()}/src/import/datavolley/fixtures/demo-hollywood-blockers-melodic-spikers.dvw`));
-    const file = new File([bytes as BlobPart], 'set1.dvw');
-    Object.defineProperty(file, 'arrayBuffer', { value: async () => bytes.buffer });
-    fireEvent.change(document.querySelector('input[type="file"]') as HTMLInputElement, { target: { files: [file] } });
-    await waitFor(() => expect(document.querySelector('[data-view="import-preview"]')).toBeTruthy());
-    // Our team is Hollywood Blockers, the second team of the file ("away"): it is proposed.
-    const pick = screen.getByLabelText('Quale squadra del file') as HTMLSelectElement;
-    expect(pick.value).toBe('away');
-    expect(screen.getByText(/Importato da Data Volley/)).toBeTruthy();
-    expect(screen.getByText(/151 scambi, 3 set, 1 gare/)).toBeTruthy();
-    expect(document.querySelector('[data-view="roster-check"]')).toBeTruthy();
-    fireEvent.change(pick, { target: { value: 'home' } });
-    await waitFor(() => expect(document.querySelector('[data-view="import-preview"]')?.textContent).toContain('Melodic Spikers'));
-    const bad = new File([new Uint8Array([1, 2, 3])], 'x.dvw');
-    Object.defineProperty(bad, 'arrayBuffer', { value: async () => new Uint8Array([1, 2, 3]).buffer });
-    fireEvent.change(document.querySelector('input[type="file"]') as HTMLInputElement, { target: { files: [bad] } });
-    await waitFor(() => expect(screen.getByRole('alert').textContent).toMatch(/non è uno scout Data Volley/));
-    expect(await loadStats()).toEqual({});
-  });
-
-  it('opens a Tiebreak Tech .db, lets you pick the game and the team, and refuses a wrong file', async () => {
-    await withDemo();
-    const bytes = await buildDb();
-    const file = new File([bytes as BlobPart], 'partite.db');
-    Object.defineProperty(file, 'arrayBuffer', { value: async () => bytes.buffer });
-    fireEvent.change(document.querySelector('input[type="file"]') as HTMLInputElement, { target: { files: [file] } });
-    await waitFor(() => expect(document.querySelector('[data-view="import-preview"]')).toBeTruthy(), { timeout: 5000 });
-    expect(screen.getByText(/Importato da Tiebreak Tech/)).toBeTruthy();
-    expect(screen.getByText(/4 scambi, 1 set, 1 gare/)).toBeTruthy();
-    // The file holds two games: the user picks one. The second has no scouted rally and says so.
-    const game = screen.getByLabelText('Quale partita del file') as HTMLSelectElement;
-    expect(game.options).toHaveLength(2);
-    fireEvent.change(game, { target: { value: '2' } });
-    await waitFor(() => expect(screen.getByRole('alert').textContent).toMatch(/non è un database Tiebreak/));
-    fireEvent.change(game, { target: { value: '1' } });
-    await waitFor(() => expect(document.querySelector('[data-view="import-preview"]')).toBeTruthy());
-    const bad = new File([new Uint8Array([1, 2, 3])], 'x.db');
-    Object.defineProperty(bad, 'arrayBuffer', { value: async () => new Uint8Array([1, 2, 3]).buffer });
-    fireEvent.change(document.querySelector('input[type="file"]') as HTMLInputElement, { target: { files: [bad] } });
-    await waitFor(() => expect(screen.getByRole('alert').textContent).toMatch(/non è un database Tiebreak/));
-    expect(await loadStats()).toEqual({});
-  });
-
-  it('opens an Italian scoresheet PDF, asks who the setter is, counts the rallies and sends a file it cannot read to refertogara', async () => {
-    await withDemo();
-    const input = () => document.querySelector('input[type="file"]') as HTMLInputElement;
-    expect(screen.getByText(/vale per l'Italia/)).toBeTruthy();
-    fireEvent.change(input(), { target: { files: [new File([new Uint8Array([1])], 'referto.pdf')] } });
-    // Our team is Hollywood Blockers, the second team of the scoresheet; the scoresheet does not say who the setter is.
-    const setter = (await screen.findByLabelText('Palleggiatore della squadra letta')) as HTMLSelectElement;
-    expect((screen.getByLabelText('Quale squadra del file') as HTMLSelectElement).value).toBe('away');
-    expect(document.querySelector('[data-view="import-preview"]')).toBeNull();
-    expect(screen.queryByRole('alert')).toBeNull();
-    expect(Array.from(setter.options).map((o) => o.value)).not.toContain('3'); // the libero of that team
-    fireEvent.change(setter, { target: { value: '14' } });
-    await waitFor(() => expect(document.querySelector('[data-view="import-preview"]')).toBeTruthy());
-    expect(screen.getByText(/Importato da Referto di gara/)).toBeTruthy();
-    expect(screen.getByText(/209 scambi, 5 set, 1 gare/)).toBeTruthy();
-    // Changing the team asks again: the setter of the other team is another player.
-    fireEvent.change(screen.getByLabelText('Quale squadra del file'), { target: { value: 'home' } });
-    await waitFor(() => expect(document.querySelector('[data-view="import-preview"]')).toBeNull());
-    expect((screen.getByLabelText('Palleggiatore della squadra letta') as HTMLSelectElement).value).toBe('');
-    fireEvent.change(input(), { target: { files: [new File([new Uint8Array([1])], 'bad.pdf')] } });
-    await waitFor(() => expect(screen.getByRole('alert').textContent).toMatch(/Non riesco a leggere questo referto/));
-    expect(screen.getByRole('link', { name: 'Prova con refertogara.volleyserve.it' }).getAttribute('href')).toBe('https://refertogara.volleyserve.it');
-    expect(await loadStats()).toEqual({});
-  });
-
-  it('computes how uncertain the estimate of a start is, compared with the first in the table, and says what it does not cover', async () => {
-    await withDemo();
-    await importFor(sample('Hollywood Blockers', 0.62, 0.4, 6));
-    fireEvent.click(screen.getByRole('button', { name: /Usa questi dati/ }));
-    fireEvent.click(screen.getByRole('button', { name: 'Squadra avversaria' }));
-    await importFor(sample('Melodic Spikers', 0.58, 0.38, 6));
-    fireEvent.click(screen.getByRole('button', { name: /Usa questi dati/ }));
-    tab('Stima');
-    fireEvent.change(screen.getByLabelText('Partenza avversaria'), { target: { value: '1' } });
-    const buttons = [...document.querySelectorAll('[data-view="estimate"] tbody th button')];
-    fireEvent.click(buttons[3] as HTMLElement);
-    fireEvent.click(screen.getByRole('button', { name: "Calcola l'incertezza" }));
-    await waitFor(() => expect(screen.getByRole('status').textContent).toMatch(/simulazioni/), { timeout: 20000 });
-    expect(screen.getByRole('status').textContent).toMatch(/risulta migliore nel \d+%/);
-    expect(screen.getByRole('status').textContent).toMatch(/solo l'incertezza dovuta al campione/);
-    // changing the start clears the old result
-    fireEvent.click(buttons[0] as HTMLElement);
-    expect(screen.queryByRole('status')).toBeNull();
-  }, 40000);
-
-  it('shows a players check from an archive, only as a hint: jerseys in common and the ones missing on each side', async () => {
-    await withDemo();
-    const HEAD = 'gara_id;set;rally;vinto_da;fase;P_squadra;P_avversaria;ricostruzione_affidabile';
-    const zipBytes = await zip({
-      'csv/rally.csv': [HEAD, 'm1;1;1;squadra;BP;1;4;si', 'm1;1;2;avversaria;CP;1;4;si'].join('\r\n'),
-      'csv/atleti.csv': ['gara_id;squadra;nome_squadra;numero;nome;possibile_palleggiatore;libero', 'm1;squadra;X;10;Pal;si;', 'm1;squadra;X;4;Sch;no;', 'm1;squadra;X;99;Altro;no;'].join('\r\n'),
-    }, 0);
-    const file = new File([zipBytes as BlobPart], 'gara.zrv');
-    Object.defineProperty(file, 'arrayBuffer', { value: async () => zipBytes.buffer });
-    fireEvent.change(document.querySelector('input[type="file"]') as HTMLInputElement, { target: { files: [file] } });
-    await waitFor(() => expect(document.querySelector('[data-view="roster-check"]')).toBeTruthy());
-    const box = document.querySelector('[data-view="roster-check"]') as HTMLElement;
-    expect(box.textContent).toMatch(/in comune con la squadra scelta: 2/);
-    expect(box.textContent).toMatch(/Nell'archivio ma non nella squadra: #99 Altro/);
-    expect(box.textContent).toMatch(/Nella squadra ma non nell'archivio:/);
-    expect(box.textContent).toMatch(/nessuna statistica individuale/);
-  });
-
-  it('shows the import of the data in evidence, even before a team is chosen, and above the data of the team', async () => {
-    render(<App />);
-    await go('Dati');
     const card = document.querySelector('[data-view="stats-import"]') as HTMLElement;
-    expect(card).toBeTruthy();
-    expect(card.textContent).toContain('Importa dati');
-    expect(card.textContent).toContain('.dvw');
-    expect(card.querySelector('input[type="file"]')).toBeNull();
-    await go('Squadre');
-    fireEvent.click(screen.getByRole('button', { name: 'Carica squadre dimostrative' }));
-    await go('Dati');
-    const ready = await waitFor(() => { const c = document.querySelector('[data-view="stats-import"]') as HTMLElement; if (!c.querySelector('input[type="file"]')) throw new Error('no file input'); return c; });
-    const dataFor = [...document.querySelectorAll('.stats-view h2')].find((h) => h.textContent === 'Dati di una squadra' || (/^Dati/.test(h.textContent ?? '') && !/facoltativi/.test(h.textContent ?? '')))!;
-    expect(dataFor).toBeTruthy();
-    expect(ready.compareDocumentPosition(dataFor) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(card.textContent).toContain('Carica dati');
+    const bytes = new Uint8Array(readFileSync(`${process.cwd()}/src/import/datavolley/fixtures/demo-hollywood-blockers-melodic-spikers.dvw`));
+    const file = new File([bytes as BlobPart], 'demo.dvw');
+    Object.defineProperty(file, 'arrayBuffer', { value: async () => bytes.buffer });
+    fireEvent.change(card.querySelector('[data-advisor-stats-import]') as HTMLInputElement, { target: { files: [file] } });
+    await waitFor(async () => expect((await listMatches()).length).toBeGreaterThan(0));
+    await waitFor(() => expect([...card.querySelectorAll('[data-team-row]')].some((r) => /Hollywood/i.test(r.textContent ?? ''))).toBe(true));
   });
 });
 
 describe('archive of matches', () => {
-  const openDvw = async (name = 'set1.dvw') => {
-    const bytes = new Uint8Array(readFileSync(`${process.cwd()}/src/import/datavolley/fixtures/demo-hollywood-blockers-melodic-spikers.dvw`));
-    const file = new File([bytes as BlobPart], name);
-    Object.defineProperty(file, 'arrayBuffer', { value: async () => bytes.buffer });
-    fireEvent.change(document.querySelector('input[type="file"]') as HTMLInputElement, { target: { files: [file] } });
-    await waitFor(() => expect(document.querySelector('[data-view="import-preview"]')).toBeTruthy());
-  };
   const clickUse = () => fireEvent.click(screen.getByRole('button', { name: /Usa questi dati/ }));
-
-  it('archives the match with its date and also the other team of the file, which stays out of the analyses until it is matched', async () => {
-    await withDemo();
-    await openDvw();
-    fireEvent.change(screen.getByLabelText('Data della partita (se la conosci)'), { target: { value: '2026-03-01' } });
-    expect(screen.getByLabelText(/Archivia anche i dati di Melodic Spikers/)).toBeTruthy();
-    clickUse();
-    await waitFor(() => expect(screen.getByRole('status').textContent).toBe('Archiviato.'));
-    // two records stored, but only the one of our team has an entry for the analyses
-    await waitFor(async () => { expect((await listMatches())).toHaveLength(2); });
-    expect(Object.keys(await loadStats())).toEqual(['demo-hollywood-blockers']);
-    tab('Partite e nomi');
-    expect(document.querySelectorAll('[data-view="archive"] tbody tr')).toHaveLength(2);
-    expect(screen.getByText('Non associata (fuori dalle analisi)')).toBeTruthy();
-    // the user matches the name: the record enters the analyses
-    fireEvent.change(screen.getByLabelText('Associa "Melodic Spikers" a'), { target: { value: 'demo-melodic-spikers' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Associa' }));
-    await waitFor(async () => expect(Object.keys(await loadStats()).sort()).toEqual(['demo-hollywood-blockers', 'demo-melodic-spikers']));
-    expect(screen.getByText(/"Melodic Spikers" è Melodic Spikers/)).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'Annulla l\'associazione di "Melodic Spikers"' }));
-    await waitFor(async () => expect(Object.keys(await loadStats())).toEqual(['demo-hollywood-blockers']));
-  });
-
-  it('proposes the date written in the file, which the user can still change', async () => {
-    await withDemo();
-    await openDvw();
-    const date = screen.getByLabelText('Data della partita (se la conosci)') as HTMLInputElement;
-    expect(date.value).toBe('2024-11-03');
-    fireEvent.change(date, { target: { value: '2024-03-11' } });
-    expect(date.value).toBe('2024-03-11');
-    clickUse();
-    await waitFor(async () => expect((await listMatches()).map((m) => m.playedOn)).toEqual(['2024-03-11', '2024-03-11']));
-  });
-
-  it('asks before archiving the same match twice, and replaces it only when told', async () => {
-    await withDemo();
-    await openDvw();
-    fireEvent.change(screen.getByLabelText('Data della partita (se la conosci)'), { target: { value: '2026-03-01' } });
-    clickUse();
-    await waitFor(async () => expect(await listMatches()).toHaveLength(2));
-    await openDvw('again.dvw');
-    fireEvent.change(screen.getByLabelText('Data della partita (se la conosci)'), { target: { value: '2026-03-01' } });
-    clickUse();
-    await waitFor(() => expect(document.querySelector('[data-view="duplicate"]')?.textContent).toMatch(/già archiviata/));
-    fireEvent.click(screen.getByRole('button', { name: 'Non importare' }));
-    expect((await listMatches())).toHaveLength(2);
-    await openDvw('third.dvw');
-    fireEvent.change(screen.getByLabelText('Data della partita (se la conosci)'), { target: { value: '2026-03-01' } });
-    clickUse();
-    fireEvent.click(screen.getByRole('button', { name: 'Sostituisci la partita già archiviata' }));
-    await waitFor(() => expect(document.querySelector('[data-view="duplicate"]')).toBeNull());
-    await waitFor(async () => expect((await listMatches())).toHaveLength(2));
-  });
 
   it('sums the matches of a team, limits the sum to the latest ones, and keeps the sample in view', async () => {
     await withDemo();
@@ -336,11 +127,9 @@ describe('archive of matches', () => {
       // The status line stays from the previous import, so wait for the archive itself.
       await waitFor(async () => expect(await listMatches()).toHaveLength(archived));
     }
-    await waitFor(() => expect(screen.getByText(/Partite archiviate per questa squadra: 3. Considerate nel calcolo: 3./)).toBeTruthy());
     fireEvent.change(screen.getByLabelText('Partite considerate nel calcolo'), { target: { value: '3' } });
-    expect(screen.getByText(/Considerate nel calcolo: 3./)).toBeTruthy();
     fireEvent.change(screen.getByLabelText('Partite considerate nel calcolo'), { target: { value: '' } });
-    tab('Partite e nomi');
+    tab('Partite');
     expect(document.querySelector('[data-view="history"]')?.textContent).toContain('2026-03-10');
     expect(document.querySelectorAll('[data-view="history"] tbody tr')).toHaveLength(6);
   });
@@ -349,8 +138,8 @@ describe('archive of matches', () => {
     await withDemo();
     await importFor({ ...sample('Hollywood Blockers', 0.62, 0.4, 10), period: { from: '2026-01-10', to: '2026-01-10' } });
     clickUse();
-    await waitFor(() => expect(screen.getByRole('status')).toBeTruthy());
-    tab('Partite e nomi');
+    await waitFor(async () => expect(await listMatches()).toHaveLength(1));
+    tab('Partite');
     fireEvent.click(screen.getByRole('button', { name: 'Elimina la partita Hollywood Blockers del 2026-01-10' }));
     await waitFor(async () => expect(await listMatches()).toHaveLength(0));
     expect(await loadStats()).toEqual({});
@@ -364,7 +153,7 @@ describe('archive of matches', () => {
       clickUse();
       await waitFor(async () => expect(await listMatches()).toHaveLength(before + 1));
     }
-    tab('Partite e nomi');
+    tab('Partite');
     await waitFor(() => expect(document.querySelectorAll('[data-arch-select]')).toHaveLength(3));
     const del = () => document.querySelector('[data-arch-delete-chosen]') as HTMLButtonElement;
     expect(del().disabled).toBe(true);
@@ -387,15 +176,59 @@ describe('archive of matches', () => {
     await importFor({ ...sample('Hollywood Blockers', 0.62, 0.4, 10), period: { from: '2026-01-10', to: '2026-01-10' } });
     clickUse();
     await waitFor(async () => expect(await listMatches()).toHaveLength(1));
-    tab('Squadre');
-    const row = await waitFor(() => { const r = document.querySelector('[data-view="stats-teams"] [data-team-row]'); expect(r).toBeTruthy(); return r!; });
-    expect(document.querySelector('[data-view="stats-teams"] [data-team-own]')).toBeNull();
+    // the teams with data and their cards are in the Teams section, not in Data
+    expect(screen.queryByRole('tab', { name: 'Squadre' })).toBeNull();
+    await go('Squadre');
+    // one table with every team; the row of a team with data opens its editor and its data card
+    const row = await waitFor(() => { const r = [...document.querySelectorAll('[data-team-row]')].find((x) => /Hollywood/.test(x.textContent ?? '')); expect(r).toBeTruthy(); return r!; });
+    expect(document.querySelectorAll('[data-team-row]').length).toBeGreaterThan(1);
+    // who plays against whom, as in the tactics: one team per column, never the same in both
+    // (the example teams make Hollywood my team)
+    expect((row.querySelector('[data-team-own]') as HTMLInputElement).checked).toBe(true);
+    fireEvent.click(row.querySelector('[data-team-opp]')!);
+    expect((row.querySelector('[data-team-opp]') as HTMLInputElement).checked).toBe(true);
+    expect((row.querySelector('[data-team-own]') as HTMLInputElement).checked).toBe(false);
+    fireEvent.click(row.querySelector('[data-team-own]')!);
+    expect((row.querySelector('[data-team-own]') as HTMLInputElement).checked).toBe(true);
+    expect((row.querySelector('[data-team-opp]') as HTMLInputElement).checked).toBe(false);
     fireEvent.click(row.querySelector('[data-team-card-open]')!);
-    expect(document.querySelector('[data-view="stats-teams"] [data-team-card]')).toBeTruthy();
-    const [own, opp] = [...document.querySelectorAll('.stats-view .controls select')] as HTMLSelectElement[];
-    const ownChoices = [...own!.options].map((o) => o.value);
-    expect(ownChoices).not.toContain(opp!.value);
-    expect([...opp!.options].map((o) => o.value)).not.toContain(own!.value);
+    expect(document.querySelector('[data-team-editor]')).toBeTruthy();
+    expect(document.querySelector('[data-team-card]')).toBeTruthy();
+    // a new team takes the place of the table, and needs only its name
+    fireEvent.click(screen.getByRole('button', { name: 'Nuova squadra' }));
+    expect(document.querySelector('[data-team-row]')).toBeNull();
+    expect(document.querySelectorAll('[data-team-new-panel] table.roster tbody tr')).toHaveLength(7);
+    const create = document.querySelector('[data-team-create]') as HTMLButtonElement;
+    expect(create.disabled).toBe(true);
+    fireEvent.change(within(document.querySelector('[data-team-new-panel]') as HTMLElement).getByLabelText('Nome della squadra'), { target: { value: 'Nuova Prova' } });
+    fireEvent.click(create);
+    // on the first row until the table is sorted by hand, with a generic roster of roles only
+    await waitFor(() => expect(document.querySelector('[data-team-row]')!.textContent).toMatch(/Nuova Prova/));
+    expect(document.querySelectorAll('[data-team-editor] table.roster tbody tr')).toHaveLength(7);
+    // chosen as the opponent here, it is the opponent on the wheel too, with a lineup made from its roster
+    const fresh = document.querySelector('[data-team-row]')!;
+    fireEvent.click(fresh.querySelector('[data-team-opp]')!);
+    fireEvent.click(document.querySelector('[data-nav="wheel"]')!);
+    await waitFor(() => expect(document.querySelector('[data-wheel-who]')?.textContent).toMatch(/Nuova Prova/));
+    // the labels take the names of the teams chosen
+    expect(screen.getByLabelText('Partenza Nuova Prova')).toBeTruthy();
+    expect(screen.getByLabelText('Partenza Hollywood Blockers')).toBeTruthy();
+    await go('Moduli di gioco');
+    await waitFor(() => expect(document.querySelector('[data-system-sequence]')?.textContent).toMatch(/Nuova Prova: 5-1, PSC/));
+    // start again: the choice goes, the teams stay
+    await go('Squadre');
+    fireEvent.click(document.querySelector('[data-reset-all]')!);
+    fireEvent.click(document.querySelector('[data-reset-all-yes]')!);
+    await waitFor(() => expect(document.querySelector('[data-team-own]:checked, [data-team-opp]:checked')).toBeNull());
+    expect([...document.querySelectorAll('[data-team-row]')].some((x) => /Nuova Prova/.test(x.textContent ?? ''))).toBe(true);
+    // the same button under the wheel: it asks first, then the wheel goes back to its first start
+    fireEvent.click(document.querySelector('[data-nav="wheel"]')!);
+    fireEvent.click(await waitFor(() => document.querySelector('[data-turn="forward"]')!));
+    fireEvent.click(document.querySelector('[data-reset-all]')!);
+    expect(document.querySelector('[data-reset-all-ask]')!.textContent).toMatch(/partite importate restano/);
+    fireEvent.click(document.querySelector('[data-reset-all-yes]')!);
+    await waitFor(() => expect(document.querySelector('[data-reset-all-ask]')).toBeNull());
+    expect(document.querySelector('[data-wheel-who]')).toBeNull();
   });
 
   it('filters, sorts and pages the archive', async () => {
@@ -406,16 +239,17 @@ describe('archive of matches', () => {
       clickUse();
       await waitFor(async () => expect(await listMatches()).toHaveLength(k));
     }
-    tab('Partite e nomi');
-    // ten rows a page, the newest first
-    await waitFor(() => expect(document.querySelectorAll('[data-view="archive"] [data-arch-select]')).toHaveLength(10));
+    tab('Partite');
+    // five rows a page, the newest first
+    await waitFor(() => expect(document.querySelectorAll('[data-view="archive"] [data-arch-select]')).toHaveLength(5));
     expect(document.querySelector('[data-view="archive"] tbody th')!.textContent).toBe('2026-01-12');
+    fireEvent.click(document.querySelector('[data-view="archive"] [data-page="next"]')!);
     fireEvent.click(document.querySelector('[data-view="archive"] [data-page="next"]')!);
     expect(document.querySelectorAll('[data-view="archive"] [data-arch-select]')).toHaveLength(2);
     fireEvent.click(document.querySelector('[data-view="archive"] [data-sort="date"]')!);
     expect(document.querySelector('[data-view="archive"] tbody th')!.textContent).toBe('2026-01-01');
     fireEvent.change(document.querySelector('[data-view="archive"] [data-table-filter]')!, { target: { value: 'melodic' } });
-    expect(document.querySelectorAll('[data-view="archive"] [data-arch-select]')).toHaveLength(6);
+    expect(document.querySelectorAll('[data-view="archive"] [data-arch-select]')).toHaveLength(5);
   });
 
   it('forgets the match of a name with a team when no match of that name is left', async () => {
@@ -425,7 +259,7 @@ describe('archive of matches', () => {
     await waitFor(async () => expect(await listMatches()).toHaveLength(1));
     const { matchName, loadAliases } = await import('../storage/matches');
     await matchName('Hollywood Blockers', 'demo-hollywood-blockers');
-    tab('Partite e nomi');
+    tab('Partite');
     fireEvent.click(await screen.findByRole('button', { name: 'Elimina la partita Hollywood Blockers del 2026-01-10' }));
     await waitFor(async () => expect(await listMatches()).toHaveLength(0));
     await waitFor(async () => expect(Object.keys(await loadAliases())).not.toContain('hollywood blockers'));

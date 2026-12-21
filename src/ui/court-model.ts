@@ -34,7 +34,8 @@ export function liberoReplaces(setterPosition: CourtPos, serverAtLine: boolean, 
 
 export function playerName(model: SideModel, role: Role, roleCode: (r: Role) => string): string {
   const p = playerOf(model, role);
-  return p ? `#${p.jersey}${p.label ? ` ${p.label}` : ''}` : roleCode(role);
+  // only the number: the names read from the files are long and cover the court
+  return p ? `#${p.jersey}` : roleCode(role);
 }
 
 /** Who faces the selected player at the net, as role keys per side. Empty for a back-row player. */
@@ -70,7 +71,8 @@ export function tokensOf(args: TokenArgs): CourtToken[] {
     const isLibero = role === replaced;
     const shown: Role = isLibero ? 'libero' : role;
     const p = playerOf(model, shown);
-    const caption = args.captions ? (p ? p.label : '') || args.roleCode(shown) : undefined;
+    // the caption says the role, never the name: on the court there is room only for the number
+    const caption = args.captions ? args.roleCode(shown) : undefined;
     return {
       key: role,
       spot: args.layout[role],

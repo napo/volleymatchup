@@ -6,6 +6,8 @@ import type { CustomScheme } from '../core/schemes/schemes';
 import type { CourtPos } from '../core/rotation/types';
 import type { Lineup, Team } from '../core/team/team';
 import type { SideModel } from './court-model';
+import { readSetting, writeSetting } from '../storage/db';
+import { lineupFromRoster } from '../core/team/team';
 import { deleteLineup, deleteScheme, deleteTeam, listLineups, listSchemes, listTeams, saveLineup, saveScheme, saveTeam } from '../storage/roster';
 
 /** Teams and lineups chosen for the match: shared by the court of the wheel and the Lineups section. */
@@ -31,6 +33,17 @@ interface RosterState {
 
 const Context = createContext<RosterState | null>(null);
 
+const PICK_KEY = 'matchPick';
+const strs = (v: unknown): string[] | undefined => (Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : undefined);
+/** The pick as stored, or null when missing or malformed. */
+function pickOf(raw: unknown): MatchPick | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const r = raw as Record<string, unknown>;
+  const s = (k: string) => (typeof r[k] === 'string' ? (r[k] as string) : '');
+  const own = strs(r.ownChampionships), opp = strs(r.oppChampionships);
+  return { ownTeamId: s('ownTeamId'), ownLineupId: s('ownLineupId'), oppTeamId: s('oppTeamId'), oppLineupId: s('oppLineupId'), ...(own ? { ownChampionships: own } : {}), ...(opp ? { oppChampionships: opp } : {}) };
+}
+
 const upsert = <T extends { id: string }>(list: T[], item: T): T[] => (list.some((x) => x.id === item.id) ? list.map((x) => (x.id === item.id ? item : x)) : [...list, item]);
 
 /** Memory first, then the device: the screen never waits for the database and still works if storage is blocked. */
@@ -52,6 +65,11 @@ export function RosterProvider({ children }: { children: ReactNode }) {
     return n;
   }), []);
 
+  // the two teams chosen are kept on the device: leaving and coming back, the wheel still has them
+  const [pickRead, setPickRead] = useState(false);
+  useEffect(() => { void readSetting<unknown>(PICK_KEY).then((raw) => { const p = pickOf(raw); if (p) setPickState((c) => (c.ownTeamId || c.oppTeamId ? c : p)); }).catch(() => {}).finally(() => setPickRead(true)); }, []);
+  useEffect(() => { if (pickRead) void writeSetting(PICK_KEY, pick).catch(() => {}); }, [pick, pickRead]);
+
   useEffect(() => {
     let cancelled = false;
     void Promise.all([listTeams(), listLineups(), listSchemes()]).then(([t, l, s]) => {
@@ -72,6 +90,24 @@ export function RosterProvider({ children }: { children: ReactNode }) {
   const putScheme = useCallback((scheme: CustomScheme) => { setSchemes((c) => upsert(c, scheme)); void saveScheme(scheme); }, []);
   const removeScheme = useCallback((id: string) => { setSchemes((c) => c.filter((x) => x.id !== id)); void deleteScheme(id); }, []);
 
+  // a team chosen without a lineup gets one: its first lineup, or one made from its roster, so the wheel and the court can show it
+  useEffect(() => {
+    if (!loaded) return;
+    for (const side of ['own', 'opp'] as const) {
+      const teamId = side === 'own' ? pick.ownTeamId : pick.oppTeamId;
+      const lineupId = side === 'own' ? pick.ownLineupId : pick.oppLineupId;
+      if (!teamId || (lineupId && lineups.some((l) => l.id === lineupId && l.teamId === teamId))) continue;
+      const first = lineups.find((l) => l.teamId === teamId);
+      const team = teams.find((x) => x.id === teamId);
+      if (first) setPickState((c) => ({ ...c, [side === 'own' ? 'ownLineupId' : 'oppLineupId']: first.id }));
+      else if (team && team.players.length > 0) {
+        const made = { ...lineupFromRoster(team, 'Set 1'), auto: true };
+        setLineups((c) => upsert(c, made)); void saveLineup(made);
+        setPickState((c) => ({ ...c, [side === 'own' ? 'ownLineupId' : 'oppLineupId']: made.id }));
+      }
+    }
+  }, [loaded, pick.ownTeamId, pick.oppTeamId, pick.ownLineupId, pick.oppLineupId, lineups, teams]);
+
   const value = useMemo(() => ({ pick, setPick, teams, lineups, schemes, loaded, putTeam, removeTeam, putLineup, removeLineup, putScheme, removeScheme }), [pick, setPick, teams, lineups, schemes, loaded, putTeam, removeTeam, putLineup, removeLineup, putScheme, removeScheme]);
   return <Context.Provider value={value}>{children}</Context.Provider>;
 }
@@ -89,10 +125,20 @@ export function sidesOf(roster: Pick<RosterState, 'teams' | 'lineups' | 'pick'>,
   const oppTeam = teams.find((x) => x.id === pick.oppTeamId) ?? null;
   const ownLineups = lineups.filter((l) => l.teamId === ownTeam?.id);
   const oppLineups = lineups.filter((l) => l.teamId === oppTeam?.id);
-  const ownLineup = ownLineups.find((l) => l.id === pick.ownLineupId) ?? ownLineups[0] ?? null;
-  const oppLineup = oppLineups.find((l) => l.id === pick.oppLineupId) ?? oppLineups[0] ?? null;
+  // the playing system and the role sequence belong to the team: every lineup of it follows them
+  const withTeam = (l: Lineup | null, team: Team | null): Lineup | null => (l && team ? { ...l, system: team.system, sequence: team.sequence ?? l.sequence ?? 'PSC' } : l);
+  const ownLineup = withTeam(ownLineups.find((l) => l.id === pick.ownLineupId) ?? ownLineups[0] ?? null, ownTeam);
+  const oppLineup = withTeam(oppLineups.find((l) => l.id === pick.oppLineupId) ?? oppLineups[0] ?? null, oppTeam);
   return {
     own: { team: ownTeam, lineup: ownLineup, setterPosition: ownSetter ?? ownLineup?.setterPosition ?? 1 },
     opp: { team: oppTeam, lineup: oppLineup, setterPosition: oppSetter },
   };
+}
+
+/** The names to show for the two sides: the team chosen, or the generic label while no team is chosen. */
+export function useSideNames(generic: { own: string; opp: string }): { own: string; opp: string; ownPicked: boolean; oppPicked: boolean } {
+  const { pick, teams } = useRoster();
+  const own = teams.find((x) => x.id === pick.ownTeamId)?.name.trim();
+  const opp = teams.find((x) => x.id === pick.oppTeamId)?.name.trim();
+  return { own: own || generic.own, opp: opp || generic.opp, ownPicked: !!own, oppPicked: !!opp };
 }

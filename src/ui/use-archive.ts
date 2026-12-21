@@ -1,5 +1,6 @@
 // SPDX-FileCopyrightText: 2026 Maurizio Napolitano <maurizio.napolitano@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later
+import type { MatchRoleFacts } from '../core/team/infer-roles';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { championshipsOfTeam, inChampionships, latestMatches, recordsOfTeam, type MatchRecord } from '../core/stats/archive';
 import { listMatches } from '../storage/matches';
@@ -15,6 +16,9 @@ export interface Archive {
   championships: (teamId: string) => string[];
   /** The records of one team in the championships chosen (undefined: all), over the chosen period. */
   recordsFor: (teamId: string, championships: readonly string[] | undefined) => MatchRecord[];
+  importedPlayersOf: (teamId: string) => Array<{ number: string; name: string; libero: boolean }>;
+  /** What the imported files say about the roles of one team (lineups with the setter, libero changes). */
+  roleFactsOf: (teamId: string) => MatchRoleFacts[];
   /** The summed counts of one team in the championships chosen, null when there are none. */
   statsFor: (teamId: string, championships: readonly string[] | undefined) => StatsEntry | null;
   /** Reads the archive again (after an import). */
@@ -32,6 +36,17 @@ export function useArchive(): Archive {
   const championships = useCallback((teamId: string) => championshipsOfTeam(recordsOfTeam(state.records, teamId)), [state.records]);
   const recordsFor = useCallback((teamId: string, championships: readonly string[] | undefined) => latestMatches(inChampionships(recordsOfTeam(state.records, teamId), championships), state.period), [state.records, state.period]);
   const statsFor = useCallback((teamId: string, championships: readonly string[] | undefined) => statsFromRecords(inChampionships(recordsOfTeam(state.records, teamId), championships), state.period)[teamId] ?? null, [state.records, state.period]);
+  /** The numbers and names of one team written in all its imported files (latest name wins), sorted by number. */
+  const importedPlayersOf = useCallback((teamId: string) => {
+    const byNumber = new Map<string, { name: string; libero: boolean }>();
+    for (const r of [...recordsOfTeam(state.records, teamId)].sort((a, b) => a.importedAt.localeCompare(b.importedAt))) for (const p of r.players ?? []) {
+      const n = p.number.trim(); if (!n) continue;
+      const was = byNumber.get(n);
+      byNumber.set(n, { name: p.name.trim() || was?.name || '', libero: !!p.libero || !!was?.libero });
+    }
+    return [...byNumber].map(([number, v]) => ({ number, name: v.name, libero: v.libero })).sort((a, b) => Number(a.number) - Number(b.number) || a.number.localeCompare(b.number));
+  }, [state.records]);
+  const roleFactsOf = useCallback((teamId: string) => [...recordsOfTeam(state.records, teamId)].sort((a, b) => (a.playedOn ?? '').localeCompare(b.playedOn ?? '') || a.importedAt.localeCompare(b.importedAt)).flatMap((r) => (r.roleFacts ? [r.roleFacts] : [])), [state.records]);
   // one object while nothing changes, so what depends on it is not computed again at every render
-  return useMemo(() => ({ loaded: state.loaded, statsByTeam, recordsOf, championships, recordsFor, statsFor, reload }), [state.loaded, statsByTeam, recordsOf, championships, recordsFor, statsFor, reload]);
+  return useMemo(() => ({ loaded: state.loaded, statsByTeam, recordsOf, championships, recordsFor, statsFor, importedPlayersOf, roleFactsOf, reload }), [state.loaded, statsByTeam, recordsOf, championships, recordsFor, statsFor, importedPlayersOf, roleFactsOf, reload]);
 }

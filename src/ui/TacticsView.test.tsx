@@ -18,7 +18,13 @@ const go = async (name: string) => {
   await waitFor(() => expect(screen.getByRole('button', { name }).getAttribute('aria-current')).toBe('page'));
   await waitFor(() => expect(document.querySelector('[data-loading-section]')).toBeNull());
 };
-const tab = (name: string) => fireEvent.click(screen.getByRole('tab', { name: new RegExp(`^${name}`) }));
+// Tactics: the summary and the requests are always in view; the comparison opens with "Approfondisci", then its tabs.
+const tab = (name: string) => {
+  const find = () => screen.queryByRole('tab', { name: new RegExp(`^${name}`) });
+  if (!find()) { const more = document.querySelector('[data-tactics-more][aria-expanded="false"]'); if (more) fireEvent.click(more); }
+  const el = find();
+  if (el) fireEvent.click(el);
+};
 const rows = () => [...document.querySelectorAll('table.starts tbody tr')];
 const addStructure = (mine: string, theirs: string, extra?: () => void) => {
   tab('Richieste');
@@ -30,36 +36,22 @@ const addStructure = (mine: string, theirs: string, extra?: () => void) => {
 };
 
 describe('tactics section', () => {
-  it('opens with no data and no request: says it is tactical only, lists the 12 starts, invents nothing', async () => {
+  it('opens as a summary: teams, start on the wheel, the requests, and the comparison only on request', async () => {
     render(<App />);
     await go('Tattica');
-    expect(screen.getByRole('heading', { name: 'Quale tattica vuoi adottare?' })).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'La tua tattica' })).toBeTruthy();
+    expect(document.querySelector('[data-tactics-teams]')!.textContent).toMatch(/Nessuna squadra scelta/);
+    expect(document.querySelector('[data-tactics-start]')!.textContent).toMatch(/P1/);
     expect(screen.getByText(/Nessun dato statistico/)).toBeTruthy();
-    expect(screen.getByText(/Se non fai nessuna scelta, non succede nulla/)).toBeTruthy();
-    const performance = document.querySelector('[data-tactics-performance]') as HTMLElement;
-    expect(performance.textContent).toBe('Performance di rotazioni');
-    expect(performance.title).toBe('Richiede dati come referto gara o scoutizzazione');
+    expect(screen.getByText('Nessuna richiesta: aggiungine una.')).toBeTruthy();
+    // the analysis stays closed until asked, then the 12 starts, with nothing invented
+    expect(screen.queryByRole('tab', { name: /^Confronto/ })).toBeNull();
     tab('Confronto');
     expect(rows()).toHaveLength(12);
     expect(rows()[0]!.textContent).toContain('n.d.');
-    tab('Richieste');
-    expect(screen.getByText('Nessuna richiesta: aggiungine una.')).toBeTruthy();
-    tab('Squadre');
-    fireEvent.click(document.querySelector('[data-tactics-performance]') as HTMLElement);
-    expect(await screen.findByRole('heading', { name: 'Dati (facoltativi)' })).toBeTruthy();
+    fireEvent.click(document.querySelector('[data-tactics-teams-change]')!);
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Squadre' }).getAttribute('aria-current')).toBe('page'));
   });
-
-  it('without data suggests where to get them and offers to import them, with a plain link and no request of its own', async () => {
-    render(<App />);
-    await go('Tattica');
-    const hint = document.querySelector('[data-tactics-stats-hint]') as HTMLElement;
-    expect(hint.textContent).toMatch(/Referto Volley/);
-    expect(hint.textContent).toMatch(/Vuoi importarle ora\?/);
-    expect((within(hint).getByRole('link', { name: 'Referto Volley' }) as HTMLAnchorElement).href).toBe('https://refertogara.volleyserve.it/');
-    fireEvent.click(within(hint).getByRole('button', { name: 'Importa le statistiche' }));
-    expect(await screen.findByRole('heading', { name: 'Dati (facoltativi)' })).toBeTruthy();
-  });
-
   it('adds a request, compares the starts, explains the choice and leaves the decision to the coach', async () => {
     render(<App />);
     await go('Tattica');
@@ -135,7 +127,7 @@ describe('tactics section', () => {
   it('measures player requests from the lineups, and says why when a lineup is missing', async () => {
     render(<App />);
     await go('Squadre');
-    fireEvent.click(screen.getByRole('button', { name: 'Carica squadre dimostrative' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Nuova squadra' })); fireEvent.click(screen.getByRole('button', { name: 'Usa le squadre di esempio' }));
     await go('Tattica');
     tab('Richieste');
     fireEvent.change(screen.getByLabelText('Che cosa vuoi?'), { target: { value: 'serve' } });
@@ -152,7 +144,7 @@ describe('tactics section', () => {
   it('uses the demo squads: our Scarano against their Pausini at the net, measured on the real lineups', async () => {
     render(<App />);
     await go('Squadre');
-    fireEvent.click(screen.getByRole('button', { name: 'Carica squadre dimostrative' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Nuova squadra' })); fireEvent.click(screen.getByRole('button', { name: 'Usa le squadre di esempio' }));
     await go('Tattica');
     tab('Richieste');
     fireEvent.change(screen.getByLabelText('Che cosa vuoi?'), { target: { value: 'matchup' } });
@@ -173,7 +165,7 @@ describe('tactics section', () => {
     tab('Confronto');
     const best = rows()[0]!.getAttribute('data-start')!;
     tab('Partenza scelta');
-    fireEvent.click(screen.getByRole('button', { name: 'Apri nella rotellina' }));
+    fireEvent.click(within(document.querySelector('[data-view="start-detail"]') as HTMLElement).getByRole('button', { name: 'Apri nella rotellina' }));
     await waitFor(() => expect(document.querySelector('[data-view="wheel"]')).toBeTruthy());
     expect((document.querySelector('[data-start-select="A"]') as HTMLSelectElement).value).toBe(best.split('-')[0]);
     expect(document.querySelector('[data-first-serve="A"]')!.getAttribute('aria-pressed')).toBe(best.endsWith('true') ? 'true' : 'false');
@@ -182,15 +174,23 @@ describe('tactics section', () => {
   it('says in plain words how to write "my player always in front of theirs" and "my server when their setter is in P3", and does both', async () => {
     render(<App />);
     await go('Squadre');
-    fireEvent.click(screen.getByRole('button', { name: 'Carica squadre dimostrative' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Nuova squadra' })); fireEvent.click(screen.getByRole('button', { name: 'Usa le squadre di esempio' }));
     await go('Tattica');
     tab('Richieste');
     fireEvent.change(screen.getByLabelText('Che cosa vuoi?'), { target: { value: 'matchup' } });
-    expect(document.querySelector('[data-hint="matchup"]')!.textContent).toMatch(/contro la loro n\. 5 o la loro n\. 9/);
+    expect(document.querySelector('[data-hint="matchup"]')!.textContent).toMatch(/contro la loro divisa 5 o la loro divisa 9/);
     const mine = screen.getByLabelText('Atleta mia squadra') as HTMLSelectElement;
     fireEvent.change(mine, { target: { value: [...mine.options].find((o) => /Scarano/.test(o.textContent ?? ''))!.value } });
     fireEvent.click(screen.getByRole('checkbox', { name: /Pausini/ }));
-    fireEvent.change(screen.getByLabelText('Quanto spesso'), { target: { value: 'always' } });
+    // the combinations at the net that some start really gives, the totals, then "always" (said not possible when it cannot happen)
+    const times = screen.getByLabelText(/Quante volte si incontrano a rete/) as HTMLSelectElement;
+    const labels = [...times.options].map((o) => o.textContent ?? '');
+    expect(labels[0]).toBe('Almeno una volta, non importa dove');
+    expect(labels).toContain('Almeno 2 volte');
+    expect(labels.some((l) => /^\d in ricezione e \d in battuta$/.test(l))).toBe(true);
+    expect(labels.every((l) => !/^0 in ricezione e 0 in battuta$/.test(l))).toBe(true);
+    expect(labels[labels.length - 1]).toMatch(/^Sempre/);
+    fireEvent.change(times, { target: { value: 'always' } });
     fireEvent.click(screen.getByRole('button', { name: 'Aggiungi la richiesta' }));
     await waitFor(() => expect(screen.getAllByText(/Favorisci: atleta #12 Scarano \(\w+\) contro atleta #11 Pausini \(\w+\) \(sempre\)/).length).toBeGreaterThan(0));
     // the serve one, against their setter in P3

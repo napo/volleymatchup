@@ -104,6 +104,31 @@ export function maxMatchupSeen(mine: Role, theirs: readonly Role[], scopeLength:
   return best;
 }
 
+/**
+ * Every pair of counts (phases at the net, front row only, when we receive and when we serve) a matchup can have
+ * in one start, over all 72 starts, in the first `scopeLength` phases: what the coach can really ask for. Sorted by total, then receiving.
+ */
+export function matchupCountOptions(mine: Role, theirs: readonly Role[], scopeLength: number, ownSequence: RoleSequence = 'PSC', oppSequence: RoleSequence = 'PSC'): Array<{ receive: number; serve: number }> {
+  const found = new Map<string, { receive: number; serve: number }>();
+  for (const aServesFirst of [true, false]) for (const ra0 of ROTATION_INDEXES) for (const rb0 of ROTATION_INDEXES) {
+    const seen = { serve: 0, receive: 0 };
+    for (const p of phasesOf(ra0, rb0, aServesFirst).slice(0, scopeLength)) {
+      if (netPairs(p.A.setterPosition, p.B.setterPosition, ownSequence, oppSequence).some((pair) => pair.a.role === mine && theirs.includes(pair.b.role))) seen[p.aServes ? 'serve' : 'receive'] += 1;
+    }
+    found.set(`${seen.receive}|${seen.serve}`, seen);
+  }
+  return [...found.values()].sort((x, y) => x.receive + x.serve - (y.receive + y.serve) || x.receive - y.receive);
+}
+
+/** The pairs of counts of a matchup request (see `matchupCountOptions`); null when it cannot be measured. */
+export function countOptionsOf(intent: MatchupIntent, ctx: TacticsContext, scopeLength: number): Array<{ receive: number; serve: number }> | null {
+  const mine = roleOf(ctx.own, intent.myPlayerId, 'ownLineupMissing');
+  if ('reason' in mine) return null;
+  const theirs: Role[] = [];
+  for (const id of intent.theirPlayerIds) { const r = roleOf(ctx.opp, id, 'oppLineupMissing'); if ('reason' in r) return null; theirs.push(r.role); }
+  return matchupCountOptions(mine.role, theirs, scopeLength, ctx.ownSequence, ctx.oppSequence);
+}
+
 /** The most times a matchup request can happen in one start (see `maxMatchupSeen`); null when it cannot be measured. */
 export function maxCountsOf(intent: MatchupIntent, ctx: TacticsContext, scopeLength: number): { serve: number; receive: number } | null {
   const mine = roleOf(ctx.own, intent.myPlayerId, 'ownLineupMissing');
@@ -172,7 +197,9 @@ export function measureIntent(intent: Intent, start: MatchupStart, phases: reado
   const share = weighted ? hit.reduce((a, i) => a + (w![i] ?? 0), 0) / scopeWeight : hit.length / scope.length;
   // 'always' (a want): the situation must hold in every phase of the scope, not only once.
   const always = intent.preference === 'want' && intent.coverage === 'always';
-  return { id, resolved: true, reason: null, holds: hit, scoped: scope.length, count: hit.length, met: intent.preference === 'want' ? (always ? hit.length === scope.length : hit.length > 0) : hit.length === 0, fraction: intent.preference === 'want' ? share : 1 - share, ...(weighted ? { weighted: true } : {}) };
+  // 'at least N times' (a want): N phases of the scope, never more than the scope has.
+  const need = always ? scope.length : Math.min(scope.length, Math.max(1, intent.atLeast ?? 1));
+  return { id, resolved: true, reason: null, holds: hit, scoped: scope.length, count: hit.length, met: intent.preference === 'want' ? hit.length >= need : hit.length === 0, fraction: intent.preference === 'want' ? (!always && need > 1 ? Math.min(1, share * scope.length / need) : share) : 1 - share, ...(weighted ? { weighted: true } : {}) };
 }
 
 export function evaluateStart(start: MatchupStart, intents: readonly Intent[], ctx: TacticsContext, weights: Weights = DEFAULT_WEIGHTS): StartEvaluation {

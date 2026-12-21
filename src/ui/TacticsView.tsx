@@ -12,19 +12,18 @@ import { useStatsWeighting } from './use-stats-weighting';
 import { RequestsEditor } from './RequestsEditor';
 import { useTactics, useTacticsEnv } from './tactics-state';
 import { useApp } from './app-state';
-import { REFERTO_VOLLEY_URL } from '../config';
 import { useNav } from './nav';
 import { sidesOf, useRoster } from './roster-state';
 import { CriteriaPanel } from './CriteriaPanel';
-import { TeamPicker } from './TeamPicker';
+import { ResetAll } from './ResetAll';
 import { describeIntent } from './tactics-text';
 import { explainLines } from './explain-lines';
 
 const POSITIONS: readonly CourtPos[] = [1, 2, 3, 4, 5, 6];
 type SortKey = 'score' | 'worst' | 'best' | 'met' | 'start';
 
-type TacticsTab = 'setup' | 'requests' | 'compare' | 'criteria' | 'detail';
-const TACTICS_TABS: TacticsTab[] = ['setup', 'requests', 'compare', 'criteria', 'detail'];
+type TacticsTab = 'compare' | 'criteria' | 'detail';
+const TACTICS_TABS: TacticsTab[] = ['compare', 'criteria', 'detail'];
 
 export function TacticsView() {
   const { t, settings, update } = useApp();
@@ -36,7 +35,8 @@ export function TacticsView() {
   const [firstServe, setFirstServe] = useState<Filter['firstServe']>('both');
   const [sort, setSort] = useState<{ key: SortKey; desc: boolean }>({ key: 'score', desc: true });
   const [chosen, setChosen] = useState<string | null>(null);
-  const [tab, setTab] = useState<TacticsTab>('setup');
+  const [tab, setTab] = useState<TacticsTab>('compare');
+  const [more, setMore] = useState(false);
   const { canWeigh, weighByVisits, phaseWeight } = useStatsWeighting(state.phaseWeighting);
 
   const { own, opp } = sidesOf(roster, null, 1);
@@ -80,58 +80,21 @@ export function TacticsView() {
 
   return (
     <div className="tactics-view">
-      <div role="tablist" aria-label={t('tacticsTabs')} className="subtabs">
-        {TACTICS_TABS.map((k) => (
-          <button key={k} type="button" role="tab" id={`tt-${k}`} aria-selected={tab === k} aria-controls="tt-panel" aria-pressed={tab === k}
-            disabled={k === 'detail' && !(selected && detail)} onClick={() => setTab(k)}>
-            {t(`tacticsTab.${k}`)}{k === 'requests' && state.intents.length ? ` (${state.intents.length})` : ''}
-          </button>
-        ))}
-      </div>
-      <div role="tabpanel" id="tt-panel" aria-labelledby={`tt-${tab}`}>
-      {tab === 'setup' && (
-      <section className="card">
-        <h2>{t('tacticsTitle')}</h2>
-        <p>{t('tacticsIntro')}</p>
-        <p data-tactics-no-choice="true">{t('tacticsNoChoice')}</p>
-        <ul className="tactics-choices">
-          <li>{t('tacticsChoiceRequests')}{state.intents.length ? ` (${state.intents.length})` : ''}</li>
-          <li>
-            <button type="button" data-tactics-performance="true" title={t('tacticsPerformanceNeeds')} aria-label={`${t('tacticsChoicePerformance')}: ${t('tacticsPerformanceNeeds')}`} onClick={() => goTo('stats')}>{t('tacticsChoicePerformance')}</button>
-          </li>
-        </ul>
+      <section className="card" data-tactics-summary="true">
+        <h2>{t('tacticsSummaryTitle')}</h2>
+        <p data-tactics-teams="true">{own.team && opp.team ? t('tacticsSummaryTeams', { own: own.team.name, opp: opp.team.name }) : t('tacticsSummaryNoTeams')}</p>
+        <p data-tactics-start="true">{t('tacticsSummaryStart', { own: setterPositionOfRotation(settings.wheel.ra0), opp: setterPositionOfRotation(settings.wheel.rb0), who: settings.wheel.aServesFirst ? t('firstOwn') : t('firstOpp') })}</p>
         <p className="muted">{canWeigh ? (weighByVisits ? t('phaseWeightedNote') : t('phaseEqualNote')) : t('tacticsNoStats')}</p>
-        {!canWeigh && (
-          <div className="muted" data-tactics-stats-hint="true">
-            <p>{t('tacticsStatsHint')}</p>
-            <p>
-              <a href={REFERTO_VOLLEY_URL} target="_blank" rel="noopener noreferrer">Referto Volley</a>{' '}
-              <button type="button" onClick={() => goTo('stats')}>{t('tacticsStatsImport')}</button>
-            </p>
-          </div>
-        )}
-        <TeamPicker />
         {(!own.lineup || !opp.lineup) && <p className="muted">{t('tacticsNeedLineup')}</p>}
-        <h3>{t('filtersTitle')}</h3>
-        <div className="controls">
-          <label>{t('oppStartLabel')}
-            <select value={oppStart} onChange={(e) => setOppStart(e.target.value === '' ? '' : (Number(e.target.value) as CourtPos))}>
-              <option value="">{t('oppUnknown')}</option>
-              {POSITIONS.map((p) => <option key={p} value={p}>{t('rotation', { n: p })}</option>)}
-            </select>
-          </label>
-          <label>{t('firstServeLabel')}
-            <select value={firstServe} onChange={(e) => setFirstServe(e.target.value as Filter['firstServe'])}>
-              <option value="both">{t('bothServes')}</option><option value="own">{t('firstOwn')}</option><option value="opp">{t('firstOpp')}</option>
-            </select>
-          </label>
+        <div className="buttons">
+          <button type="button" onClick={() => goTo('teams')} data-tactics-teams-change="true">{t('tacticsSummaryChangeTeams')}</button>
+          <button type="button" onClick={() => goTo('wheel')}>{t('openWheel')}</button>
+          <ResetAll />
         </div>
       </section>
-      )}
 
-      {tab === 'requests' && (
       <section className="card">
-        <h2>{t('tacticsTitle')}</h2>
+        <h2>{t('tacticsRequestsTitle')}</h2>
         <RequestsEditor extra={(
         <details>
           <summary>{t('weightsTitle')}</summary>
@@ -154,8 +117,36 @@ export function TacticsView() {
         </details>
         )} />
       </section>
-      )}
 
+      <div className="tactics-more">
+        <button type="button" className="link" aria-expanded={more} aria-controls="tactics-more-panel" onClick={() => setMore(!more)} data-tactics-more="true">{more ? t('tacticsMoreClose') : t('tacticsMore')}</button>
+      </div>
+      {more && (<div id="tactics-more-panel">
+      <section className="card">
+        <h3>{t('filtersTitle')}</h3>
+        <div className="controls">
+          <label>{t('oppStartLabel')}
+            <select value={oppStart} onChange={(e) => setOppStart(e.target.value === '' ? '' : (Number(e.target.value) as CourtPos))}>
+              <option value="">{t('oppUnknown')}</option>
+              {POSITIONS.map((p) => <option key={p} value={p}>{t('rotation', { n: p })}</option>)}
+            </select>
+          </label>
+          <label>{t('firstServeLabel')}
+            <select value={firstServe} onChange={(e) => setFirstServe(e.target.value as Filter['firstServe'])}>
+              <option value="both">{t('bothServes')}</option><option value="own">{t('firstOwn')}</option><option value="opp">{t('firstOpp')}</option>
+            </select>
+          </label>
+        </div>
+      </section>
+      <div role="tablist" aria-label={t('tacticsTabs')} className="subtabs">
+        {TACTICS_TABS.map((k) => (
+          <button key={k} type="button" role="tab" id={`tt-${k}`} aria-selected={tab === k} aria-controls="tt-panel" aria-pressed={tab === k}
+            disabled={k === 'detail' && !(selected && detail)} onClick={() => setTab(k)}>
+            {t(`tacticsTab.${k}`)}
+          </button>
+        ))}
+      </div>
+      <div role="tabpanel" id="tt-panel" aria-labelledby={`tt-${tab}`}>
       {tab === 'compare' && (<>
       <section className="card" aria-live="polite">
         <h2>{t('compatTitle')}</h2>
@@ -234,6 +225,7 @@ export function TacticsView() {
         </section>
       )}
       </div>
+      </div>)}
     </div>
   );
 }

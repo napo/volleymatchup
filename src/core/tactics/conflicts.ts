@@ -85,7 +85,7 @@ export function analyzeMatchups(intents: readonly Intent[], ctx: TacticsContext,
         shortfall[intent.id] = miss;
       } else {
         const hits = r.holds.length;
-        shortfall[intent.id] = (intent as Intent).kind === 'matchup' && intent.coverage === 'always' ? scope.length - hits : hits > 0 ? 0 : 1;
+        shortfall[intent.id] = (intent as Intent).kind === 'matchup' && intent.coverage === 'always' ? scope.length - hits : Math.max(0, Math.min(scope.length, intent.atLeast ?? 1) - hits);
       }
     });
     options.push({ start, seen, shortfall, total: Object.values(shortfall).reduce((x, y) => x + y, 0), allMet: Object.values(shortfall).every((m) => m === 0), mustBroken: list.filter((i) => i.mandatory && shortfall[i.id]! > 0).map((i) => i.id) });
@@ -100,7 +100,7 @@ export function analyzeMatchups(intents: readonly Intent[], ctx: TacticsContext,
 
   const exclusive: Array<[string, string]> = [];
   const covers: MatchupAnalysis['covers'] = [];
-  const rank = (i: Compared): number => (hasCounts(i) ? 3 : i.coverage === 'always' ? 2 : 1);
+  const rank = (i: Compared): number => (hasCounts(i) ? 3 : i.coverage === 'always' ? 2 : (i.atLeast ?? 1) > 1 ? 1.5 : 1);
   list.forEach((a, n) => list.forEach((b, m) => {
     if (m <= n) return;
     if (!together.get(key(a.id, b.id)) && !together.get(key(b.id, a.id))) exclusive.push([a.id, b.id]);
