@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { describe, expect, it } from 'vitest';
 import { phaseSequence } from '../clash/phases';
-import { phaseEdges, teamStatsFromData } from './profile';
+import { edgeTone, phaseEdges, teamStatsFromData } from './profile';
 import { sample } from './test-data';
 
 describe('phaseEdges', () => {
@@ -20,15 +20,25 @@ describe('phaseEdges', () => {
     const e = phaseEdges(A, B, start);
     const steps = phaseSequence(0, 0, true);
     steps.forEach((st, i) => {
-      if (st.aServes && st.rb === 0) expect(e[i]!.tone).toBe('advantage');
-      if (st.rb !== 0) expect(e[i]!.tone).not.toBe('advantage');
+      if (st.aServes && st.rb === 0) expect(['advantage', 'strongAdvantage']).toContain(e[i]!.tone);
+      if (st.rb !== 0) expect(['advantage', 'strongAdvantage']).not.toContain(e[i]!.tone);
     });
     const strong = teamStatsFromData(sample('C', 0.9, 0.4, 40));
-    expect(phaseEdges(A, strong, start).filter((_, i) => steps[i]!.aServes).every((x) => x.tone === 'disadvantage')).toBe(true);
+    expect(phaseEdges(A, strong, start).filter((_, i) => steps[i]!.aServes).every((x) => x.tone === 'disadvantage' || x.tone === 'strongDisadvantage')).toBe(true);
   });
 
   it('flags the phases with little data', () => {
     const A = teamStatsFromData(sample('A', 0.6, 0.4, 5));
     expect(phaseEdges(A, A, { ra0: 0, rb0: 3, aServesFirst: false }).every((x) => x.lowData && x.minRallies === 5)).toBe(true);
+  });
+
+  it('has five steps: strong only from 10 points and with enough data, even in the middle', () => {
+    expect(edgeTone(0.12, false)).toBe('strongAdvantage');
+    expect(edgeTone(0.12, true)).toBe('advantage');
+    expect(edgeTone(0.07, false)).toBe('advantage');
+    expect(edgeTone(0.02, false)).toBe('even');
+    expect(edgeTone(-0.07, false)).toBe('disadvantage');
+    expect(edgeTone(-0.15, false)).toBe('strongDisadvantage');
+    expect(edgeTone(-0.15, true)).toBe('disadvantage');
   });
 });

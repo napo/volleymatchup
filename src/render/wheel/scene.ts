@@ -12,6 +12,7 @@ import { PALETTES } from './palette';
 import type { PaletteName, WheelPalette } from './palette';
 import { phaseSequence } from '../../core/clash/phases';
 import type { MatchupStart } from '../../core/clash/phases';
+import { EDGE_SIGN, type EdgeTone } from '../../core/stats/profile';
 
 export const OUTER_RADIUS = 90;
 export const INNER_RADIUS = 57;
@@ -141,10 +142,9 @@ export interface WheelSceneOptions {
    * never alone, and `pct` (estimated share of rallies won by my team in that phase) when given. A phase with little data has a dashed
    * outline. Needs `phaseNumbers`.
    */
-  edges?: ReadonlyArray<{ tone: 'advantage' | 'even' | 'disadvantage'; lowData: boolean; pct?: number }>;
+  edges?: ReadonlyArray<{ tone: EdgeTone; lowData: boolean; pct?: number }>;
 }
 
-const EDGE_SIGN = { advantage: '+', even: '=', disadvantage: '-' } as const;
 
 export const WHEEL_SCENE_SIZE = { width: 190, height: 166 } as const;
 
@@ -189,7 +189,7 @@ function edgeTints(alignment: Alignment, cx: number, cy: number, palette: WheelP
     const a0 = slot * 30;
     const points: [number, number][] = [[cx, cy], polar(cx, cy, hexRadiusAt(a0, OUTER_RADIUS), a0), polar(cx, cy, hexRadiusAt(a0 + 30, OUTER_RADIUS), a0 + 30)];
     const colour = palette.edge[e.tone];
-    return { kind: 'poly', points, fill: colour, fillOpacity: e.tone === 'even' ? 0.1 : 0.3, stroke: colour, strokeWidth: 0.6, ...(e.lowData ? { dash: [2, 1.2] } : {}), attrs: { 'data-edge': e.tone, 'data-phase': index + 1, 'data-low-data': e.lowData ? 'true' : 'false' } };
+    return { kind: 'poly', points, fill: colour, fillOpacity: e.tone === 'even' ? 0.35 : 0.45, stroke: palette.edgeInk[e.tone], strokeWidth: 0.6, ...(e.lowData ? { dash: [2, 1.2] } : {}), attrs: { 'data-edge': e.tone, 'data-phase': index + 1, 'data-low-data': e.lowData ? 'true' : 'false' } };
   });
   return group('Data estimate', nodes);
 }
@@ -205,7 +205,7 @@ function phaseNumbers(alignment: Alignment, cx: number, cy: number, palette: Whe
       const dx = x - cx;
       const anchor: 'start' | 'middle' | 'end' = edge.pct === undefined ? 'middle' : dx > 25 ? 'start' : dx < -25 ? 'end' : 'middle';
       const shift = anchor === 'start' ? -2 : anchor === 'end' ? 2 : 0;
-      return { kind: 'text', x: round(x + shift), y: round(y + 1.2), text, size: size * 1.15, anchor, bold: true, fill: palette.edge[edge.tone], attrs: { 'data-phase': index + 1, 'data-edge-sign': edge.tone, ...(edge.pct !== undefined ? { 'data-edge-pct': edge.pct } : {}) } };
+      return { kind: 'text', x: round(x + shift), y: round(y + 1.2), text, size: size * 1.15, anchor, bold: true, fill: palette.edgeInk[edge.tone], attrs: { 'data-phase': index + 1, 'data-edge-sign': edge.tone, ...(edge.pct !== undefined ? { 'data-edge-pct': edge.pct } : {}) } };
     }
     const m = marks?.[index];
     const want = m?.want ?? 0;

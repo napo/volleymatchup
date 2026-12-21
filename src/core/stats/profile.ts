@@ -162,7 +162,20 @@ export { setWinProb };
 
 /** How far a phase must be from the reference of the match (in rally win share) to count as an advantage or a disadvantage. */
 export const EDGE_THRESHOLD = 0.05;
-export type EdgeTone = 'advantage' | 'even' | 'disadvantage';
+/** From here on it is a strong advantage or disadvantage: only with enough data (a phase with little data stops at + or -). */
+export const EDGE_STRONG = 0.1;
+/** Five steps, best first: an odd number keeps "even" in the middle. */
+export const EDGE_TONES = ['strongAdvantage', 'advantage', 'even', 'disadvantage', 'strongDisadvantage'] as const;
+export type EdgeTone = (typeof EDGE_TONES)[number];
+/** The sign that always goes with the colour of a step. */
+export const EDGE_SIGN: Record<EdgeTone, string> = { strongAdvantage: '++', advantage: '+', even: '=', disadvantage: '-', strongDisadvantage: '--' };
+
+/** The step of a difference from the reference of the match. */
+export function edgeTone(d: number, lowData: boolean, threshold = EDGE_THRESHOLD, strong = EDGE_STRONG): EdgeTone {
+  if (d >= threshold) return d >= strong && !lowData ? 'strongAdvantage' : 'advantage';
+  if (d <= -threshold) return d <= -strong && !lowData ? 'strongDisadvantage' : 'disadvantage';
+  return 'even';
+}
 
 /** One of the 12 phases of a start read from the data: an estimate under the model, not an observed rate. */
 export interface PhaseEdge {
@@ -176,7 +189,7 @@ export interface PhaseEdge {
   lowData: boolean;
 }
 
-/** The 12 phases of a start (index 0..11 as in phaseSequence), each marked as an advantage, even or a disadvantage for A. */
+/** The 12 phases of a start (index 0..11 as in phaseSequence), each on the five steps from strong advantage to strong disadvantage for A. */
 export function phaseEdges(A: TeamStats, B: TeamStats, start: { ra0: RotationIndex; rb0: RotationIndex; aServesFirst: boolean }, threshold = EDGE_THRESHOLD): PhaseEdge[] {
   const m = referenceCpOf(A, B);
   const ea = engineTeamOf(A), eb = engineTeamOf(B);
@@ -186,6 +199,7 @@ export function phaseEdges(A: TeamStats, B: TeamStats, start: { ra0: RotationInd
     const d = pA - reference;
     const a = A.rotations[st.ra]!, b = B.rotations[st.rb]!;
     const minRallies = Math.min(st.aServes ? a.bp.rallies : a.cp.rallies, st.aServes ? b.cp.rallies : b.bp.rallies);
-    return { pA, reference, tone: d >= threshold ? 'advantage' : d <= -threshold ? 'disadvantage' : 'even', minRallies, lowData: reliabilityOf(minRallies) === 'low' };
+    const lowData = reliabilityOf(minRallies) === 'low';
+    return { pA, reference, tone: edgeTone(d, lowData, threshold), minRallies, lowData };
   });
 }

@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { useMemo, useRef, useState } from 'react';
 import type { MatchupStart } from '../core/clash/phases';
-import { estimateStarts } from '../core/stats/profile';
+import { estimateStarts, type EdgeTone } from '../core/stats/profile';
 import { teamCard } from '../core/stats/team-card';
 import { rotationIndexFromSetterPosition, setterPositionOfRotation } from '../core/rotation/types';
 import type { CourtPos, RotationIndex } from '../core/rotation/types';
@@ -68,7 +68,7 @@ export function StatsAdvisor({ onApply, onBack }: Props) {
     structureLabel: (s) => t(s === 'ATT2' ? 'att2' : 'att3'), kindLabel: sliceKindLabel(t),
     title: t('synthWheelTitle'), description: t('synthWheelDescription'),
   }), { physicalSize: false }) : ''), [start, edges, settings.palette, t]);
-  const count = (tone: 'advantage' | 'even' | 'disadvantage'): number => edges?.filter((e) => e.tone === tone).length ?? 0;
+  const count = (tone: EdgeTone): number => edges?.filter((e) => e.tone === tone).length ?? 0;
 
   if (step === 'data') {
     return (
@@ -135,7 +135,7 @@ export function StatsAdvisor({ onApply, onBack }: Props) {
               {t('synthShown', { own: ownName, rot: t('rotation', { n: setterPositionOfRotation(view.ra0) }), pct: view.setWin > 0.99 ? '>99' : Math.round(view.setWin * 100), best: t('rotation', { n: setterPositionOfRotation(best.ra0) }), bestPct: best.setWin > 0.99 ? '>99' : Math.round(best.setWin * 100) })}
             </p>
           )}
-          <p className="synth-legend" data-synth-counts="true">{t('synthCounts', { adv: count('advantage'), even: count('even'), dis: count('disadvantage') })}</p>
+          <p className="synth-legend" data-synth-counts="true">{t('synthCounts', { sadv: count('strongAdvantage'), adv: count('advantage'), even: count('even'), dis: count('disadvantage'), sdis: count('strongDisadvantage') })}</p>
           <HowToRead text={t('synthLegend', { opp: oppName })} />
         </>
       )}

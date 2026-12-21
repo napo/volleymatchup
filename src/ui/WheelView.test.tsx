@@ -329,7 +329,7 @@ describe('tactics advisor, statistical analysis', () => {
     expect(document.querySelector('[data-synth-best]')).toBeTruthy();
     expect(document.querySelectorAll('.synth-wheel [data-edge]').length).toBe(12);
     expect(document.querySelectorAll('.synth-wheel [data-edge-sign]').length).toBe(12);
-    expect(document.querySelector('[data-synth-counts]')!.textContent).toMatch(/vantaggio \(\+\): \d+/);
+    expect(document.querySelector('[data-synth-counts]')!.textContent).toMatch(/vantaggio \(\+\) \d+/);
     fireEvent.click(document.querySelector('[data-synth-opp="4"]')!);
     expect(document.querySelector('[data-synth-opp="4"]')!.getAttribute('aria-pressed')).toBe('true');
     fireEvent.click(synthSwitch());

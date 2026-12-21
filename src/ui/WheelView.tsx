@@ -24,6 +24,7 @@ import { useTactics, useTacticsEnv } from './tactics-state';
 import { HowToRead } from './HowToRead';
 import { Switch } from './Switch';
 import { useDataEdges, wheelEdges } from './use-data-edges';
+import { EDGE_SIGN } from '../core/stats/profile';
 import { useWheelDrag } from './use-wheel-drag';
 
 const DEFAULT_START: MatchupStart = { ra0: 0, rb0: 0, aServesFirst: true };
@@ -207,7 +208,7 @@ export function WheelView() {
             <p>{kindText}</p>
             {edge && (
               <p data-phase-edge={edge.tone}>
-                {t('wheelEdgePhase', { sign: edge.tone === 'advantage' ? '+' : edge.tone === 'disadvantage' ? '-' : '=', tone: t(`wheelEdgeTone.${edge.tone}`), own: data.ownName, opp: data.oppName, a: Math.round(edge.pA * 100), b: 100 - Math.round(edge.pA * 100) })}
+                {t('wheelEdgePhase', { sign: EDGE_SIGN[edge.tone], tone: t(`wheelEdgeTone.${edge.tone}`), own: data.ownName, opp: data.oppName, a: Math.round(edge.pA * 100), b: 100 - Math.round(edge.pA * 100) })}
                 {edge.lowData && <> {t('wheelEdgeLow', { n: edge.minRallies })}</>}
               </p>
             )}
