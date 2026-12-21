@@ -4,75 +4,130 @@ import { Fragment, useState } from 'react';
 import type { MatchRecord } from '../core/stats/archive';
 import { teamCard } from '../core/stats/team-card';
 import type { Team } from '../core/team/team';
-import type { StatsByTeam } from '../storage/stats';
+import type { StatsEntry } from '../storage/stats';
 import { useApp } from './app-state';
 import { TeamCardView } from './TeamCardView';
+import { SortHeader, TableFilter, TablePager, useTableView } from './table-view';
 
-/** The championships of the matches of a team, as written in the files: most matches first. */
-export function championshipsOf(records: readonly MatchRecord[]): string {
-  const count = new Map<string, number>();
-  for (const r of records) { const c = r.championship?.trim(); if (c) count.set(c, (count.get(c) ?? 0) + 1); }
-  return [...count.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).map(([c]) => c).join(', ');
-}
+export interface TeamPick { ownTeamId?: string; oppTeamId?: string; ownChampionships?: string[]; oppChampionships?: string[] }
 
 interface Props {
   teams: readonly Team[];
-  stats: StatsByTeam;
-  recordsOf: (teamId: string) => MatchRecord[];
+  /** Every championship a team has matches in ('' = not written in the file). */
+  championships: (teamId: string) => string[];
+  /** The records and the summed counts of a team in the championships given, over the chosen period. */
+  recordsFor: (teamId: string, championships: readonly string[] | undefined) => MatchRecord[];
+  statsFor: (teamId: string, championships: readonly string[] | undefined) => StatsEntry | null;
   ownId?: string;
   oppId?: string;
-  /** Without it the table only lists the teams and their cards (the Statistics screen): no columns to pick my team and the opponent. */
-  onPick?: (pick: { ownTeamId?: string; oppTeamId?: string }) => void;
+  /** The championships chosen for each team; undefined: the one with the most matches. */
+  ownChampionships?: readonly string[];
+  oppChampionships?: readonly string[];
+  /** Without it the table only lists the teams and their cards (the Data screen): no columns to pick my team and the opponent. */
+  onPick?: (pick: TeamPick) => void;
   caption?: string;
 }
 
+/** One row: a team in one championship. */
+interface Row { team: Team; championship: string; key: string; entry: StatsEntry }
+
 /**
- * The teams with loaded data, one row each: which one is "my team" (the one whose starting line-up the coach decides) and which one
- * is the opponent. One team per column, and never the same team in both: picking a team in one column takes it out of the other.
- * The arrow of a row opens the card of the team, from the same matches the analysis uses.
+ * The teams with loaded data, one row per team and championship: a club often has the same name in more championships with different
+ * squads, so the coach says which ones to use. "My team" (the one whose starting line-up the coach decides) and the opponent: one team
+ * per column, never the same team in both; in a column more rows of the same team can be ticked, and their matches are used together.
+ * The arrow of a row opens the card of that team in that championship.
  */
-export function TeamDataTable({ teams, stats, recordsOf, ownId = '', oppId = '', onPick, caption }: Props) {
+export function TeamDataTable(props: Props) {
+  const rows: Row[] = [];
+  for (const team of props.teams) {
+    for (const championship of props.championships(team.id)) {
+      const entry = props.statsFor(team.id, [championship]);
+      if (entry) rows.push({ team, championship, key: `${team.id}|${championship}`, entry });
+    }
+  }
+  if (rows.length === 0) return null;
+  return <TeamTable {...props} rows={rows} />;
+}
+
+function TeamTable({ rows, championships, recordsFor, ownId = '', oppId = '', ownChampionships, oppChampionships, onPick, caption }: Props & { rows: Row[] }) {
   const { t } = useApp();
   const [open, setOpen] = useState<string | null>(null);
-  const rows = teams.filter((x) => stats[x.id]).sort((a, b) => a.name.localeCompare(b.name));
-  if (rows.length === 0) return null;
+  const champText = (c: string) => c || t('teamDataNoChamp');
+  const view = useTableView(rows, [
+    { key: 'name', sort: (r) => `${r.team.name}\u0000${r.championship}` },
+    { key: 'championship', sort: (r) => r.championship || '\ufffe' },
+    { key: 'matches', sort: (r) => r.entry.matches },
+  ], (r) => `${r.team.name} ${champText(r.championship)}`, { key: 'name', dir: 'asc' });
   const pickable = onPick !== undefined;
-  const pickOwn = (id: string): void => onPick?.({ ownTeamId: id, ...(oppId === id ? { oppTeamId: '' } : {}) });
-  const pickOpp = (id: string): void => onPick?.({ oppTeamId: id, ...(ownId === id ? { ownTeamId: '' } : {}) });
+  // nothing chosen yet for a team: its championship with the most matches (never a sum the coach did not ask for)
+  const chosen = (id: string, champs: readonly string[] | undefined): readonly string[] => champs ?? championships(id).slice(0, 1);
+  const isPicked = (r: Row, id: string, champs: readonly string[] | undefined) => r.team.id === id && chosen(id, champs).includes(r.championship);
+  /** A tick on a row: another team takes the column with that championship; the same team adds or removes the championship. */
+  const toggle = (r: Row, id: string, champs: readonly string[] | undefined): { id: string; champs: string[] } => {
+    if (r.team.id !== id) return { id: r.team.id, champs: [r.championship] };
+    const now = chosen(id, champs);
+    const next = now.includes(r.championship) ? now.filter((c) => c !== r.championship) : [...now, r.championship];
+    return next.length === 0 ? { id: '', champs: [] } : { id, champs: next };
+  };
+  const pickOwn = (r: Row): void => { const n = toggle(r, ownId, ownChampionships); onPick?.({ ownTeamId: n.id, ownChampionships: n.champs, ...(n.id && oppId === n.id ? { oppTeamId: '' } : {}) }); };
+  const pickOpp = (r: Row): void => { const n = toggle(r, oppId, oppChampionships); onPick?.({ oppTeamId: n.id, oppChampionships: n.champs, ...(n.id && ownId === n.id ? { ownTeamId: '' } : {}) }); };
+  const label = (id: string, champs: readonly string[] | undefined) => {
+    const name = rows.find((x) => x.team.id === id)?.team.name;
+    return name ? `${name} (${chosen(id, champs).map(champText).join(', ')})` : undefined;
+  };
   return (
-    <table className="team-data" data-team-data-table="true">
-      <caption>{caption ?? t('teamDataCaption')}</caption>
-      <thead>
-        <tr><th scope="col">{t('teamDataCard')}</th><th scope="col">{t('teamDataTeam')}</th><th scope="col">{t('teamDataChampionship')}</th><th scope="col">{t('teamDataMatches')}</th>{pickable && <><th scope="col">{t('lineupOwn')}</th><th scope="col">{t('lineupOpponent')}</th></>}</tr>
-      </thead>
-      <tbody>
-        {rows.map((x) => {
-          const e = stats[x.id]!;
-          const isOpen = open === x.id;
-          const cardId = `team-card-${x.id}`;
-          return (
-            <Fragment key={x.id}>
-            <tr data-team-row={x.id} className={x.id === ownId ? 'is-own' : x.id === oppId ? 'is-opp' : ''}>
-              <td>
-                <button type="button" className="team-card-toggle" aria-expanded={isOpen} aria-controls={isOpen ? cardId : undefined} aria-label={t(isOpen ? 'teamCardClose' : 'teamCardOpen', { name: x.name })} onClick={() => setOpen(isOpen ? null : x.id)} data-team-card-open={x.id}>
-                  <span aria-hidden="true">{isOpen ? '▾' : '▸'}</span>
-                </button>
-              </td>
-              <th scope="row">{x.name}</th>
-              <td data-team-championship={x.id}>{championshipsOf(recordsOf(x.id)) || '-'}</td>
-              <td>{t('teamDataMatchCount', { n: e.matches, seq: e.withSequence })}</td>
-              {pickable && <><td><input type="radio" name="team-data-own" checked={x.id === ownId} onChange={() => pickOwn(x.id)} aria-label={`${t('lineupOwn')}: ${x.name}`} data-team-own={x.id} /></td>
-              <td><input type="radio" name="team-data-opp" checked={x.id === oppId} onChange={() => pickOpp(x.id)} aria-label={`${t('lineupOpponent')}: ${x.name}`} data-team-opp={x.id} /></td></>}
+    <div className="team-data-wrap">
+      {/* the teams picked stay in view even when the filter or the page hides their rows */}
+      {pickable && (label(ownId, ownChampionships) || label(oppId, oppChampionships)) && (
+        <p className="team-data-picked" data-team-data-picked="true">{t('teamDataPicked', { own: label(ownId, ownChampionships) ?? '-', opp: label(oppId, oppChampionships) ?? '-' })}</p>
+      )}
+      {pickable && <p className="muted team-data-hint">{t('teamDataHint')}</p>}
+      <TableFilter view={view} label={t('teamDataFilter')} />
+      <div className="table-wrap">
+        <table className="team-data" data-team-data-table="true">
+          <caption>{caption ?? t('teamDataCaption')}</caption>
+          <thead>
+            <tr>
+              <th scope="col">{t('teamDataCard')}</th>
+              <SortHeader view={view} column="name">{t('teamDataTeam')}</SortHeader>
+              <SortHeader view={view} column="championship">{t('teamDataChampionship')}</SortHeader>
+              <SortHeader view={view} column="matches">{t('teamDataMatches')}</SortHeader>
+              {pickable && <><th scope="col">{t('lineupOwn')}</th><th scope="col">{t('lineupOpponent')}</th></>}
             </tr>
-            {isOpen && (
-              <tr className="team-card-row">
-                <td colSpan={pickable ? 6 : 4}><TeamCardView id={cardId} team={x} card={teamCard(recordsOf(x.id))} /></td>
-              </tr>
-            )}
-            </Fragment>
-          );
-        })}
-      </tbody>
-    </table>
+          </thead>
+          <tbody>
+            {view.rows.map((r) => {
+              const isOpen = open === r.key;
+              const cardId = `team-card-${r.key.replace(/[^a-zA-Z0-9_-]/g, '_')}`;
+              const own = isPicked(r, ownId, ownChampionships);
+              const opp = isPicked(r, oppId, oppChampionships);
+              const name = `${r.team.name} (${champText(r.championship)})`;
+              return (
+                <Fragment key={r.key}>
+                <tr data-team-row={r.team.id} data-team-championship-row={r.championship} className={own ? 'is-own' : opp ? 'is-opp' : ''}>
+                  <td>
+                    <button type="button" className="team-card-toggle" aria-expanded={isOpen} aria-controls={isOpen ? cardId : undefined} aria-label={t(isOpen ? 'teamCardClose' : 'teamCardOpen', { name })} onClick={() => setOpen(isOpen ? null : r.key)} data-team-card-open={r.team.id}>
+                      <span aria-hidden="true">{isOpen ? '▾' : '▸'}</span>
+                    </button>
+                  </td>
+                  <th scope="row">{r.team.name}</th>
+                  <td data-team-championship={r.team.id}>{champText(r.championship)}</td>
+                  <td>{r.entry.withSequence > 0 ? t('teamDataMatchCount', { n: r.entry.matches, seq: r.entry.withSequence }) : r.entry.matches}</td>
+                  {pickable && <><td><input type="checkbox" checked={own} onChange={() => pickOwn(r)} aria-label={`${t('lineupOwn')}: ${name}`} data-team-own={r.team.id} /></td>
+                  <td><input type="checkbox" checked={opp} onChange={() => pickOpp(r)} aria-label={`${t('lineupOpponent')}: ${name}`} data-team-opp={r.team.id} /></td></>}
+                </tr>
+                {isOpen && (
+                  <tr className="team-card-row">
+                    <td colSpan={pickable ? 6 : 4}><TeamCardView id={cardId} team={r.team} card={teamCard(recordsFor(r.team.id, [r.championship]))} /></td>
+                  </tr>
+                )}
+                </Fragment>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+      <TablePager view={view} />
+    </div>
   );
 }

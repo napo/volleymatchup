@@ -9,7 +9,10 @@ import type { SideModel } from './court-model';
 import { deleteLineup, deleteScheme, deleteTeam, listLineups, listSchemes, listTeams, saveLineup, saveScheme, saveTeam } from '../storage/roster';
 
 /** Teams and lineups chosen for the match: shared by the court of the wheel and the Lineups section. */
-export interface MatchPick { ownTeamId: string; ownLineupId: string; oppTeamId: string; oppLineupId: string }
+/** The two teams of the match. `ownChampionships` / `oppChampionships`: the championships whose matches the data analysis reads, as
+ *  written in the files ('' = not written), chosen by the coach (a club can play in more championships with different squads); undefined
+ *  while nothing was chosen. */
+export interface MatchPick { ownTeamId: string; ownLineupId: string; oppTeamId: string; oppLineupId: string; ownChampionships?: readonly string[]; oppChampionships?: readonly string[] }
 
 interface RosterState {
   pick: MatchPick;
@@ -40,8 +43,11 @@ export function RosterProvider({ children }: { children: ReactNode }) {
   // A team never plays itself: the side just set wins, the other side is emptied.
   const setPick = useCallback((patch: Partial<MatchPick>) => setPickState((c) => {
     const n = { ...c, ...patch };
+    // another team: its championship is chosen again (all of them until the coach says)
+    if (patch.ownTeamId !== undefined && patch.ownTeamId !== c.ownTeamId && !('ownChampionships' in patch)) delete n.ownChampionships;
+    if (patch.oppTeamId !== undefined && patch.oppTeamId !== c.oppTeamId && !('oppChampionships' in patch)) delete n.oppChampionships;
     if (n.ownTeamId && n.ownTeamId === n.oppTeamId) {
-      if (patch.ownTeamId !== undefined) { n.oppTeamId = ''; n.oppLineupId = ''; } else { n.ownTeamId = ''; n.ownLineupId = ''; }
+      if (patch.ownTeamId !== undefined) { n.oppTeamId = ''; n.oppLineupId = ''; delete n.oppChampionships; } else { n.ownTeamId = ''; n.ownLineupId = ''; delete n.ownChampionships; }
     }
     return n;
   }), []);

@@ -16,6 +16,7 @@ import { loadKnownSetters, saveKnownSetters } from '../storage/setters';
 import { addMatch, deleteMatch, listMatches, loadAliases, makeRecord, matchName, teamOfName } from '../storage/matches';
 import type { Translate } from '../i18n/messages';
 import { useApp } from './app-state';
+import { HowToRead } from './HowToRead';
 import { useRoster } from './roster-state';
 
 const MAX_BYTES = 120 * 1024 * 1024;
@@ -94,6 +95,7 @@ function zrvMatchFile(m: ZrvMatch): SideFile {
     date: m.date,
     championship: m.championship,
     read: (side) => { const d = data[side]; if (typeof d === 'string') throw new ZrvError(d); return d; },
+    sequence: (side) => m.sequence[side === 'home' ? 'own' : 'other'],
     players: () => [],
   };
 }
@@ -201,9 +203,11 @@ export function StatsFileImport({ onImported }: Props) {
       if (outcome === 'saved' || outcome === 'replaced') saved += 1;
     }
     // the teams of the first file fill the empty places of the match
-    const patch: { ownTeamId?: string; oppTeamId?: string } = {};
-    if (!places.own && ids[0]) { patch.ownTeamId = ids[0]; places.own = ids[0]; }
-    if (!places.opp && ids[1] && ids[1] !== places.own) { patch.oppTeamId = ids[1]; places.opp = ids[1]; }
+    // with the championship of the file: a club in more championships is never summed by default
+    const champ = job.file.championship?.trim() ?? '';
+    const patch: { ownTeamId?: string; oppTeamId?: string; ownChampionships?: string[]; oppChampionships?: string[] } = {};
+    if (!places.own && ids[0]) { patch.ownTeamId = ids[0]; patch.ownChampionships = [champ]; places.own = ids[0]; }
+    if (!places.opp && ids[1] && ids[1] !== places.own) { patch.oppTeamId = ids[1]; patch.oppChampionships = [champ]; places.opp = ids[1]; }
     if (patch.ownTeamId || patch.oppTeamId) roster.setPick(patch);
     setLines((cur) => [...cur, { id: job.id, ok: true, text: saved > 0 ? t('advisorImportDone', { name: job.label, names: reads.map((r) => r.data.team.name).join(', ') }) : kept > 0 ? t('advisorImportKeptOther', { name: job.label }) : t('advisorImportAlready', { name: job.label }) }]);
     return null;
@@ -304,12 +308,16 @@ export function StatsFileImport({ onImported }: Props) {
 
   return (
     <div className="stats-import" data-advisor-stats-load="true">
-      <p className="muted">{t('advisorStatsLoad')}</p>
-      <p className="muted" data-advisor-referto-note="true">{t('advisorRefertoNote')} <a href={REFERTO_VOLLEY_URL} target="_blank" rel="noopener noreferrer">refertogara.volleyserve.it</a></p>
-      <label className={`file${busy ? ' is-busy' : ''}`}>
-        <span>{t('advisorImportButton')}</span>
-        <input type="file" multiple accept={ACCEPT} disabled={busy} onChange={(e) => { const fs = [...(e.target.files ?? [])]; e.target.value = ''; if (fs.length) void open(fs); }} data-advisor-stats-import="true" />
-      </label>
+      <div className="import-row">
+        <label className={`file${busy ? ' is-busy' : ''}`}>
+          <span>{t('advisorImportButton')}</span>
+          <input type="file" multiple accept={ACCEPT} disabled={busy} onChange={(e) => { const fs = [...(e.target.files ?? [])]; e.target.value = ''; if (fs.length) void open(fs); }} data-advisor-stats-import="true" />
+        </label>
+        <HowToRead label={t('advisorImportWhat')}>
+          <p>{t('advisorStatsLoad')}</p>
+          <p data-advisor-referto-note="true">{t('advisorRefertoNote')} <a href={REFERTO_VOLLEY_URL} target="_blank" rel="noopener noreferrer">refertogara.volleyserve.it</a></p>
+        </HowToRead>
+      </div>
       {busy && (
         <div className="import-progress" role="status" aria-live="polite" data-import-progress={progress?.step ?? 'busy'}>
           <span className="spinner" aria-hidden="true" />
@@ -370,7 +378,11 @@ export function StatsFileImport({ onImported }: Props) {
       )}
       {lines.length > 0 && (
         <div className="import-log-box" data-import-log="true">
-          <p className="import-log-summary">{t('advisorImportSummary', { ok: lines.filter((l) => l.ok).length, ko: lines.filter((l) => !l.ok).length })}</p>
+          <div className="import-log-head">
+            <p className="import-log-summary">{t('advisorImportSummary', { ok: lines.filter((l) => l.ok).length, ko: lines.filter((l) => !l.ok).length })}</p>
+            {/* once read, the coach can put the result away: the matches stay in the archive */}
+            {!busy && <button type="button" onClick={() => setLines([])} aria-label={t('advisorImportLogClose')} title={t('advisorImportLogClose')} data-import-log-close="true">{'✕'}</button>}
+          </div>
           {/* a window of fixed height, newest first: a large archive gives one line per match and must not stretch the page */}
           <ul className="import-log" aria-live="polite" tabIndex={0} aria-label={t('advisorImportLog')}>
             {[...lines].reverse().map((l) => <li key={l.id} role={l.ok ? undefined : 'alert'} className={l.ok ? undefined : 'is-error'} data-advisor-import-done={l.ok ? 'true' : undefined}>{l.ok ? '✓ ' : '✗ '}{l.text}</li>)}

@@ -24,7 +24,7 @@ export interface MatchRecord {
   playedOn: string | null;
   importedAt: string;
   data: MatchupRotationsData;
-  /** Set starts, service turns and serves in a row, when the file had the rallies one by one (not the .zrv archives). */
+  /** Set starts, service turns and serves in a row, when the file had the rallies one by one (every format but the typed counts and the JSON). */
   sequence?: MatchSequence;
 }
 
@@ -63,6 +63,21 @@ export const isSameMatch = (a: MatchRecord, b: MatchRecord): boolean => {
   const fa = fingerprint(a);
   return fa !== null && fa === fingerprint(b);
 };
+
+/** The championship of a match as a key: the name as written, '' when the file did not say. */
+export const championshipOf = (r: Pick<MatchRecord, 'championship'>): string => r.championship?.trim() ?? '';
+/** The matches of the championships chosen by the coach ('' = not written in the file). Nothing chosen: the championship with the
+ *  most matches only, never a sum of championships the coach did not choose. */
+export function inChampionships(records: readonly MatchRecord[], championships: readonly string[] | undefined): MatchRecord[] {
+  const chosen = championships ?? championshipsOfTeam(records).slice(0, 1);
+  return records.filter((r) => chosen.includes(championshipOf(r)));
+}
+/** The championships of the matches of a team, the ones with more matches first. */
+export function championshipsOfTeam(records: readonly MatchRecord[]): string[] {
+  const count = new Map<string, number>();
+  for (const r of records) count.set(championshipOf(r), (count.get(championshipOf(r)) ?? 0) + 1);
+  return [...count.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).map(([c]) => c);
+}
 
 /** Which reading of a match to keep when the same match comes from more files: a scout (Data Volley, Tiebreak) sees every rally
  *  with who served and who scored, the Referto Volley archive rebuilds them, the scoresheet PDF is read here. Lower is better. */

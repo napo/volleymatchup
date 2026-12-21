@@ -203,3 +203,24 @@ export function phaseEdges(A: TeamStats, B: TeamStats, start: { ra0: RotationInd
     return { pA, reference, tone: edgeTone(d, lowData, threshold), minRallies, lowData };
   });
 }
+
+/** How a rotation did in one situation, as observed in the matches loaded: its rate against the team average over all rotations. */
+export interface RotationReading {
+  /** Observed share of rallies won, null with no rallies. */
+  rate: number | null;
+  rallies: number;
+  average: number | null;
+  /** good / poor when the rate is at least EDGE_THRESHOLD above / below the team average, null with no rallies. */
+  level: 'good' | 'average' | 'poor' | null;
+  lowData: boolean;
+}
+
+/** The observed side-out (receiving) or break (serving) of a team in one rotation: the reasons behind the estimate of a phase. */
+export function rotationReading(team: TeamStats, rotation: RotationIndex, serving: boolean): RotationReading {
+  const r = team.rotations[rotation]!;
+  const count = serving ? r.bp : r.cp;
+  const rate = serving ? r.rawBp : r.rawCp;
+  const average = serving ? team.averageBp : team.averageCp;
+  const level = rate === null ? null : average === null ? 'average' : rate - average >= EDGE_THRESHOLD ? 'good' : average - rate >= EDGE_THRESHOLD ? 'poor' : 'average';
+  return { rate, rallies: count.rallies, average, level, lowData: reliabilityOf(count.rallies) === 'low' };
+}

@@ -6,6 +6,7 @@ import { useState } from 'react';
 import { latestMatches, normName, recordsOfTeam, suggestTeam, type MatchRecord } from '../core/stats/archive';
 import type { Aliases } from '../storage/matches';
 import { useApp } from './app-state';
+import { SortHeader, TableFilter, TablePager, useTableView } from './table-view';
 
 const pct = (won: number, rallies: number): string => (rallies === 0 ? '-' : `${Math.round((won / rallies) * 100)}%`);
 
@@ -16,11 +17,13 @@ interface Props {
   /** Teams whose trend is shown (the two picked in the team picker). */
   focus: readonly string[];
   onDelete: (id: string) => void;
+  /** Deletes more matches at once (the names left without matches lose their match with a team). */
+  onDeleteMany: (ids: readonly string[]) => void;
   onMatch: (name: string, teamId: string) => void;
   onUnmatch: (name: string) => void;
 }
 
-export function StatsArchive({ records, aliases, teams, focus, onDelete, onMatch, onUnmatch }: Props) {
+export function StatsArchive({ records, aliases, teams, focus, onDelete, onDeleteMany, onMatch, onUnmatch }: Props) {
   const { t } = useApp();
   const [picked, setPicked] = useState<Record<string, string>>({});
   // Matches flagged for deletion, and the second step that asks to confirm (nothing is deleted with one tap).
@@ -28,11 +31,20 @@ export function StatsArchive({ records, aliases, teams, focus, onDelete, onMatch
   const [confirming, setConfirming] = useState(false);
   const teamName = (id: string | null): string | null => (id ? teams.find((x) => x.id === id)?.name ?? null : null);
   const ordered = latestMatches(records, null);
+  const view = useTableView(ordered, [
+    { key: 'date', sort: (r) => r.playedOn ?? '' },
+    { key: 'team', sort: (r) => r.teamName },
+    { key: 'opponent', sort: (r) => r.opponentName ?? '' },
+    { key: 'championship', sort: (r) => r.championship ?? '' },
+    { key: 'source', sort: (r) => r.source },
+    { key: 'rallies', sort: (r) => r.data.sample.rallies },
+  ], (r) => `${r.playedOn ?? ''} ${r.teamName} ${r.opponentName ?? ''} ${r.championship ?? ''} ${t(`st.src.${r.source}`)} ${teamName(r.teamId) ?? ''}`, { key: 'date', dir: 'desc' });
   const chosen = ordered.filter((r) => flagged.has(r.id));
-  const allFlagged = ordered.length > 0 && chosen.length === ordered.length;
+  // "all" is every match the filter keeps, on every page: filter by a championship or a team, then delete only those
+  const allFlagged = view.all.length > 0 && view.all.every((r) => flagged.has(r.id));
   const flag = (id: string) => { setConfirming(false); setFlagged((cur) => { const n = new Set(cur); if (n.has(id)) n.delete(id); else n.add(id); return n; }); };
-  const flagAll = () => { setConfirming(false); setFlagged(allFlagged ? new Set() : new Set(ordered.map((r) => r.id))); };
-  const deleteChosen = () => { for (const r of chosen) onDelete(r.id); setFlagged(new Set()); setConfirming(false); };
+  const flagAll = () => { setConfirming(false); setFlagged((cur) => { const n = new Set(cur); for (const r of view.all) { if (allFlagged) n.delete(r.id); else n.add(r.id); } return n; }); };
+  const deleteChosen = () => { onDeleteMany(chosen.map((r) => r.id)); setFlagged(new Set()); setConfirming(false); };
   const dateOf = (r: MatchRecord): string => r.playedOn ?? t('st.arch.unknownDate');
 
   const waiting = new Map<string, string>();
@@ -81,15 +93,22 @@ export function StatsArchive({ records, aliases, teams, focus, onDelete, onMatch
         <h2>{t('st.arch.title')}</h2>
         <p className="muted">{t('st.arch.help')}</p>
         {ordered.length === 0 ? <p>{t('st.arch.empty')}</p> : (
+          <>
+          <TableFilter view={view} label={t('st.arch.filter')} />
           <div className="table-wrap">
             <table className="starts">
               <thead><tr>
                 <th scope="col"><input type="checkbox" checked={allFlagged} onChange={flagAll} aria-label={t('st.arch.selectAll')} data-arch-select-all="true" /></th>
-                <th scope="col">{t('st.arch.date')}</th><th scope="col">{t('st.arch.nameInFile')}</th><th scope="col">{t('st.arch.opponent')}</th><th scope="col">{t('teamDataChampionship')}</th>
-                <th scope="col">{t('st.arch.source')}</th><th scope="col">{t('st.arch.rallies')}</th><th scope="col">{t('st.arch.team')}</th><th scope="col" />
+                <SortHeader view={view} column="date">{t('st.arch.date')}</SortHeader>
+                <SortHeader view={view} column="team">{t('st.arch.nameInFile')}</SortHeader>
+                <SortHeader view={view} column="opponent">{t('st.arch.opponent')}</SortHeader>
+                <SortHeader view={view} column="championship">{t('teamDataChampionship')}</SortHeader>
+                <SortHeader view={view} column="source">{t('st.arch.source')}</SortHeader>
+                <SortHeader view={view} column="rallies">{t('st.arch.rallies')}</SortHeader>
+                <th scope="col">{t('st.arch.team')}</th><th scope="col" />
               </tr></thead>
               <tbody>
-                {ordered.map((r) => (
+                {view.rows.map((r) => (
                   <tr key={r.id} className={flagged.has(r.id) ? 'is-flagged' : undefined}>
                     <td><input type="checkbox" checked={flagged.has(r.id)} onChange={() => flag(r.id)} aria-label={t('st.arch.selectOne', { name: r.teamName, date: dateOf(r) })} data-arch-select={r.id} /></td>
                     <th scope="row">{dateOf(r)}</th>
@@ -105,6 +124,8 @@ export function StatsArchive({ records, aliases, teams, focus, onDelete, onMatch
               </tbody>
             </table>
           </div>
+          <TablePager view={view} />
+          </>
         )}
         {ordered.length > 0 && (
           <div className="buttons" data-arch-bulk="true">

@@ -254,7 +254,7 @@ button.danger { border-color: #a40000; color: #a40000; font-weight: 600; }
 .advisor [data-advisor-stats] { display: grid; gap: .8rem; }
 .advisor [data-advisor-stats] > p, .advisor .stats-import p { margin: 0; }
 .advisor-stats-teams { display: grid; gap: .6rem; grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); }
-.stats-import { display: grid; gap: .6rem; padding: .8rem; border: 1px solid var(--line); border-radius: .6rem; }
+.stats-import { display: grid; gap: .6rem; }
 .stats-import label.file { display: inline-flex; align-items: center; justify-content: center; justify-self: start; min-height: 44px; padding: .35rem .9rem; border: 1px solid var(--accent); border-radius: .5rem; background: var(--accent); color: var(--accent-ink); cursor: pointer; font-weight: 600; position: relative; }
 .stats-import label.file input { position: absolute; inset: 0; opacity: 0; cursor: pointer; width: 100%; min-height: 0; }
 .stats-import label.file:focus-within { outline: 3px solid var(--accent); outline-offset: 2px; }
@@ -316,3 +316,32 @@ button.danger { border-color: #a40000; color: #a40000; font-weight: 600; }
 .how-to-read .help-toggle { min-width: 32px; min-height: 32px; padding: 0; }
 .how-to-read-label { font-size: .85rem; }
 .how-to-read-text { flex-basis: 100%; margin: 0; font-size: .82rem; line-height: 1.4; color: var(--muted); }
+/* Loading data: the button and a "?" for which files, nothing else until it is used. */
+.import-row { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem; }
+.import-row .how-to-read { margin: 0; }
+/* Long tables: filter, sortable headings, pages. */
+.table-filter { display: flex; flex-wrap: wrap; align-items: end; gap: .6rem; margin: .4rem 0; }
+.table-filter input { min-width: 14rem; }
+.sort-head { background: none; border: 0; padding: 0; font: inherit; font-weight: 700; color: inherit; cursor: pointer; text-align: left; min-height: 0; }
+.table-pager { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem; margin: .4rem 0; }
+.team-data-picked { font-weight: 600; margin: .3rem 0; }
+.import-log-head { display: flex; align-items: center; justify-content: space-between; gap: .5rem; } .import-log-head button { min-width: 36px; min-height: 36px; padding: 0; }
+/* The six starts of my team, most competitive first: the one on the hexagon is marked in words (aria-pressed) and by the frame. */
+.synth-ladder { list-style: none; display: flex; flex-wrap: wrap; gap: .35rem; padding: 0; margin: .4rem 0; }
+.synth-ladder button { min-height: 36px; padding: .2rem .55rem; font-weight: 400; }
+.synth-ladder li.is-shown button { outline: 3px solid var(--accent); outline-offset: 1px; font-weight: 700; }
+/* The synthesis fits one screen: answer on the left, the wheel on the right when there is room. */
+.modal:has([data-stats-advisor='synthesis']) { width: min(68rem, 100%); }
+.synth-layout { display: grid; gap: .6rem 1.2rem; }
+.synth-side, .synth-board { display: grid; gap: .4rem; align-content: start; min-width: 0; }
+.synth-side h4, .synth-side p, .synth-board p { margin: 0; }
+.synth-side .synth-answer { margin: .3rem 0 0; }
+.synth-board .buttons { margin: 0; }
+.synth-wheel svg { display: block; width: 100%; height: auto; max-height: min(58vh, 34rem); margin: 0 auto; }
+@media (min-width: 52rem) {
+  .synth-layout { grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); }
+}
+.synth-usual { display: grid; gap: .15rem; border-left: 4px solid var(--accent); background: color-mix(in srgb, var(--accent) 10%, transparent); padding: .4rem .7rem; border-radius: .3rem; } .synth-usual strong { font-size: 1.1rem; }
+.phase-reasons ul { margin: .2rem 0; padding-left: 1.1rem; } .phase-reasons li { margin: .15rem 0; }
+.phase-switch { text-align: center; margin: .3rem 0 0; }
+.phase-switch button.link { background: none; border: 0; color: var(--accent); text-decoration: underline; font-weight: 600; min-height: 44px; padding: 0 .8rem; cursor: pointer; }

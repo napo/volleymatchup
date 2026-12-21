@@ -172,6 +172,9 @@ export function buildWheelScene(options: WheelSceneOptions): Scene {
   children.push(inner);
   // Over both hexagons: the whole phase (the opponent's slice and mine) has the colour of the estimate.
   if (options.edges) children.push(edgeTints(alignment, cx, cy, palette, options.edges));
+  // Phase 1, where the set starts, stays in view over the colours of the estimate: the same green dashed mark as the wheel without
+  // data, with a thicker outline, over both hexagons.
+  if (options.edges) children.push(startOutline(alignment, cx, cy));
   if (options.phaseNumbers) children.push(phaseNumbers(alignment, cx, cy, palette, options.marks, compact ? 5.6 : 3.4, options.edges));
   return {
     width: WHEEL_SCENE_SIZE.width,
@@ -192,6 +195,14 @@ function edgeTints(alignment: Alignment, cx: number, cy: number, palette: WheelP
     return { kind: 'poly', points, fill: colour, fillOpacity: e.tone === 'even' ? 0.35 : 0.45, stroke: palette.edgeInk[e.tone], strokeWidth: 0.6, ...(e.lowData ? { dash: [2, 1.2] } : {}), attrs: { 'data-edge': e.tone, 'data-phase': index + 1, 'data-low-data': e.lowData ? 'true' : 'false' } };
   });
   return group('Data estimate', nodes);
+}
+
+/** The slot of phase 1 (the start) over both hexagons, drawn above the estimate. */
+/** The phase the team starts from, in solid black over the tints of the estimate so it never gets lost among the colours. */
+function startOutline(alignment: Alignment, cx: number, cy: number): Node {
+  const a0 = alignment.startSlot * 30;
+  const points: [number, number][] = [[cx, cy], polar(cx, cy, hexRadiusAt(a0, OUTER_RADIUS), a0), polar(cx, cy, hexRadiusAt(a0 + 30, OUTER_RADIUS), a0 + 30)];
+  return { kind: 'poly', points, fillOpacity: 0, stroke: '#000000', strokeWidth: 2.6, attrs: { 'data-mark': 'start-phase', 'data-phase': 1 } };
 }
 
 /** Order of play on the rim of the outer hexagon, with the marks of the coach's requests and the sign of the data estimate when given. */

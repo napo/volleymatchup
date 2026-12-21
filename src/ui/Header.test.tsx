@@ -128,7 +128,7 @@ describe('header', () => {
       fireEvent.click(more);
       expect(more.getAttribute('aria-expanded')).toBe('true');
       const labels = screen.getAllByRole('menuitem').map((e) => e.textContent);
-      expect(labels).toEqual(['Statistiche', 'Storico', 'Fai da te', 'Informazioni', 'FAQ']);
+      expect(labels).toEqual(['Dati', 'Storico', 'Fai da te', 'Informazioni', 'FAQ']);
       fireEvent.click(screen.getByRole('menuitem', { name: 'FAQ' }));
       expect(screen.queryByRole('menu')).toBeNull();
       expect(document.querySelector('[data-view="faq"]')).toBeTruthy();

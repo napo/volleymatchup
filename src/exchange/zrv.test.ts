@@ -101,3 +101,23 @@ describe('an archive read match by match', () => {
     expect((await readZrvMatches(bytes)).length).toBe(2);
   });
 });
+
+describe('the order of the rallies of an archive', () => {
+  it('gives the start of each set, the service turns and the serves in a row of each server', () => {
+    const head = ['gara_id', 'set', 'rally', 'vinto_da', 'fase', 'al_servizio_squadra', 'al_servizio_numero', 'P_squadra', 'P_avversaria', 'ricostruzione_affidabile'];
+    const rows = [
+      ['g', '1', '1', 'squadra', 'BP', 'squadra', '7', '1', '4', 'si'],
+      ['g', '1', '2', 'avversaria', 'BP', 'squadra', '7', '1', '4', 'si'],
+      ['g', '1', '3', 'squadra', 'CP', 'avversaria', '12', '1', '4', 'si'],
+      ['g', '1', '4', 'squadra', 'BP', 'squadra', '9', '6', '4', 'si'],
+      ['g', '2', '1', 'avversaria', 'CP', 'avversaria', '3', '3', '2', 'si'],
+    ];
+    const csv = '\uFEFF' + [head, ...rows].map((r) => r.join(';')).join('\r\n') + '\r\n';
+    const [m] = matchesFromCsv(csv, null);
+    expect(m!.sequence.own!.starts).toEqual([{ set: 1, setterPosition: 1, serving: true }, { set: 2, setterPosition: 3, serving: false }]);
+    expect(m!.sequence.other!.starts).toEqual([{ set: 1, setterPosition: 4, serving: false }, { set: 2, setterPosition: 2, serving: true }]);
+    expect(m!.sequence.own!.servers).toEqual([{ number: '7', turns: 1, serves: 2 }, { number: '9', turns: 1, serves: 1 }]);
+    // an archive without the serving columns gives no sequence, never an invented one
+    expect(matchesFromCsv(rallyCsv(ROWS), null)[0]!.sequence.own).toBeNull();
+  });
+});

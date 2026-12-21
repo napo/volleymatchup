@@ -10,6 +10,7 @@
 
 import { validateRotationsData, type MatchupRotationsData, type RallyCount } from '../core/stats/exchange';
 import { isoDateOf } from '../core/stats/archive';
+import { sequenceOf, type MatchSequence, type SequenceRally } from '../core/stats/sequence';
 import { listEntries, readEntry, ZipError } from './zip';
 
 export type ZrvSide = 'own' | 'other';
@@ -178,6 +179,22 @@ export interface ZrvMatch {
   names: Record<ZrvSide, string>;
   own: MatchupRotationsData | ZrvErrorCode;
   other: MatchupRotationsData | ZrvErrorCode;
+  /** Set starts, service turns and serves in a row of each team, from the rallies in order (null when the columns are missing). */
+  sequence: Record<ZrvSide, MatchSequence | null>;
+}
+
+/** The order of the rallies of one side of a match: set, rally number, who serves and with which jersey, the setter position. */
+function sequenceOfRows(r: Table, rows: readonly string[][], side: ZrvSide): MatchSequence | null {
+  const [sc, rc, servC, numC] = [r.col('set'), r.col('rally'), r.col('al_servizio_squadra'), r.col('al_servizio_numero')];
+  const pc = r.col(side === 'own' ? 'P_squadra' : 'P_avversaria');
+  if (sc < 0 || servC < 0 || pc < 0) return null;
+  const mine = side === 'own' ? 'squadra' : 'avversaria';
+  const ordered = [...rows].sort((a, b) => Number(a[sc]) - Number(b[sc]) || (rc >= 0 ? Number(a[rc]) - Number(b[rc]) : 0));
+  return sequenceOf(ordered.map((row): SequenceRally => {
+    const serving = row[servC] === mine;
+    const number = numC >= 0 ? (row[numC] ?? '').trim() : '';
+    return { set: Number(row[sc]), P: isPos(row[pc]) ? Number(row[pc]) : null, serving, server: serving && /^\d{1,3}$/.test(number) ? String(Number(number)) : null };
+  }));
 }
 
 /** The matches of an archive one by one, in the order of csv/rally.csv: each can then be dated, compared and deleted on its own. */
@@ -203,6 +220,7 @@ export function matchesFromCsv(rallyCsv: string, gareCsv: string | null, appVers
       garaId: id, date, championship: cell(id, 'campionato') || null,
       names: { own: cell(id, 'squadra') || (typeof own === 'string' ? '' : own.team.name), other: cell(id, 'avversaria') || (typeof other === 'string' ? '' : other.team.name) },
       own, other,
+      sequence: { own: sequenceOfRows(r, rows, 'own'), other: sequenceOfRows(r, rows, 'other') },
     });
   }
   return out;

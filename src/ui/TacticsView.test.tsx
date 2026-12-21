@@ -46,7 +46,7 @@ describe('tactics section', () => {
     expect(screen.getByText('Nessuna richiesta: aggiungine una.')).toBeTruthy();
     tab('Squadre');
     fireEvent.click(document.querySelector('[data-tactics-performance]') as HTMLElement);
-    expect(await screen.findByRole('heading', { name: 'Statistiche (facoltative)' })).toBeTruthy();
+    expect(await screen.findByRole('heading', { name: 'Dati (facoltativi)' })).toBeTruthy();
   });
 
   it('without data suggests where to get them and offers to import them, with a plain link and no request of its own', async () => {
@@ -57,7 +57,7 @@ describe('tactics section', () => {
     expect(hint.textContent).toMatch(/Vuoi importarle ora\?/);
     expect((within(hint).getByRole('link', { name: 'Referto Volley' }) as HTMLAnchorElement).href).toBe('https://refertogara.volleyserve.it/');
     fireEvent.click(within(hint).getByRole('button', { name: 'Importa le statistiche' }));
-    expect(await screen.findByRole('heading', { name: 'Statistiche (facoltative)' })).toBeTruthy();
+    expect(await screen.findByRole('heading', { name: 'Dati (facoltativi)' })).toBeTruthy();
   });
 
   it('adds a request, compares the starts, explains the choice and leaves the decision to the coach', async () => {

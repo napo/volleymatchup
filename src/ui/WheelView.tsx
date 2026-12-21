@@ -1,6 +1,6 @@
 // SPDX-FileCopyrightText: 2026 Maurizio Napolitano <maurizio.napolitano@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { KeyboardEvent } from 'react';
 import { phasesOf } from '../core/clash/phases';
 import type { MatchupStart } from '../core/clash/phases';
@@ -8,10 +8,10 @@ import { ROTATION_INDEXES, setterPositionOfRotation } from '../core/rotation/typ
 import type { RotationIndex } from '../core/rotation/types';
 import { sceneToSvg } from '../render/svg';
 import { alignmentOf, turnInner } from '../render/wheel/geometry';
-import { WHEEL_SCENE_SIZE, buildWheelScene } from '../render/wheel/scene';
+import { buildWheelScene } from '../render/wheel/scene';
 
 /** Duration of the turn of the inner hexagon, in ms. */
-export const TURN_MS = 380;
+export { TURN_MS } from './use-inner-turn';
 import { useApp } from './app-state';
 import { PhaseSentence } from './PhaseSentence';
 import { PhaseCourt } from './PhaseCourt';
@@ -24,8 +24,9 @@ import { useTactics, useTacticsEnv } from './tactics-state';
 import { HowToRead } from './HowToRead';
 import { Switch } from './Switch';
 import { useDataEdges, wheelEdges } from './use-data-edges';
-import { EDGE_SIGN } from '../core/stats/profile';
+import { EDGE_SIGN, rotationReading, type TeamStats } from '../core/stats/profile';
 import { useWheelDrag } from './use-wheel-drag';
+import { useInnerTurn } from './use-inner-turn';
 
 const DEFAULT_START: MatchupStart = { ra0: 0, rb0: 0, aServesFirst: true };
 
@@ -47,6 +48,8 @@ export function WheelView() {
   const { settings, update, t } = useApp();
   const [selectedPhase, setSelectedPhase] = useState(0);
   const [helpOpen, setHelpOpen] = useState(false);
+  // Phase panel: the state of the rotation, or the data behind the estimate (one at a time, so the screen does not grow).
+  const [phaseView, setPhaseView] = useState<'state' | 'data'>('state');
   const [advisorOpen, setAdvisorOpen] = useState(false);
   const [notice, setNotice] = useState<MatchupStart | null>(null);
   const closeAdvisor = useCallback(() => setAdvisorOpen(false), []);
@@ -72,7 +75,8 @@ export function WheelView() {
   // biome-ignore lint/correctness/useExhaustiveDependencies: read the archive again when the advisor closes (it may have imported files)
   useEffect(() => { if (!advisorOpen) reloadArchive(); }, [advisorOpen]);
   const edges = useMemo(() => (settings.dataEdges ? data.edgesOf(start) : null), [settings.dataEdges, data, start]);
-  const edge = edges?.[selectedPhase] ?? null;
+  // The reasons of the phase (observed data of the two rotations), shown whenever both teams have data, also with the natural colours.
+  const reasonEdge = useMemo(() => (data.ready ? data.edgesOf(start)?.[selectedPhase] ?? null : null), [data, start, selectedPhase]);
 
   const compact = useCompactScreen();
   const svg = useMemo(() => sceneToSvg(buildWheelScene({
@@ -88,19 +92,7 @@ export function WheelView() {
     ...(edges ? { edges: wheelEdges(edges) } : {}),
   }), { physicalSize: false }), [start, compact, selectedPhase, settings.palette, t, marks, env.ctx.ownSequence, env.ctx.oppSequence, edges]);
 
-  // The inner hexagon turns to its new place instead of jumping (not with "no animations", nor where the browser cannot animate).
-  const lastOffset = useRef<number | null>(null);
-  useLayoutEffect(() => {
-    const previous = lastOffset.current;
-    lastOffset.current = alignment.offset;
-    if (previous === null || previous === alignment.offset || settings.still) return;
-    const inner = stage.current?.querySelector<SVGGElement>('[data-wheel-part="inner"]');
-    if (!inner || typeof inner.animate !== 'function') return;
-    let from = (previous - alignment.offset) * 30;
-    from = ((((from + 180) % 360) + 360) % 360) - 180;
-    inner.style.transformOrigin = `${WHEEL_SCENE_SIZE.width / 2}px ${WHEEL_SCENE_SIZE.height / 2}px`;
-    inner.animate([{ transform: `rotate(${from}deg)` }, { transform: 'rotate(0deg)' }], { duration: TURN_MS, easing: 'cubic-bezier(.2,.7,.2,1)' });
-  }, [alignment.offset, settings.still]);
+  useInnerTurn(stage, alignment.offset, settings.still);
 
   const setStart = (next: MatchupStart) => { update({ wheel: next }); setSelectedPhase(0); };
   const turn = (steps: number) => setStart(turnInner(settings.wheel, steps));
@@ -204,15 +196,23 @@ export function WheelView() {
           <button type="button" onClick={() => setSelectedPhase((selectedPhase + 11) % 12)} aria-label={t('phasePrev')} data-phase-nav="previous">{'←'}</button>
           <div aria-live="polite" data-phase-summary="true">
             <p><strong>{t('phaseCounter', { n: selectedPhase + 1, total: 12 })}</strong></p>
-            <p><PhaseSentence ownServes={phase.aServes} ownSetter={phase.A.setterPosition} oppSetter={phase.B.setterPosition} /></p>
-            <p>{kindText}</p>
-            {edge && (
-              <p data-phase-edge={edge.tone}>
-                {t('wheelEdgePhase', { sign: EDGE_SIGN[edge.tone], tone: t(`wheelEdgeTone.${edge.tone}`), own: data.ownName, opp: data.oppName, a: Math.round(edge.pA * 100), b: 100 - Math.round(edge.pA * 100) })}
-                {edge.lowData && <> {t('wheelEdgeLow', { n: edge.minRallies })}</>}
-              </p>
+            {phaseView === 'data' && reasonEdge && data.A && data.B ? (
+              <>
+                <PhaseReasons own={data.A} opp={data.B} ownName={data.ownName} oppName={data.oppName} ownRotation={phase.A.rotation} oppRotation={phase.B.rotation} ownServes={phase.aServes} />
+                <p data-phase-edge={reasonEdge.tone}>
+                  {t('wheelEdgePhase', { sign: EDGE_SIGN[reasonEdge.tone], tone: t(`wheelEdgeTone.${reasonEdge.tone}`), own: data.ownName, opp: data.oppName, a: Math.round(reasonEdge.pA * 100), b: 100 - Math.round(reasonEdge.pA * 100) })}
+                  {reasonEdge.lowData && <> {t('wheelEdgeLow', { n: reasonEdge.minRallies })}</>}
+                </p>
+                <p className="phase-switch"><button type="button" className="link" onClick={() => setPhaseView('state')} data-phase-view="state">{t('phaseShowState')}</button></p>
+              </>
+            ) : (
+              <>
+                <p><PhaseSentence ownServes={phase.aServes} ownSetter={phase.A.setterPosition} oppSetter={phase.B.setterPosition} /></p>
+                <p>{kindText}</p>
+                <p data-structures={`${phase.A.structure}-${phase.B.structure}`}>{t('clashPlain', { a: phase.A.structure === 'ATT3' ? 3 : 2, b: phase.B.structure === 'ATT3' ? 3 : 2 })}</p>
+                {reasonEdge && <p className="phase-switch"><button type="button" className="link" onClick={() => setPhaseView('data')} data-phase-view="data">{t('phaseShowData')}</button></p>}
+              </>
             )}
-            <p data-structures={`${phase.A.structure}-${phase.B.structure}`}>{t('clashPlain', { a: phase.A.structure === 'ATT3' ? 3 : 2, b: phase.B.structure === 'ATT3' ? 3 : 2 })}</p>
           </div>
           <button type="button" onClick={() => setSelectedPhase((selectedPhase + 1) % 12)} aria-label={t('phaseNext')} data-phase-nav="next">{'→'}</button>
         </div>
@@ -257,6 +257,32 @@ export function WheelView() {
           <TacticsPanel phases={phases} selectedPhase={selectedPhase} onSelectPhase={setSelectedPhase} />
         </div>
       </div>
+    </div>
+  );
+}
+
+/** Why the estimate of a phase is what it is: how each of the two rotations did in this situation in the matches loaded (observed data). */
+function PhaseReasons({ own, opp, ownName, oppName, ownRotation, oppRotation, ownServes }: { own: TeamStats; opp: TeamStats; ownName: string; oppName: string; ownRotation: RotationIndex; oppRotation: RotationIndex; ownServes: boolean }) {
+  const { t } = useApp();
+  const line = (team: TeamStats, name: string, rotation: RotationIndex, serving: boolean) => {
+    const r = rotationReading(team, rotation, serving);
+    const what = t(serving ? 'reasonServe' : 'reasonReceive');
+    const rot = t('rotation', { n: setterPositionOfRotation(rotation) });
+    if (r.rate === null) return <li data-reason="none">{t('reasonNone', { team: name, rot, what })}</li>;
+    return (
+      <li data-reason={r.level ?? 'none'}>
+        {t('reasonLine', { team: name, rot, what, level: t(`reasonLevel.${r.level ?? 'average'}`), pct: Math.round(r.rate * 100), won: Math.round(r.rate * r.rallies), n: r.rallies, avg: r.average === null ? '-' : Math.round(r.average * 100) })}
+        {r.lowData && <> {t('reasonLow')}</>}
+      </li>
+    );
+  };
+  return (
+    <div className="phase-reasons" data-phase-reasons="true">
+      <p className="muted">{t('reasonTitle')}</p>
+      <ul>
+        {line(own, ownName, ownRotation, ownServes)}
+        {line(opp, oppName, oppRotation, !ownServes)}
+      </ul>
     </div>
   );
 }

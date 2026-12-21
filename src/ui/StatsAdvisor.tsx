@@ -7,7 +7,7 @@ import { teamCard } from '../core/stats/team-card';
 import { rotationIndexFromSetterPosition, setterPositionOfRotation } from '../core/rotation/types';
 import type { CourtPos, RotationIndex } from '../core/rotation/types';
 import { buildWheelScene } from '../render/wheel/scene';
-import { turnInner } from '../render/wheel/geometry';
+import { alignmentOf, turnInner } from '../render/wheel/geometry';
 import { sceneToSvg } from '../render/svg';
 import { useApp } from './app-state';
 import { useRoster } from './roster-state';
@@ -18,6 +18,7 @@ import { TeamDataTable } from './TeamDataTable';
 import { sliceKindLabel } from '../render/wheel/roles-label';
 import { useDataEdges, wheelEdges } from './use-data-edges';
 import { useWheelDrag } from './use-wheel-drag';
+import { useInnerTurn } from './use-inner-turn';
 
 const POSITIONS: readonly CourtPos[] = [1, 2, 3, 4, 5, 6];
 
@@ -43,14 +44,20 @@ export function StatsAdvisor({ onApply, onBack }: Props) {
   const [oppPick, setOppPick] = useState<CourtPos | null>(null);
   const ownId = roster.pick.ownTeamId;
   const oppId = roster.pick.oppTeamId;
-  const oppCard = useMemo(() => (oppId ? teamCard(archive.recordsOf(oppId)) : null), [archive.recordsOf, oppId]);
+  const oppChamp = roster.pick.oppChampionships;
+  const oppCard = useMemo(() => (oppId ? teamCard(archive.recordsFor(oppId, oppChamp)) : null), [archive, oppId, oppChamp]);
   // When my team serves first the opponent receives first: its usual start is the one of the sets it received first.
   const usual = oppCard ? (serveFirst ? oppCard.startsReceive : oppCard.startsServe)[0] ?? null : null;
   const usualTotal = oppCard ? (serveFirst ? oppCard.setsReceiveFirst : oppCard.setsServeFirst) : 0;
   const oppPos: CourtPos = oppPick ?? (usual?.setterPosition as CourtPos | undefined) ?? 1;
   const rb0 = rotationIndexFromSetterPosition(oppPos) as RotationIndex;
   const rows = useMemo(() => (ready && A && B ? estimateStarts(A, B, rb0, serveFirst) : []), [ready, A, B, rb0, serveFirst]);
-  const best = rows.length ? rows.reduce((a, b) => (b.setWin > a.setWin ? b : a), rows[0]!) : null;
+  // my six starts against this start of the opponent, most competitive first
+  const ranked = useMemo(() => [...rows].sort((a, b) => b.setWin - a.setWin), [rows]);
+  const best = ranked[0] ?? null;
+  const worst = ranked[ranked.length - 1] ?? null;
+  const pctOf = (x: number): string => (x > 0.99 ? '>99' : x < 0.01 ? '<1' : String(Math.round(x * 100)));
+  const posOf = (ra0: RotationIndex): string => t('rotation', { n: setterPositionOfRotation(ra0) });
   // The coach can turn the wheel to see another start of my team: null is the best one.
   const [ownTurn, setOwnTurn] = useState<RotationIndex | null>(null);
   const shown = (ownTurn !== null ? rows.find((r) => r.ra0 === ownTurn) : null) ?? best;
@@ -59,6 +66,8 @@ export function StatsAdvisor({ onApply, onBack }: Props) {
   const stage = useRef<HTMLDivElement>(null);
   const wheelDrag = useWheelDrag(stage, chosen ?? { ra0: 0, rb0, aServesFirst: serveFirst }, (next) => setOwnTurn(next.ra0));
   const start = wheelDrag.live ?? chosen;
+  // the hexagon turns, as on the main wheel
+  useInnerTurn(stage, start ? alignmentOf(start).offset : null, settings.still);
   // what the wheel shows now (while dragging too)
   const view = (start ? rows.find((r) => r.ra0 === start.ra0) : null) ?? shown;
   const turn = (steps: number) => { if (start) setOwnTurn(turnInner(start, steps).ra0); };
@@ -75,7 +84,7 @@ export function StatsAdvisor({ onApply, onBack }: Props) {
       <div data-stats-advisor="data">
         <p>{t('synthDataIntro')}</p>
         <StatsFileImport onImported={archive.reload} />
-        <TeamDataTable teams={roster.teams} stats={archive.statsByTeam} recordsOf={archive.recordsOf} ownId={ownId} oppId={oppId} onPick={roster.setPick} />
+        <TeamDataTable teams={roster.teams} championships={archive.championships} recordsFor={archive.recordsFor} statsFor={archive.statsFor} ownId={ownId} oppId={oppId} ownChampionships={roster.pick.ownChampionships} oppChampionships={roster.pick.oppChampionships} onPick={roster.setPick} />
         {archive.loaded && Object.keys(archive.statsByTeam).length === 0 && <p role="note" data-advisor-stats-empty="true">{t('advisorStatsNoArchive')}</p>}
         {!ready && Object.keys(archive.statsByTeam).length > 0 && <p role="note" data-stats-advisor-need="true">{t('synthNeedTwo')}</p>}
         <div className="buttons">
@@ -90,10 +99,18 @@ export function StatsAdvisor({ onApply, onBack }: Props) {
   const ownPos = best ? setterPositionOfRotation(best.ra0) : null;
   return (
     <div data-stats-advisor="synthesis">
+      <div className="synth-layout">
+      <div className="synth-side">
       <Switch checked={serveFirst} onChange={(v) => { setServeFirst(v); setOppPick(null); setOwnTurn(null); }} label={t('synthServeLabel')} yes={t('synthServeYes')} no={t('synthServeNo')} />
       <h4 id="synth-opp-label">{t('synthOppStart', { opp: oppName })}</h4>
-      <p className="muted" data-synth-usual={usual ? usual.setterPosition : 'none'}>
-        {usual ? t('synthUsual', { phase, rot: t('rotation', { n: usual.setterPosition }), sets: usual.sets, total: usualTotal })
+      {usual && (
+        <p className="synth-usual" data-synth-usual={usual.setterPosition}>
+          <strong>{t('synthUsual', { phase, rot: t('rotation', { n: usual.setterPosition }) })}</strong>
+          <span>{t('synthUsualCount', { sets: usual.sets, total: usualTotal, pct: usualTotal > 0 ? Math.round((usual.sets / usualTotal) * 100) : 0, all: oppCard ? oppCard.setsServeFirst + oppCard.setsReceiveFirst : usualTotal })}</span>
+        </p>
+      )}
+      <p className="muted" data-synth-usual={usual ? undefined : 'none'}>
+        {usual ? null
           : !oppCard || oppCard.withSequence === 0 ? t('synthUsualNoFiles', { opp: oppName })
           : t('synthUsualNoPhase', { phase, total: oppCard.setsServeFirst + oppCard.setsReceiveFirst })}
         {' '}{t('synthOppChange')}
@@ -106,12 +123,29 @@ export function StatsAdvisor({ onApply, onBack }: Props) {
           <p className="synth-answer-label">{t('synthAnswerLabel', { own: ownName })}</p>
           <p className="synth-answer-pos">{t('rotation', { n: ownPos })}</p>
           <p>{t('synthAnswerVs', { opp: oppName, rot: t('rotation', { n: oppPos }) })}</p>
-          <p>{best.setWin > 0.99 ? t('synthSetWinHigh') : t('synthSetWin', { pct: Math.round(best.setWin * 100) })}</p>
+          {worst && (
+            <p data-synth-range="true">
+              {best.setWin - worst.setWin < 0.03
+                ? t('synthFlat', { opp: oppName, rot: t('rotation', { n: oppPos }), worstPct: pctOf(worst.setWin), bestPct: pctOf(best.setWin) })
+                : t('synthRange', { opp: oppName, rot: t('rotation', { n: oppPos }), worst: posOf(worst.ra0), worstPct: pctOf(worst.setWin), best: posOf(best.ra0), bestPct: pctOf(best.setWin) })}
+            </p>
+          )}
+          <ol className="synth-ladder" aria-label={t('synthLadder')} data-synth-ladder="true">
+            {ranked.map((r) => (
+              <li key={r.ra0} className={start && r.ra0 === start.ra0 ? 'is-shown' : undefined}>
+                <button type="button" onClick={() => setOwnTurn(r.ra0)} aria-pressed={start ? r.ra0 === start.ra0 : false} data-synth-ladder-pos={setterPositionOfRotation(r.ra0)}>
+                  <strong>{posOf(r.ra0)}</strong> {pctOf(r.setWin)}%
+                </button>
+              </li>
+            ))}
+          </ol>
+          <p className="muted">{t('synthEstimateNote')}</p>
           {best.reliability === 'low' && <p role="note" className="muted" data-synth-low="true">{t('synthLowData', { n: best.minRallies })}</p>}
         </section>
       )}
+      </div>
       {best && start && (
-        <>
+        <div className="synth-board">
           <p className="wheel-who" data-wheel-who="true">{t('wheelWhoIsWho', { own: ownName, opp: oppName })}</p>
           <div
             ref={stage}
@@ -132,16 +166,17 @@ export function StatsAdvisor({ onApply, onBack }: Props) {
           </div>
           {view && best && view.ra0 !== best.ra0 && (
             <p role="status" data-synth-shown={setterPositionOfRotation(view.ra0)}>
-              {t('synthShown', { own: ownName, rot: t('rotation', { n: setterPositionOfRotation(view.ra0) }), pct: view.setWin > 0.99 ? '>99' : Math.round(view.setWin * 100), best: t('rotation', { n: setterPositionOfRotation(best.ra0) }), bestPct: best.setWin > 0.99 ? '>99' : Math.round(best.setWin * 100) })}
+              {t('synthShown', { own: ownName, rot: posOf(view.ra0), rank: ranked.findIndex((r) => r.ra0 === view.ra0) + 1, pct: pctOf(view.setWin), best: posOf(best.ra0), bestPct: pctOf(best.setWin) })}
             </p>
           )}
           <p className="synth-legend" data-synth-counts="true">{t('synthCounts', { sadv: count('strongAdvantage'), adv: count('advantage'), even: count('even'), dis: count('disadvantage'), sdis: count('strongDisadvantage') })}</p>
           <HowToRead text={t('synthLegend', { opp: oppName })} />
-        </>
+        </div>
       )}
+      </div>
       <div className="buttons">
         <button type="button" onClick={() => setStep('data')} data-stats-advisor-back="true">{t('advisorBack')}</button>
-        <button type="button" className="primary" disabled={!start} onClick={() => { if (start) { update({ dataEdges: true }); onApply(start); } }} data-stats-advisor-apply="true">
+        <button type="button" className="primary" disabled={!start} onClick={() => { if (start) { update({ dataEdges: false }); onApply(start); } }} data-stats-advisor-apply="true">
           {start ? t('synthOk', { rot: t('rotation', { n: setterPositionOfRotation(start.ra0) }) }) : t('synthAnalyse')}
         </button>
       </div>

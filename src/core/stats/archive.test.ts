@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Maurizio Napolitano <maurizio.napolitano@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { describe, expect, it } from 'vitest';
-import { fingerprint, isoDateOf, isSameMatch, latestMatches, normName, playedOnOf, recordsOfTeam, similarMatch, SOURCE_RANK, suggestTeam, sumRotations, type MatchRecord } from './archive';
+import { championshipsOfTeam, inChampionships, fingerprint, isoDateOf, isSameMatch, latestMatches, normName, playedOnOf, recordsOfTeam, similarMatch, SOURCE_RANK, suggestTeam, sumRotations, type MatchRecord } from './archive';
 import { sample } from './test-data';
 
 const rec = (id: string, playedOn: string | null, n = 10, teamId: string | null = 't1', name = 'Trento'): MatchRecord => ({
@@ -90,5 +90,19 @@ describe('the same match from another file', () => {
   it('keeps dvw, then zrv, then the scoresheet', () => {
     expect(SOURCE_RANK.dvw).toBeLessThan(SOURCE_RANK.zrv);
     expect(SOURCE_RANK.zrv).toBeLessThan(SOURCE_RANK.referto);
+  });
+});
+
+describe('championships of a club', () => {
+  const r = (id: string, championship?: string): MatchRecord => ({ id, teamId: 't', teamName: 'Club', opponentName: null, source: 'dvw', playedOn: null, importedAt: '', data: sample('Club', 0.6, 0.4, 10), ...(championship ? { championship } : {}) });
+  const all = [r('a', 'Under 17'), r('b', 'Under 17'), r('c', 'Serie C'), r('d')];
+  it('keeps every championship apart, the ones with more matches first, and a match without one on its own', () => {
+    expect(championshipsOfTeam(all)).toEqual(['Under 17', '', 'Serie C']);
+    expect(inChampionships(all, ['Under 17']).map((x) => x.id)).toEqual(['a', 'b']);
+    expect(inChampionships(all, ['']).map((x) => x.id)).toEqual(['d']);
+    // the coach can put together the championships of the same squad, never all of them by default
+    expect(inChampionships(all, ['Under 17', 'Serie C']).map((x) => x.id)).toEqual(['a', 'b', 'c']);
+    // nothing chosen: the championship with the most matches, not a sum
+    expect(inChampionships(all, undefined).map((x) => x.id)).toEqual(['a', 'b']);
   });
 });

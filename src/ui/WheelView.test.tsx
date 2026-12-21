@@ -295,6 +295,36 @@ function advance(times: number): void {
 }
 
 describe('tactics advisor, statistical analysis', () => {
+  it('keeps a club in more championships apart, and the coach ticks which championships to use together', async () => {
+    const rec = (id: string, championship: string, n: number) => makeRecord(id, sample(id, 0.6, 0.4, n, null), 'dvw', { championship, playedOn: `2026-0${n % 9 + 1}-10` });
+    for (const r of [rec('demo-hollywood-blockers', 'Under 17', 1), rec('demo-hollywood-blockers', 'Coppa', 2), rec('demo-hollywood-blockers', 'Serie C', 3), rec('demo-melodic-spikers', 'Under 17', 4)]) await saveMatch(r);
+    render(<App />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Squadre' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Carica squadre dimostrative' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'MatchUp: vai alla rotellina' }));
+    fireEvent.click(await screen.findByRole('button', { name: /Scegli la tua tattica per conoscere/ }));
+    fireEvent.click(await screen.findByRole('button', { name: /Analisi prestazioni per rotazione/ }));
+    // one row per championship, no sum
+    await waitFor(() => expect(document.querySelectorAll('[data-team-row="demo-hollywood-blockers"]')).toHaveLength(3));
+    const own = (c: string) => document.querySelector(`[data-team-row="demo-hollywood-blockers"][data-team-championship-row="${c}"] [data-team-own]`) as HTMLInputElement;
+    // the demo teams pick it already, with no championship said: only one is used (the one with the most matches), never all
+    await waitFor(() => expect(document.querySelectorAll('[data-team-row="demo-hollywood-blockers"] [data-team-own]:checked')).toHaveLength(1));
+    expect(own('Coppa').checked).toBe(true);
+    // the same squad in the league: ticked together
+    fireEvent.click(own('Under 17'));
+    await waitFor(() => expect(own('Under 17').checked).toBe(true));
+    expect(own('Coppa').checked).toBe(true);
+    expect(own('Serie C').checked).toBe(false);
+    expect(document.querySelector('[data-team-data-picked]')!.textContent).toMatch(/Coppa, Under 17/);
+    // untick one: the other stays
+    fireEvent.click(own('Coppa'));
+    await waitFor(() => expect(own('Coppa').checked).toBe(false));
+    expect(own('Under 17').checked).toBe(true);
+    // another team in the same column takes its place
+    fireEvent.click(document.querySelector('[data-team-row="demo-melodic-spikers"] [data-team-own]')!);
+    await waitFor(() => expect(own('Under 17').checked).toBe(false));
+  });
+
   it('offers the analysis of the rotations: choose the teams from the archive, load more data, and turn the weighing on', async () => {
     const entry = (name: string, cp: number, bp: number) => ({ data: sample(name, cp, bp, 25, null), origin: 'manual' as const, savedAt: '' });
     for (const [id, e] of Object.entries({ 'demo-hollywood-blockers': entry('Hollywood Blockers', 0.62, 0.4), 'demo-melodic-spikers': entry('Melodic Spikers', 0.58, 0.38)})) await saveMatch(makeRecord(id, e.data, 'manual'));
@@ -310,7 +340,7 @@ describe('tactics advisor, statistical analysis', () => {
     // one team per column, never the same team in both
     fireEvent.click(document.querySelector('[data-team-opp="demo-hollywood-blockers"]')!);
     await waitFor(() => expect((document.querySelector('[data-team-own="demo-hollywood-blockers"]') as HTMLInputElement).checked).toBe(false));
-    expect(document.querySelectorAll('[data-team-data-table] input[name="team-data-opp"]:checked').length).toBe(1);
+    expect(document.querySelectorAll('[data-team-data-table] input[data-team-opp]:checked').length).toBe(1);
     fireEvent.click(document.querySelector('[data-team-own="demo-hollywood-blockers"]')!);
     fireEvent.click(document.querySelector('[data-team-opp="demo-melodic-spikers"]')!);
     await waitFor(() => expect((document.querySelector('[data-team-opp="demo-melodic-spikers"]') as HTMLInputElement).checked).toBe(true));
@@ -337,22 +367,37 @@ describe('tactics advisor, statistical analysis', () => {
     const best = document.querySelector('[data-synth-best]')!.getAttribute('data-synth-best');
     // the coach turns my team to see another start, then goes back to the best one
     fireEvent.click(document.querySelector('[data-synth-turn="forward"]')!);
-    expect(document.querySelector('[data-synth-shown]')!.textContent).toMatch(/stima di vincere il set .*partenza ottimale/);
+    expect(document.querySelector('[data-synth-shown]')!.textContent).toMatch(/è la [2-6]ª delle 6 partenze/);
+    // the six starts, most competitive first, the one on the hexagon marked
+    expect(document.querySelectorAll('[data-synth-ladder] button')).toHaveLength(6);
+    expect(document.querySelectorAll('[data-synth-ladder] button[aria-pressed="true"]')).toHaveLength(1);
+    expect(document.querySelector('[data-synth-range]')!.textContent).toMatch(/6 partenze/);
     expect(document.querySelectorAll('.synth-wheel [data-edge]').length).toBe(12);
     fireEvent.click(document.querySelector('[data-synth-turn="best"]')!);
     expect(document.querySelector('[data-synth-shown]')).toBeNull();
     fireEvent.click(document.querySelector('[data-stats-advisor-apply]')!);
     await waitFor(() => expect(document.querySelector('[data-view="tactics-advisor"]')).toBeNull());
     expect(document.querySelector('.wheel-stage')!.textContent).toContain(`R${best}`);
-    // the main wheel keeps the estimate, phase by phase, and follows it when the coach turns the wheel
-    await waitFor(() => expect(document.querySelectorAll('.wheel-stage [data-edge]').length).toBe(12));
-    expect(document.querySelectorAll('.wheel-stage [data-edge-pct]').length).toBe(12);
+    // back on the main wheel: the natural colours, and below the reasons of the phase from the data
+    expect(document.querySelectorAll('.wheel-stage [data-edge]').length).toBe(0);
+    // the panel shows the state of the rotation; the data open on request, in its place
+    expect(document.querySelector('[data-phase-reasons]')).toBeNull();
+    await waitFor(() => expect(document.querySelector('[data-phase-view="data"]')).toBeTruthy());
+    fireEvent.click(document.querySelector('[data-phase-view="data"]')!);
+    expect(document.querySelector('[data-structures]')).toBeNull();
+    expect(document.querySelectorAll('[data-phase-reasons] li').length).toBe(2);
+    expect(document.querySelector('[data-phase-reasons]')!.textContent).toMatch(/in ricezione \(cambio palla\)|al servizio \(break\)/);
     expect(document.querySelector('[data-phase-edge]')!.textContent).toMatch(/vince il \d+% degli scambi/);
     fireEvent.click(document.querySelector('[data-turn="forward"]')!);
-    expect(document.querySelectorAll('.wheel-stage [data-edge]').length).toBe(12);
+    expect(document.querySelectorAll('[data-phase-reasons] li').length).toBe(2);
+    fireEvent.click(document.querySelector('[data-phase-view="state"]')!);
+    expect(document.querySelector('[data-phase-reasons]')).toBeNull();
+    expect(document.querySelector('[data-structures]')).toBeTruthy();
+    // the colours of the estimate only when the coach asks for them
     const toggle = within(document.querySelector('[data-edges-toggle]') as HTMLElement).getByRole('switch');
     fireEvent.click(toggle);
-    expect(document.querySelectorAll('.wheel-stage [data-edge]').length).toBe(0);
+    expect(document.querySelectorAll('.wheel-stage [data-edge]').length).toBe(12);
+    expect(document.querySelectorAll('.wheel-stage [data-edge-pct]').length).toBe(12);
   });
 });
 
@@ -363,6 +408,9 @@ describe('tactics advisor, statistical analysis', () => {
     const input = document.querySelector('[data-advisor-stats-import]') as HTMLInputElement;
     expect(input.getAttribute('accept')).toBe('.pdf,.dvw,.zrv,.db,.sqlite');
     expect(input.multiple).toBe(true);
+    // which files, and the link to refertogara, open from the "?" next to the button
+    expect(document.querySelector('[data-advisor-referto-note]')).toBeNull();
+    fireEvent.click(document.querySelector('[data-stats-advisor] [data-how-to-read]')!);
     expect(document.querySelector('[data-advisor-referto-note] a')!.getAttribute('href')).toBe('https://refertogara.volleyserve.it');
     expect(document.querySelectorAll('[data-stats-advisor] input[type="file"]').length).toBe(1);
     fireEvent.change(input, { target: { files: [new File(['x'], 'a.json')] } });
@@ -380,9 +428,11 @@ describe('tactics advisor, statistical analysis', () => {
     expect(document.querySelectorAll('[data-advisor-import-done]')[1]!.textContent).toContain('set1.dvw');
     expect(document.querySelector('[data-advisor-import-done]')!.textContent).toContain('già importato');
     expect(document.querySelector('[data-import-log] .import-log-summary')!.textContent).toContain('lette: 2');
-    expect(document.querySelectorAll('[data-team-data-table] input[name="team-data-own"]:checked').length).toBe(1);
-    expect(document.querySelectorAll('[data-team-data-table] input[name="team-data-opp"]:checked').length).toBe(1);
-    expect(document.querySelector('[data-team-data-table]')!.textContent).toContain('sequenze in 1');
+    fireEvent.click(document.querySelector('[data-import-log-close]')!);
+    expect(document.querySelector('[data-import-log]')).toBeNull();
+    expect(document.querySelectorAll('[data-team-data-table] input[data-team-own]:checked').length).toBe(1);
+    expect(document.querySelectorAll('[data-team-data-table] input[data-team-opp]:checked').length).toBe(1);
+    expect(document.querySelector('[data-team-data-table]')!.textContent).toContain('con sequenze: 1');
     // the arrow opens the card of the team, with the lines read from the sequences
     const arrow = document.querySelector('[data-team-card-open]') as HTMLButtonElement;
     expect(arrow.getAttribute('aria-expanded')).toBe('false');

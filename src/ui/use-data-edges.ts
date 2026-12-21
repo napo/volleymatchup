@@ -24,8 +24,11 @@ export function useDataEdges(): DataEdges {
   const archive = useArchive();
   const ownId = roster.pick.ownTeamId;
   const oppId = roster.pick.oppTeamId;
-  const A = useMemo(() => (archive.statsByTeam[ownId] ? teamStatsFromData(archive.statsByTeam[ownId]!.data) : null), [archive.statsByTeam, ownId]);
-  const B = useMemo(() => (archive.statsByTeam[oppId] ? teamStatsFromData(archive.statsByTeam[oppId]!.data) : null), [archive.statsByTeam, oppId]);
+  // only the matches of the championships chosen for each team
+  const ownChamp = roster.pick.ownChampionships;
+  const oppChamp = roster.pick.oppChampionships;
+  const A = useMemo(() => { const e = ownId ? archive.statsFor(ownId, ownChamp) : null; return e ? teamStatsFromData(e.data) : null; }, [archive, ownId, ownChamp]);
+  const B = useMemo(() => { const e = oppId ? archive.statsFor(oppId, oppChamp) : null; return e ? teamStatsFromData(e.data) : null; }, [archive, oppId, oppChamp]);
   const ready = ownId !== '' && oppId !== '' && ownId !== oppId && hasStats(A) && hasStats(B);
   const edgesOf = useMemo(() => (start: MatchupStart) => (ready && A && B ? phaseEdges(A, B, start) : null), [ready, A, B]);
   return {

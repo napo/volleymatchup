@@ -1,11 +1,10 @@
 // SPDX-FileCopyrightText: 2026 Maurizio Napolitano <maurizio.napolitano@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useMemo } from 'react';
 import type { MatchupStart } from '../core/clash/phases';
 import { hasStats, phaseVisits, referenceCpOf, teamStatsFromData } from '../core/stats/profile';
-import { loadStats } from '../storage/stats';
-import type { StatsByTeam } from '../storage/stats';
 import { useRoster } from './roster-state';
+import { useArchive } from './use-archive';
 
 export interface StatsWeighting {
   /** Reads the archive again (after an import). */
@@ -23,11 +22,12 @@ export interface StatsWeighting {
 /** The data of the two teams of the match, and the weight of the phases they allow (an estimate, never an observed count). */
 export function useStatsWeighting(phaseWeighting: 'equal' | 'visits'): StatsWeighting {
   const roster = useRoster();
-  const [statsByTeam, setStatsByTeam] = useState<StatsByTeam>({});
-  const reload = useCallback(() => { void loadStats().then(setStatsByTeam); }, []);
-  useEffect(() => { let c = false; void loadStats().then((s) => { if (!c) setStatsByTeam(s); }); return () => { c = true; }; }, []);
-  const teamA = useMemo(() => (statsByTeam[roster.pick.ownTeamId] ? teamStatsFromData(statsByTeam[roster.pick.ownTeamId]!.data) : null), [statsByTeam, roster.pick.ownTeamId]);
-  const teamB = useMemo(() => (statsByTeam[roster.pick.oppTeamId] ? teamStatsFromData(statsByTeam[roster.pick.oppTeamId]!.data) : null), [statsByTeam, roster.pick.oppTeamId]);
+  // the same matches as every other analysis: the championships chosen for each team
+  const archive = useArchive();
+  const { reload, statsByTeam } = archive;
+  const { ownTeamId, oppTeamId, ownChampionships, oppChampionships } = roster.pick;
+  const teamA = useMemo(() => { const e = ownTeamId ? archive.statsFor(ownTeamId, ownChampionships) : null; return e ? teamStatsFromData(e.data) : null; }, [archive, ownTeamId, ownChampionships]);
+  const teamB = useMemo(() => { const e = oppTeamId ? archive.statsFor(oppTeamId, oppChampionships) : null; return e ? teamStatsFromData(e.data) : null; }, [archive, oppTeamId, oppChampionships]);
   const canWeigh = hasStats(teamA) && hasStats(teamB);
   const weighByVisits = phaseWeighting === 'visits' && canWeigh;
   const phaseWeight = useMemo(() => {

@@ -11,8 +11,8 @@ import { DvwError, readDvw } from '../import/datavolley/rotations';
 import { fromDvw, type SideFile } from '../import/side-file';
 import { REFERTO_VOLLEY_URL } from '../config';
 import type { TiebreakGameInfo } from '../import/tiebreak/rotations';
-import { isIsoDate, isSameMatch, latestMatches, normName, playedOnOf, recordsOfTeam, type MatchRecord, type MatchSource } from '../core/stats/archive';
-import { deleteMatch, listMatches, loadAliases, makeRecord, matchName, saveMatch, teamOfName, unmatchName, type Aliases } from '../storage/matches';
+import { championshipsOfTeam, inChampionships, isIsoDate, isSameMatch, latestMatches, normName, playedOnOf, recordsOfTeam, type MatchRecord, type MatchSource } from '../core/stats/archive';
+import { deleteMatch, listMatches, loadAliases, makeRecord, matchName, saveAliases, saveMatch, teamOfName, unmatchName, type Aliases } from '../storage/matches';
 import { loadPeriod, PERIOD_CHOICES, savePeriod, statsFromRecords, type StatsPeriod } from '../storage/stats';
 import { StatsArchive } from './StatsArchive';
 import { StatsEstimate, type SpreadState } from './StatsEstimate';
@@ -132,7 +132,21 @@ export function StatsView() {
     setRecords((cur) => cur.map((m) => (teamId && m.teamId === teamId && normName(m.teamName) === key && m.source !== 'manual' ? { ...m, teamId: null } : m)));
     void unmatchName(name);
   };
-  const removeMatch = (id: string) => { setRecords((cur) => cur.filter((m) => m.id !== id)); void deleteMatch(id); };
+  /** Deletes matches. A name of a file that no match carries any more loses its match with a team too: it would only be noise in the
+   *  list of names, and a new import proposes the team again from the name. */
+  const removeMatches = (ids: readonly string[]) => {
+    const gone = new Set(ids);
+    const left = records.filter((m) => !gone.has(m.id));
+    const names = new Set(left.map((m) => normName(m.teamName)));
+    const removedNames = new Set(records.filter((m) => gone.has(m.id)).map((m) => normName(m.teamName)));
+    const orphan = (key: string) => removedNames.has(key) && !names.has(key);
+    setRecords((cur) => cur.filter((m) => !gone.has(m.id)));
+    for (const id of ids) void deleteMatch(id);
+    setAliases((cur) => Object.fromEntries(Object.entries(cur).filter(([key]) => !orphan(key))));
+    // the stored names too, also the ones this screen has not read yet
+    void loadAliases().then((stored) => { if (Object.keys(stored).some(orphan)) void saveAliases(Object.fromEntries(Object.entries(stored).filter(([key]) => !orphan(key)))); });
+  };
+  const removeMatch = (id: string) => removeMatches([id]);
   const useData = () => {
     if (!preview || !team) return;
     const date = isIsoDate(playedOn) ? playedOn : null;
@@ -193,12 +207,14 @@ export function StatsView() {
     setSource('json'); setOther(null);
     if (r.ok) { setPreview(r.data); setIssues([]); } else { setPreview(null); setIssues(r.issues); }
   };
-  const statsOf = useCallback((id: string): TeamStats | null => (stats[id] ? teamStatsFromData(stats[id]!.data) : null), [stats]);
-  const A = useMemo(() => statsOf(roster.pick.ownTeamId), [statsOf, roster.pick.ownTeamId]);
-  const B = useMemo(() => statsOf(roster.pick.oppTeamId), [statsOf, roster.pick.oppTeamId]);
+  // the championships chosen for each team (in Tactics): never summed unless the coach chose so
+  const entryOf = useCallback((id: string, champ?: readonly string[]) => (id ? statsFromRecords(inChampionships(recordsOfTeam(records, id), champ), period)[id] : undefined), [records, period]);
+  const statsOf = useCallback((id: string, champ?: readonly string[]): TeamStats | null => { const e = entryOf(id, champ); return e ? teamStatsFromData(e.data) : null; }, [entryOf]);
+  const A = useMemo(() => statsOf(roster.pick.ownTeamId, roster.pick.ownChampionships), [statsOf, roster.pick.ownTeamId, roster.pick.ownChampionships]);
+  const B = useMemo(() => statsOf(roster.pick.oppTeamId, roster.pick.oppChampionships), [statsOf, roster.pick.oppTeamId, roster.pick.oppChampionships]);
   const relText = (r: Reliability): string => t(`st.rel.${r}`);
 
-  const saved = teamId ? stats[teamId] : undefined;
+  const saved = teamId ? entryOf(teamId, side === 'own' ? roster.pick.ownChampionships : roster.pick.oppChampionships) : undefined;
   const savedStats = saved ? teamStatsFromData(saved.data) : null;
   const table = (s: TeamStats) => (
     <div className="table-wrap">
@@ -415,7 +431,7 @@ export function StatsView() {
                     )}
                     <div className="buttons">
                       <button type="button" onClick={async () => setShare(await encodeShareString(saved.data))}>{t('st.makeShare')}</button>
-                      <button type="button" onClick={() => { for (const r of recordsOfTeam(records, team.id)) removeMatch(r.id); setShare(''); }}>{t('st.remove')}</button>
+                      <button type="button" onClick={() => { removeMatches(recordsOfTeam(records, team.id).map((r) => r.id)); setShare(''); }}>{t('st.remove')}</button>
                     </div>
                     {share && <textarea readOnly rows={3} aria-label={t('st.shareString')} value={share} className="notes" />}
                   </>
@@ -458,13 +474,16 @@ export function StatsView() {
           <h2>{t('st.teams.title')}</h2>
           <p className="muted">{t('st.teams.help')}</p>
           {Object.keys(stats).length === 0 ? <p>{t('st.arch.empty')}</p> : (
-            <TeamDataTable teams={roster.teams} stats={stats} recordsOf={(id) => latestMatches(recordsOfTeam(records, id), period)} caption={t('st.teams.caption')} />
+            <TeamDataTable teams={roster.teams} caption={t('st.teams.caption')}
+              championships={(id) => championshipsOfTeam(recordsOfTeam(records, id))}
+              recordsFor={(id, c) => latestMatches(inChampionships(recordsOfTeam(records, id), c), period)}
+              statsFor={(id, c) => statsFromRecords(inChampionships(recordsOfTeam(records, id), c), period)[id] ?? null} />
           )}
         </section>
       )}
 
       {tab === 'archive' && (
-        <StatsArchive records={records} aliases={aliases} teams={roster.teams} focus={[roster.pick.ownTeamId, roster.pick.oppTeamId]} onDelete={removeMatch} onMatch={match} onUnmatch={unmatch} />
+        <StatsArchive records={records} aliases={aliases} teams={roster.teams} focus={[roster.pick.ownTeamId, roster.pick.oppTeamId]} onDelete={removeMatch} onDeleteMany={removeMatches} onMatch={match} onUnmatch={unmatch} />
       )}
 
       {tab === 'estimate' && (

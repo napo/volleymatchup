@@ -44,7 +44,7 @@ const withDemo = async () => {
   render(<App />);
   await go('Squadre');
   fireEvent.click(screen.getByRole('button', { name: 'Carica squadre dimostrative' }));
-  await go('Statistiche');
+  await go('Dati');
 };
 const importFor = async (json: unknown) => {
   fireEvent.change(screen.getByLabelText('JSON, stringa o indirizzo'), { target: { value: JSON.stringify(json) } });
@@ -93,7 +93,7 @@ describe('statistics section', () => {
     expect(screen.getByText(/non una certezza/)).toBeTruthy();
     cleanup(); await closeDatabase();
     render(<App />);
-    await go('Statistiche');
+    await go('Dati');
     expect(Object.keys(await loadStats())).toHaveLength(2);
   });
 
@@ -247,7 +247,7 @@ describe('statistics section', () => {
 
   it('shows the import of the data in evidence, even before a team is chosen, and above the data of the team', async () => {
     render(<App />);
-    await go('Statistiche');
+    await go('Dati');
     const card = document.querySelector('[data-view="stats-import"]') as HTMLElement;
     expect(card).toBeTruthy();
     expect(card.textContent).toContain('Importa dati');
@@ -255,9 +255,9 @@ describe('statistics section', () => {
     expect(card.querySelector('input[type="file"]')).toBeNull();
     await go('Squadre');
     fireEvent.click(screen.getByRole('button', { name: 'Carica squadre dimostrative' }));
-    await go('Statistiche');
+    await go('Dati');
     const ready = await waitFor(() => { const c = document.querySelector('[data-view="stats-import"]') as HTMLElement; if (!c.querySelector('input[type="file"]')) throw new Error('no file input'); return c; });
-    const dataFor = [...document.querySelectorAll('.stats-view h2')].find((h) => h.textContent === 'Dati di una squadra' || /^Dati/.test(h.textContent ?? ''))!;
+    const dataFor = [...document.querySelectorAll('.stats-view h2')].find((h) => h.textContent === 'Dati di una squadra' || (/^Dati/.test(h.textContent ?? '') && !/facoltativi/.test(h.textContent ?? '')))!;
     expect(dataFor).toBeTruthy();
     expect(ready.compareDocumentPosition(dataFor) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
@@ -376,7 +376,7 @@ describe('archive of matches', () => {
     expect(await listMatches()).toHaveLength(3);
     fireEvent.click(screen.getByRole('button', { name: 'Sì, elimina 2 partite' }));
     await waitFor(async () => expect(await listMatches()).toHaveLength(1));
-    fireEvent.click(screen.getByLabelText('Seleziona tutte le partite'));
+    fireEvent.click(screen.getByLabelText('Seleziona tutte le partite trovate'));
     fireEvent.click(del());
     fireEvent.click(screen.getByRole('button', { name: 'Sì, elimina 1 partita' }));
     await waitFor(async () => expect(await listMatches()).toHaveLength(0));
@@ -396,5 +396,38 @@ describe('archive of matches', () => {
     const ownChoices = [...own!.options].map((o) => o.value);
     expect(ownChoices).not.toContain(opp!.value);
     expect([...opp!.options].map((o) => o.value)).not.toContain(own!.value);
+  });
+
+  it('filters, sorts and pages the archive', async () => {
+    await withDemo();
+    for (let k = 1; k <= 12; k++) {
+      const d = `2026-01-${String(k).padStart(2, '0')}`;
+      await importFor({ ...sample(k % 2 ? 'Hollywood Blockers' : 'Melodic Spikers', 0.62, 0.4, 10 + k), period: { from: d, to: d } });
+      clickUse();
+      await waitFor(async () => expect(await listMatches()).toHaveLength(k));
+    }
+    tab('Partite e nomi');
+    // ten rows a page, the newest first
+    await waitFor(() => expect(document.querySelectorAll('[data-view="archive"] [data-arch-select]')).toHaveLength(10));
+    expect(document.querySelector('[data-view="archive"] tbody th')!.textContent).toBe('2026-01-12');
+    fireEvent.click(document.querySelector('[data-view="archive"] [data-page="next"]')!);
+    expect(document.querySelectorAll('[data-view="archive"] [data-arch-select]')).toHaveLength(2);
+    fireEvent.click(document.querySelector('[data-view="archive"] [data-sort="date"]')!);
+    expect(document.querySelector('[data-view="archive"] tbody th')!.textContent).toBe('2026-01-01');
+    fireEvent.change(document.querySelector('[data-view="archive"] [data-table-filter]')!, { target: { value: 'melodic' } });
+    expect(document.querySelectorAll('[data-view="archive"] [data-arch-select]')).toHaveLength(6);
+  });
+
+  it('forgets the match of a name with a team when no match of that name is left', async () => {
+    await withDemo();
+    await importFor({ ...sample('Hollywood Blockers', 0.62, 0.4, 10), period: { from: '2026-01-10', to: '2026-01-10' } });
+    clickUse();
+    await waitFor(async () => expect(await listMatches()).toHaveLength(1));
+    const { matchName, loadAliases } = await import('../storage/matches');
+    await matchName('Hollywood Blockers', 'demo-hollywood-blockers');
+    tab('Partite e nomi');
+    fireEvent.click(await screen.findByRole('button', { name: 'Elimina la partita Hollywood Blockers del 2026-01-10' }));
+    await waitFor(async () => expect(await listMatches()).toHaveLength(0));
+    await waitFor(async () => expect(Object.keys(await loadAliases())).not.toContain('hollywood blockers'));
   });
 });

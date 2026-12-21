@@ -28,4 +28,14 @@ describe('phases read from the data', () => {
     expect(flat).toContain('"text":"3-"');
     expect((flat.match(/"data-low-data":"true"/g) ?? []).length).toBe(1);
   });
+
+  it('keeps phase 1 in view over the estimate, with a thick outline drawn last of the shapes', () => {
+    const edges = Array.from({ length: 12 }, () => ({ tone: 'even' as const, lowData: false }));
+    const scene = buildWheelScene({ start: { ra0: 2, rb0: 4, aServesFirst: false }, structureLabel: () => '', phaseNumbers: true, edges });
+    const flat = JSON.stringify(scene);
+    expect((flat.match(/"data-mark":"start-phase"/g) ?? []).length).toBe(1);
+    expect(flat.indexOf('"data-mark":"start-phase"')).toBeGreaterThan(flat.lastIndexOf('"data-edge":'));
+    // without the estimate the wheel is as before
+    expect(JSON.stringify(buildWheelScene({ start: { ra0: 2, rb0: 4, aServesFirst: false }, structureLabel: () => '' }))).not.toContain('start-phase');
+  });
 });
