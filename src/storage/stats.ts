@@ -12,7 +12,8 @@ import { listMatches } from './matches';
 
 const PERIOD_KEY = 'statsPeriod';
 
-export interface StatsEntry { data: MatchupRotationsData; origin: 'import' | 'manual'; savedAt: string; matches: number }
+/** `withSequence`: how many of the matches also carry the order of the rallies (set starts, service turns, serves in a row). */
+export interface StatsEntry { data: MatchupRotationsData; origin: 'import' | 'manual'; savedAt: string; matches: number; withSequence: number }
 export type StatsByTeam = Record<string, StatsEntry>;
 
 /** How many of the latest matches of a team are summed; null = all of them. */
@@ -32,7 +33,7 @@ export function statsFromRecords(records: readonly MatchRecord[], period: StatsP
     const chosen = latestMatches(recordsOfTeam(records, id), period);
     const data = sumRotations(chosen, chosen[0]?.data.team.name);
     if (!data) continue;
-    out[id] = { data, origin: chosen.every((r) => r.source === 'manual') ? 'manual' : 'import', savedAt: chosen.map((r) => r.importedAt).sort().at(-1) ?? '', matches: chosen.length };
+    out[id] = { data, origin: chosen.every((r) => r.source === 'manual') ? 'manual' : 'import', savedAt: chosen.map((r) => r.importedAt).sort().at(-1) ?? '', matches: chosen.length, withSequence: chosen.filter((r) => r.sequence).length };
   }
   return out;
 }

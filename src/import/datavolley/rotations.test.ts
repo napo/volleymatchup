@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { DvwError, dvwPlayers, dvwRotations, readDvw } from './rotations';
+import { DvwError, dvwPlayers, dvwRotations, dvwSequence, readDvw } from './rotations';
 
 // Fictitious demo match (Hollywood Blockers against Melodic Spikers) from OpenVolleyScout: 3 sets, 25-20 25-23 30-28.
 const bytes = new Uint8Array(readFileSync(new URL('./fixtures/demo-hollywood-blockers-melodic-spikers.dvw', import.meta.url)));
@@ -56,5 +56,26 @@ describe('Data Volley file to rotation counts', () => {
   it('rejects what is not a scout file, and a file with no rallies', () => {
     expect(() => readDvw('questo non è un file dvw')).toThrow(DvwError);
     expect(() => readDvw(new Uint8Array([1, 2, 3]))).toThrow(DvwError);
+  });
+});
+
+describe('Data Volley file to the order of the rallies', () => {
+  it('takes one start per set, and as many serves as the serving rallies of the team', () => {
+    const file = readDvw(bytes);
+    for (const side of ['home', 'away'] as const) {
+      const seq = dvwSequence(file, side)!;
+      const d = dvwRotations(file, side);
+      expect(seq.starts.length).toBe(d.sample.sets);
+      expect(seq.starts.every((s) => s.setterPosition !== null)).toBe(true);
+      expect(new Set(seq.starts.map((s) => s.set)).size).toBe(seq.starts.length);
+      const serves = seq.servers.reduce((n, x) => n + x.serves, 0);
+      expect(serves).toBeLessThanOrEqual(d.rotations.reduce((n, r) => n + r.bp.rallies, 0) + (d.sample.excludedRallies ?? 0));
+      expect(seq.serveTurns).toBeGreaterThan(0);
+      expect(seq.servers.reduce((n, x) => n + x.turns, 0)).toBeLessThanOrEqual(seq.serveTurns);
+    }
+    // in each set exactly one team serves first
+    const h = dvwSequence(file, 'home')!.starts;
+    const a = dvwSequence(file, 'away')!.starts;
+    h.forEach((s, i) => expect(s.serving).toBe(!a[i]!.serving));
   });
 });

@@ -287,3 +287,5 @@ button.danger { border-color: #a40000; color: #a40000; font-weight: 600; }
   /* Links of the Info and FAQ pages: a comfortable line to tap. */
   .card p a, .card li a, .card dd a { display: inline-block; padding-block: .6rem; margin-block: -.6rem; }
 }
+.advisor label.check { display: flex; align-items: center; gap: .5rem; font-weight: 600; } .advisor-stats-summary { border: 1px solid currentColor; border-radius: .4rem; padding: .4rem .8rem; margin: .6rem 0; } .advisor-stats-summary h5 { margin: .2rem 0; font-size: 1rem; } .advisor-stats-summary ul { margin: .2rem 0; padding-left: 1.2rem; }
+.team-data { border-collapse: collapse; width: 100%; margin: .6rem 0; } .team-data caption { text-align: left; font-weight: 600; padding-bottom: .3rem; } .team-data th, .team-data td { padding: .35rem .5rem; border-bottom: 1px solid currentColor; text-align: left; } .team-data td:nth-child(3), .team-data td:nth-child(4), .team-data thead th:nth-child(3), .team-data thead th:nth-child(4) { text-align: center; } .team-data input[type=radio] { width: 1.3rem; height: 1.3rem; }

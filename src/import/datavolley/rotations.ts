@@ -9,6 +9,7 @@
 // counted as excluded. Nothing is invented.
 
 import { validateRotationsData, type MatchupRotationsData, type RallyCount } from '../../core/stats/exchange';
+import { sequenceOf, type MatchSequence, type SequenceRally } from '../../core/stats/sequence';
 import type { ArchivePlayer } from '../../exchange/zrv';
 import type { TeamSide } from './common';
 import { parseDataVolleyFile } from './parser';
@@ -75,6 +76,23 @@ export function dvwRotations(file: DvwFile, side: TeamSide, appVersion = ''): Ma
   const checked = validateRotationsData(data);
   if (!checked.ok) throw new DvwError('damaged');
   return checked.data;
+}
+
+/** The order of the rallies of one team of the file: set starts, service turns, serves in a row per server. */
+export function dvwSequence(file: DvwFile, side: TeamSide): MatchSequence | null {
+  const rallies: SequenceRally[] = [];
+  let open: SequenceRally | null = null;
+  for (const row of file.match.scoutRows) {
+    if (row.type === 'touch' && row.skill === 'serve') {
+      const P = side === 'home' ? row.lineup.homeSetterPosition : row.lineup.awaySetterPosition;
+      const serving = row.teamSide === side;
+      open = { set: row.setNumber ?? 0, P: isPos(P) ? P : null, serving, server: serving && row.playerNumber !== undefined ? String(row.playerNumber) : null };
+    } else if (row.type === 'point' && open) {
+      rallies.push(open);
+      open = null;
+    }
+  }
+  return sequenceOf(rallies);
 }
 
 /** Players of one team of the file (number and name): only for the user's check, no statistic is read from them. */

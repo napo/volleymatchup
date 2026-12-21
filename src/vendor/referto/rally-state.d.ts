@@ -9,6 +9,10 @@ export interface RefertoSideState {
   P: number | null;
   reliable: boolean;
   setter: { number: string | null; status: string };
+  /** Jersey number of the server written on the scoresheet for this rally, null when not known. */
+  server?: string | number | null;
+  /** Players in positions 1-6 (index 0-5), null when not known. */
+  positions?: Array<string | number | null>;
 }
 
 export interface RefertoRallyState {

@@ -308,15 +308,24 @@ describe('tactics advisor, statistical analysis', () => {
     advance(1);
     const stats = await waitFor(() => { const b = document.querySelector('[data-advisor-case-kind="stats"]'); expect(b).toBeTruthy(); return b!; });
     fireEvent.click(stats);
-    const toggle = document.querySelector('[data-advisor-stats] button[aria-pressed]') as HTMLButtonElement;
-    const own = document.querySelector('[data-advisor-stats-team="own"]') as HTMLInputElement;
-    expect([...document.querySelectorAll('#advisor-stats-teams-own option')].map((o) => o.getAttribute('value'))).toContain('Hollywood Blockers');
-    fireEvent.change(own, { target: { value: 'hollywood blockers' } });
-    fireEvent.change(document.querySelector('[data-advisor-stats-team="opp"]')!, { target: { value: 'Melodic Spikers' } });
+    await waitFor(() => expect(document.querySelector('[data-team-own="demo-hollywood-blockers"]')).toBeTruthy());
+    fireEvent.click(document.querySelector('[data-team-own="demo-hollywood-blockers"]')!);
+    fireEvent.click(document.querySelector('[data-team-opp="demo-melodic-spikers"]')!);
+    // one team per column, never the same team in both
+    fireEvent.click(document.querySelector('[data-team-opp="demo-hollywood-blockers"]')!);
+    await waitFor(() => expect((document.querySelector('[data-team-own="demo-hollywood-blockers"]') as HTMLInputElement).checked).toBe(false));
+    expect(document.querySelectorAll('[data-team-data-table] input[name="team-data-opp"]:checked').length).toBe(1);
+    fireEvent.click(document.querySelector('[data-team-own="demo-hollywood-blockers"]')!);
+    fireEvent.click(document.querySelector('[data-team-opp="demo-melodic-spikers"]')!);
+    await waitFor(() => expect((document.querySelector('[data-team-opp="demo-melodic-spikers"]') as HTMLInputElement).checked).toBe(true));
+    expect((document.querySelector('[data-team-own="demo-hollywood-blockers"]') as HTMLInputElement).checked).toBe(true);
     expect(document.querySelector('[data-advisor-stats-load]')).toBeTruthy();
-    expect(toggle.getAttribute('aria-pressed')).toBe('false');
+    const toggle = await waitFor(() => { const x = document.querySelector('[data-advisor-stats-toggle] input') as HTMLInputElement; expect(x).toBeTruthy(); return x; });
+    expect(toggle.checked).toBe(false);
+    expect(document.querySelector('[data-advisor-stats-summary]')!.textContent).toContain('Hollywood Blockers');
     fireEvent.click(toggle);
-    await waitFor(() => expect((document.querySelector('[data-advisor-stats] button[aria-pressed]') as HTMLButtonElement).getAttribute('aria-pressed')).toBe('true'));
+    await waitFor(() => expect((document.querySelector('[data-advisor-stats-toggle] input') as HTMLInputElement).checked).toBe(true));
+    expect(document.querySelector('[data-advisor-case-back]')!.textContent).toBe('Torna ai vincoli');
   });
 });
 
@@ -341,12 +350,14 @@ describe('tactics advisor, statistical analysis', () => {
     Object.defineProperty(again, 'arrayBuffer', { value: async () => bytes.buffer });
     fireEvent.change(input, { target: { files: [dvw, again] } });
     await waitFor(() => expect(document.querySelector('[data-advisor-import-done]'), document.querySelector('[data-advisor-stats]')?.textContent ?? 'none').toBeTruthy(), { timeout: 4000 });
-    await waitFor(() => expect(document.querySelector('[data-advisor-stats] button[aria-pressed]')).toBeTruthy());
+    await waitFor(() => expect(document.querySelector('[data-advisor-stats-toggle] input')).toBeTruthy());
+    expect(document.querySelector('[data-advisor-stats-summary]')).toBeTruthy();
     await waitFor(() => expect(document.querySelectorAll('[data-advisor-import-done]').length).toBe(2));
     expect(document.querySelector('[data-advisor-import-done]')!.textContent).toContain('set1.dvw');
     expect(document.querySelectorAll('[data-advisor-import-done]')[1]!.textContent).toContain('già importato');
-    expect((document.querySelector('[data-advisor-stats-team="own"]') as HTMLInputElement).value).not.toBe('');
-    expect((document.querySelector('[data-advisor-stats-team="opp"]') as HTMLInputElement).value).not.toBe('');
+    expect(document.querySelectorAll('[data-team-data-table] input[name="team-data-own"]:checked').length).toBe(1);
+    expect(document.querySelectorAll('[data-team-data-table] input[name="team-data-opp"]:checked').length).toBe(1);
+    expect(document.querySelector('[data-team-data-table]')!.textContent).toContain('sequenze in 1');
   });
 
 describe('tactics advisor, list of requests', () => {
@@ -358,7 +369,7 @@ describe('tactics advisor, list of requests', () => {
     fireEvent.click(document.querySelector('[data-advisor-next-step]')!);
     fireEvent.click(document.querySelector('[data-advisor-case-kind="stats"]')!);
     expect(document.querySelector('[data-advisor-stats-empty]')).toBeTruthy();
-    expect(document.querySelector('[data-advisor-stats-team]')).toBeNull();
+    expect(document.querySelector('[data-team-data-table]')).toBeNull();
     expect(document.querySelector('[data-advisor-stats-import]')).toBeTruthy();
     expect(document.querySelector('[data-advisor-stats-need]')).toBeTruthy();
     expect(document.querySelector('[data-advisor-stats] button[aria-pressed]')).toBeNull();

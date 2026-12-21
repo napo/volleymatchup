@@ -8,7 +8,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import type { RefertoMatch } from '../../vendor/referto/parser-api';
 import { DvwError } from '../datavolley/rotations';
-import { REFERTO_LABEL, refertoFile, refertoRotations } from './rotations';
+import { REFERTO_LABEL, refertoFile, refertoRotations, refertoSequence } from './rotations';
 
 const match = JSON.parse(readFileSync(`${process.cwd()}/src/import/referto/fixtures/demo-melodic-spikers-hollywood-blockers.json`, 'utf8')) as RefertoMatch;
 const total = (d: ReturnType<typeof refertoRotations>, k: 'bp' | 'cp', f: 'rallies' | 'won') => d.rotations.reduce((n, r) => n + r[k][f], 0);
@@ -51,5 +51,19 @@ describe('Italian scoresheet to matchup-rotations', () => {
 
   it('says so when the chosen player never is the setter on court', () => {
     expect(() => refertoRotations(match, 'home', '999')).toThrow(DvwError);
+  });
+});
+
+describe('Italian scoresheet to the order of the rallies', () => {
+  it('needs the setter, then gives one start per set, the service turns and the servers', () => {
+    expect(refertoSequence(match, 'home', undefined)).toBeNull();
+    const seq = refertoSequence(match, 'home', '12')!;
+    expect(seq.starts.map((s) => s.set)).toEqual(match.sets.map((_, i) => i + 1));
+    expect(seq.serveTurns).toBeGreaterThan(0);
+    expect(seq.servers.length).toBeGreaterThan(0);
+    expect(seq.servers.every((x) => x.serves >= x.turns)).toBe(true);
+    const total = match.sets.reduce((n, s) => n + s.scoreOwn + s.scoreOther, 0);
+    expect(seq.servers.reduce((n, x) => n + x.serves, 0)).toBeLessThan(total);
+    expect(refertoFile(match).sequence?.('home', '12')).toEqual(seq);
   });
 });

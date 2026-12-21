@@ -5,6 +5,7 @@
 // Counts of several matches are summed (a rate is always won / rallies, computed by the reader), never averaged
 // as rates. Nothing is estimated here: the sample size always travels with the sum.
 
+import type { MatchSequence } from './sequence';
 import type { MatchupRotationsData, PairingCounts, RallyCount, RotationCounts } from './exchange';
 
 export type MatchSource = 'dvw' | 'tiebreak' | 'referto' | 'zrv' | 'json' | 'manual' | 'earlier';
@@ -21,6 +22,8 @@ export interface MatchRecord {
   playedOn: string | null;
   importedAt: string;
   data: MatchupRotationsData;
+  /** Set starts, service turns and serves in a row, when the file had the rallies one by one (not the .zrv archives). */
+  sequence?: MatchSequence;
 }
 
 /** Lower case, no accents, only letters and digits separated by one space: the key to compare names. */

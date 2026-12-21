@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { normName, playedOnOf, type MatchSource } from '../core/stats/archive';
 import type { MatchupRotationsData } from '../core/stats/exchange';
+import type { MatchSequence } from '../core/stats/sequence';
 import { rememberSetters, setterQuestion } from '../core/stats/setters';
 import { newTeam } from '../core/team/team';
 import { REFERTO_VOLLEY_URL } from '../config';
@@ -82,7 +83,7 @@ export function StatsFileImport({ onImported }: Props) {
 
   /** Counts the job when every team can be read. Returns the job back when a setter is still missing. */
   const run = async (job: Job, places: { own: string; opp: string }): Promise<Job | null> => {
-    const reads: { side: TeamSide; data: MatchupRotationsData; numbers: string[]; setters: string[] }[] = [];
+    const reads: { side: TeamSide; data: MatchupRotationsData; numbers: string[]; setters: string[]; sequence: MatchSequence | null }[] = [];
     const need: TeamSide[] = [];
     const ask: Job['ask'] = {};
     const known: Job['known'] = {};
@@ -101,7 +102,13 @@ export function StatsFileImport({ onImported }: Props) {
         setters = [...new Set([...q.setters, ...(job.setters[side] ?? [])])];
         if (!job.answered && (q.ask.length > 0 || q.setters.length === 0)) { need.push(side); ask[side] = q.ask; known[side] = q.setters; continue; }
       }
-      try { reads.push({ side, data: job.file.read(side, setters.length ? setters.join(',') : undefined), numbers, setters }); }
+      const setter = setters.length ? setters.join(',') : undefined;
+      try {
+        const data = job.file.read(side, setter);
+        let sequence: MatchSequence | null = null;
+        try { sequence = job.file.sequence?.(side, setter) ?? null; } catch { sequence = null; }
+        reads.push({ side, data, numbers, setters, sequence });
+      }
       catch (e) {
         if (e instanceof DvwError && e.code === 'noSetter') need.push(side);
         else if (reads.length === 0 && firstError === null) firstError = e;
@@ -111,13 +118,14 @@ export function StatsFileImport({ onImported }: Props) {
     if (reads.length === 0) throw firstError ?? new DvwError('noRallies');
     const ids: string[] = [];
     let saved = 0;
-    for (const { side, data, numbers, setters } of reads) {
+    for (const { side, data, numbers, setters, sequence } of reads) {
       const id = await teamIdOf(data.team.name);
       if (numbers.length > 0) await saveKnownSetters(id, rememberSetters((await loadKnownSetters())[id], numbers, setters));
       ids.push(id);
       await matchName(data.team.name, id);
-      const rec = makeRecord(id, data, job.source, { playedOn: playedOnOf(data) ?? job.file.date ?? null, opponentName: job.file.names[side === 'home' ? 'away' : 'home'] || null });
-      if ((await addMatch(rec, 'skip')) === 'saved') saved += 1;
+      const rec = makeRecord(id, data, job.source, { playedOn: playedOnOf(data) ?? job.file.date ?? null, opponentName: job.file.names[side === 'home' ? 'away' : 'home'] || null, sequence });
+      const outcome = await addMatch(rec, 'skip');
+      if (outcome === 'saved' || outcome === 'replaced') saved += 1;
     }
     // the teams of the first file fill the empty places of the match
     const patch: { ownTeamId?: string; oppTeamId?: string } = {};

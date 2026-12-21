@@ -9,6 +9,7 @@
 // Only rallies are counted; nothing is read as individual efficiency. Valid for the Italian (FIPAV) scoresheets.
 
 import { isoDateOf } from '../../core/stats/archive';
+import { sequenceOf, type MatchSequence, type SequenceRally } from '../../core/stats/sequence';
 import { validateRotationsData, type MatchupRotationsData, type RallyCount } from '../../core/stats/exchange';
 import type { ArchivePlayer } from '../../exchange/zrv';
 import type { RefertoMatch, RefertoTeam } from '../../vendor/referto/parser-api';
@@ -100,12 +101,30 @@ export function refertoRotations(match: RefertoMatch, side: TeamSide, setter: st
   return checked.data;
 }
 
+/** The order of the rallies of one team of the scoresheet: set starts, service turns, serves in a row per server. */
+export function refertoSequence(match: RefertoMatch, side: TeamSide, setter: string | undefined): MatchSequence | null {
+  if (!setter) return null;
+  const marked = withSetter(match, side, setter);
+  const team = teamOf(side);
+  const rallies: SequenceRally[] = [];
+  marked.sets.forEach((_, index) => {
+    for (const state of setStates(marked, index).states) {
+      const mine = state.teams[team];
+      const serving = state.servingTeam === team;
+      const server = serving ? (mine.server ?? mine.positions?.[0] ?? null) : null;
+      rallies.push({ set: state.set, P: mine.P, serving, server: server === null || server === undefined || server === '' ? null : String(server) });
+    }
+  });
+  return sequenceOf(rallies);
+}
+
 /** The scoresheet as a two-team file for the Statistics screen. */
 export function refertoFile(match: RefertoMatch): SideFile {
   return {
     names: { home: match.team, away: match.opponent },
     date: isoDateOf(match.date),
     read: (side, setter) => refertoRotations(match, side, setter),
+    sequence: (side, setter) => refertoSequence(match, side, setter),
     players: (side) => players(match, side, false),
     setterChoices: (side) => players(match, side, true),
   };

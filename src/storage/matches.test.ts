@@ -45,6 +45,16 @@ describe('archive of matches', () => {
     expect(await listMatches()).toHaveLength(1);
     expect(await addMatch(rec('t1', 'Trento', '2026-01-11'))).toBe('saved');
   });
+  it('a match imported again with its sequence replaces the copy without it, and the sequence is kept in the store', async () => {
+    expect(await addMatch(rec('t1', 'Trento', '2026-01-10'))).toBe('saved');
+    const sequence = { version: 1 as const, starts: [{ set: 1, setterPosition: 1 as const, serving: true }], serveTurns: 1, servers: [{ number: '7', turns: 1, serves: 2 }] };
+    const withSeq = makeRecord('t1', sample('Trento', 0.6, 0.4, 10), 'json', { playedOn: '2026-01-10', sequence });
+    expect(await addMatch(withSeq, 'skip')).toBe('replaced');
+    const all = await listMatches();
+    expect(all).toHaveLength(1);
+    expect(all[0]!.sequence).toEqual(sequence);
+    expect(await addMatch(makeRecord('t1', sample('Trento', 0.6, 0.4, 10), 'json', { playedOn: '2026-01-10', sequence }), 'skip')).toBe('skipped');
+  });
   it('keeps a single typed record per team', async () => {
     await saveMatch(makeRecord('t1', sample('Trento', 0.6, 0.4, 10), 'manual'));
     await saveMatch(makeRecord('t1', sample('Trento', 0.6, 0.4, 20), 'manual'));

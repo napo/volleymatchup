@@ -6,6 +6,7 @@
 // back is validated again with the contract: a damaged record is dropped.
 
 import { isIsoDate, isSameMatch, normName, playedOnOf, type MatchRecord, type MatchSource } from '../core/stats/archive';
+import { sanitizeSequence, type MatchSequence } from '../core/stats/sequence';
 import { validateRotationsData, type MatchupRotationsData } from '../core/stats/exchange';
 import { notifyStorageError, openDatabase, readSetting, writeSetting } from './db';
 
@@ -22,6 +23,7 @@ export function sanitizeMatch(raw: unknown): MatchRecord | null {
   const r = raw as Record<string, unknown>;
   const checked = validateRotationsData(r.data);
   if (!checked.ok || typeof r.id !== 'string' || !r.id) return null;
+  const sequence = sanitizeSequence(r.sequence);
   const name = typeof r.teamName === 'string' && r.teamName.trim() ? r.teamName : checked.data.team.name;
   return {
     id: r.id,
@@ -32,6 +34,7 @@ export function sanitizeMatch(raw: unknown): MatchRecord | null {
     playedOn: isIsoDate(r.playedOn) ? r.playedOn : null,
     importedAt: typeof r.importedAt === 'string' ? r.importedAt : '',
     data: checked.data,
+    ...(sequence ? { sequence } : {}),
   };
 }
 
@@ -81,7 +84,9 @@ export async function findSameMatch(record: MatchRecord): Promise<MatchRecord | 
 export async function addMatch(record: MatchRecord, onDuplicate: 'replace' | 'skip' | 'ask' = 'ask'): Promise<'saved' | 'replaced' | 'duplicate' | 'skipped' | 'failed'> {
   const same = await findSameMatch(record);
   if (same && onDuplicate === 'ask') return 'duplicate';
-  if (same && onDuplicate === 'skip') return 'skipped';
+  // A match imported before the sequences were read gets them now: same counts, more data.
+  const adds = same !== undefined && !same.sequence && record.sequence !== undefined;
+  if (same && onDuplicate === 'skip' && !adds) return 'skipped';
   if (same) await deleteMatch(same.id);
   return (await saveMatch(record)) ? (same ? 'replaced' : 'saved') : 'failed';
 }
@@ -115,9 +120,10 @@ export async function unmatchName(name: string): Promise<void> {
 }
 
 /** A new record for counts read or typed for a team. The date is the one of the counts, when they carry a single day. */
-export function makeRecord(teamId: string | null, data: MatchupRotationsData, source: MatchSource, extra: { playedOn?: string | null; opponentName?: string | null } = {}): MatchRecord {
+export function makeRecord(teamId: string | null, data: MatchupRotationsData, source: MatchSource, extra: { playedOn?: string | null; opponentName?: string | null; sequence?: MatchSequence | null } = {}): MatchRecord {
   return {
     id: source === 'manual' && teamId ? manualId(teamId) : newMatchId(), teamId, teamName: data.team.name, opponentName: extra.opponentName ?? null,
     source, playedOn: extra.playedOn !== undefined ? extra.playedOn : playedOnOf(data), importedAt: new Date().toISOString(), data,
+    ...(extra.sequence ? { sequence: extra.sequence } : {}),
   };
 }

@@ -9,7 +9,8 @@ import { isoDateOf } from '../core/stats/archive';
 import type { MatchupRotationsData } from '../core/stats/exchange';
 import type { ArchivePlayer } from '../exchange/zrv';
 import type { TeamSide } from './datavolley/common';
-import { dvwPlayers, dvwRotations, type DvwFile } from './datavolley/rotations';
+import type { MatchSequence } from '../core/stats/sequence';
+import { dvwPlayers, dvwRotations, dvwSequence, type DvwFile } from './datavolley/rotations';
 
 export interface SideFile {
   names: Record<TeamSide, string>;
@@ -18,6 +19,8 @@ export interface SideFile {
   /** Counts the rallies of one team. `setter` (jersey number, or several separated by commas) is asked only by files that do not say who the setter is. */
   read: (side: TeamSide, setter?: string) => MatchupRotationsData;
   players: (side: TeamSide) => ArchivePlayer[];
+  /** The order of the rallies of one team (set starts, service turns, serves in a row), when the file has the rallies one by one. */
+  sequence?: (side: TeamSide, setter?: string) => MatchSequence | null;
   /** Candidates for the setter of a team, when the file does not say: the app asks the user. */
   setterChoices?: (side: TeamSide) => ArchivePlayer[];
 }
@@ -26,5 +29,6 @@ export const fromDvw = (file: DvwFile): SideFile => ({
   names: file.names,
   date: isoDateOf(file.match.metadata?.date),
   read: (side) => dvwRotations(file, side),
+  sequence: (side) => dvwSequence(file, side),
   players: (side) => dvwPlayers(file, side),
 });
