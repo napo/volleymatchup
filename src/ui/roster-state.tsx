@@ -37,7 +37,14 @@ export function RosterProvider({ children }: { children: ReactNode }) {
   const [schemes, setSchemes] = useState<CustomScheme[]>([]);
   const [loaded, setLoaded] = useState(false);
   const [pick, setPickState] = useState<MatchPick>({ ownTeamId: '', ownLineupId: '', oppTeamId: '', oppLineupId: '' });
-  const setPick = useCallback((patch: Partial<MatchPick>) => setPickState((c) => ({ ...c, ...patch })), []);
+  // A team never plays itself: the side just set wins, the other side is emptied.
+  const setPick = useCallback((patch: Partial<MatchPick>) => setPickState((c) => {
+    const n = { ...c, ...patch };
+    if (n.ownTeamId && n.ownTeamId === n.oppTeamId) {
+      if (patch.ownTeamId !== undefined) { n.oppTeamId = ''; n.oppLineupId = ''; } else { n.ownTeamId = ''; n.ownLineupId = ''; }
+    }
+    return n;
+  }), []);
 
   useEffect(() => {
     let cancelled = false;

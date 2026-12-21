@@ -7,7 +7,7 @@ import type { MatchSequence } from '../core/stats/sequence';
 import { rememberSetters, setterQuestion } from '../core/stats/setters';
 import { newTeam } from '../core/team/team';
 import { REFERTO_VOLLEY_URL } from '../config';
-import { readZrv, ZrvError } from '../exchange/zrv';
+import { readZrvSidesAsync, ZrvError } from '../exchange/zrv';
 import type { TeamSide } from '../import/datavolley/common';
 import { DvwError, readDvw, type DvwErrorCode } from '../import/datavolley/rotations';
 import type { SetterGuess } from '../import/referto/infer-setters';
@@ -60,14 +60,33 @@ function GuessNote({ t, guess }: { t: Translate; guess: SetterGuess | null }) {
   );
 }
 
+/** Lets the browser draw the progress before a long step that holds the page (reading a large file). */
+const paint = (): Promise<void> => new Promise((resolve) => {
+  if (typeof requestAnimationFrame === 'function') requestAnimationFrame(() => setTimeout(resolve, 0));
+  else setTimeout(resolve, 0);
+});
+
+/** Size of a file for people: 16,2 MB, 340 kB. */
+const sizeText = (bytes: number, lang: string): string => {
+  const mb = bytes / (1024 * 1024);
+  return mb >= 1 ? `${mb.toLocaleString(lang, { maximumFractionDigits: 1 })} MB` : `${Math.max(1, Math.round(bytes / 1024))} kB`;
+};
+
+/** Above this size the coach is told that the reading takes a while. */
+const BIG_FILE = 5 * 1024 * 1024;
+
+type Step = 'open' | 'read' | 'save';
+interface Progress { name: string; size: number; index: number; total: number; step: Step; detail?: string }
+
 const errorText = (t: Translate, err: unknown, fallback: DvwErrorCode): string =>
   err instanceof ZrvError ? t(`st.zrvErr.${err.code}`) : t(`st.dvwErr.${err instanceof DvwError ? err.code : fallback}`);
 
 /** The archive of Referto Volley (.zrv) as a two-team file: the counts of both teams are read at once. */
 async function zrvFile(bytes: Uint8Array): Promise<SideFile> {
-  const own = await readZrv(bytes, 'own');
-  let other: MatchupRotationsData | null = null;
-  try { other = await readZrv(bytes, 'other'); } catch { other = null; }
+  const both = await readZrvSidesAsync(bytes);
+  if (both.own instanceof Error) throw both.own;
+  const own = both.own;
+  const other: MatchupRotationsData | null = both.other instanceof Error ? null : both.other;
   const data: Record<TeamSide, MatchupRotationsData | null> = { home: own, away: other };
   return {
     names: { home: own.team.name, away: other?.team.name ?? '' },
@@ -83,9 +102,12 @@ async function zrvFile(bytes: Uint8Array): Promise<SideFile> {
  * team, because it does not say.
  */
 export function StatsFileImport({ onImported }: Props) {
-  const { t } = useApp();
+  const { t, settings } = useApp();
   const roster = useRoster();
   const [busy, setBusy] = useState(false);
+  const [progress, setProgress] = useState<Progress | null>(null);
+  /** Shows where the reading is and lets the page draw it. */
+  const stepTo = async (step: Step, detail?: string): Promise<void> => { setProgress((p) => (p ? { ...p, step, ...(detail ? { detail } : {}) } : p)); await paint(); };
   const [lines, setLines] = useState<Line[]>([]);
   const [pending, setPending] = useState<Job[]>([]);
   const [sawPdf, setSawPdf] = useState(false);
@@ -144,6 +166,7 @@ export function StatsFileImport({ onImported }: Props) {
     }
     if (need.length > 0) return { ...job, need, ask, known, setters: proposed, guess };
     if (reads.length === 0) throw firstError ?? new DvwError('noRallies');
+    await stepTo('save');
     const ids: string[] = [];
     let saved = 0;
     for (const { side, data, numbers, setters, sequence } of reads) {
@@ -168,9 +191,11 @@ export function StatsFileImport({ onImported }: Props) {
     const mk = (file: SideFile, source: MatchSource, label: string, n: number): Job => ({ id: firstId + n, label, file, source, need: [], ask: {}, known: {}, setters: {}, guess: {}, answered: false });
     if (/\.pdf$/i.test(f.name)) {
       const { readRefertoPdf, refertoFile } = await import('../import/referto/rotations');
-      return [mk(refertoFile(await readRefertoPdf(f)), 'referto', f.name, 0)];
+      await stepTo('read');
+      return [mk(refertoFile(await readRefertoPdf(f, (message) => setProgress((p) => (p ? { ...p, detail: message } : p)))), 'referto', f.name, 0)];
     }
     const bytes = new Uint8Array(await f.arrayBuffer());
+    await stepTo('read');
     if (/\.dvw$/i.test(f.name)) return [mk(fromDvw(readDvw(bytes)), 'dvw', f.name, 0)];
     if (/\.zrv$/i.test(f.name)) return [mk(await zrvFile(bytes), 'zrv', f.name, 0)];
     const { tiebreakGames, readTiebreak } = await import('../import/tiebreak/rotations');
@@ -187,8 +212,10 @@ export function StatsFileImport({ onImported }: Props) {
     const waiting: Job[] = [];
     const log: Line[] = [];
     let changed = false;
-    for (const f of files) {
+    for (const [index, f] of files.entries()) {
       const pdf = /\.pdf$/i.test(f.name);
+      setProgress({ name: f.name, size: f.size, index: index + 1, total: files.length, step: 'open' });
+      await paint();
       if (!/\.(pdf|dvw|zrv|db|sqlite)$/i.test(f.name)) { log.push({ id: id++, ok: false, text: `${f.name}: ${t('advisorImportFormat')}` }); continue; }
       if (f.size > MAX_BYTES || (pdf && f.size > 20 * 1024 * 1024)) { log.push({ id: id++, ok: false, text: `${f.name}: ${t('st.zrvErr.tooLarge')}` }); continue; }
       if (pdf) setSawPdf(true);
@@ -206,6 +233,7 @@ export function StatsFileImport({ onImported }: Props) {
     setNextId(id);
     setLines((cur) => [...cur, ...log]);
     setPending((cur) => [...cur, ...waiting]);
+    setProgress(null);
     setBusy(false);
     if (changed) onImported();
   };
@@ -239,7 +267,18 @@ export function StatsFileImport({ onImported }: Props) {
         <span>{t('advisorImportButton')}</span>
         <input type="file" multiple accept={ACCEPT} disabled={busy} onChange={(e) => { const fs = [...(e.target.files ?? [])]; e.target.value = ''; if (fs.length) void open(fs); }} data-advisor-stats-import="true" />
       </label>
-      {busy && <p role="status">{t('advisorImportReading')}</p>}
+      {busy && (
+        <div className="import-progress" role="status" aria-live="polite" data-import-progress={progress?.step ?? 'busy'}>
+          <span className="spinner" aria-hidden="true" />
+          {progress ? (
+            <div>
+              <p><strong>{t('advisorImportFile', { i: progress.index, n: progress.total, name: progress.name, size: sizeText(progress.size, settings.language) })}</strong></p>
+              <p>{t(`advisorImportStep.${progress.step}`)}{progress.detail ? `: ${progress.detail}` : ''}</p>
+              {progress.size > BIG_FILE && progress.step !== 'save' && <p className="muted" data-import-big="true">{t('advisorImportBig')}</p>}
+            </div>
+          ) : <p>{t('advisorImportReading')}</p>}
+        </div>
+      )}
       {sawPdf && <p role="note" data-advisor-referto-better="true">{t('advisorRefertoBetter')}</p>}
       {pending.length > 0 && (
         <div className="setter-asks" data-advisor-import-setters="true">

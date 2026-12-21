@@ -23,8 +23,16 @@ interface Props {
 export function StatsArchive({ records, aliases, teams, focus, onDelete, onMatch, onUnmatch }: Props) {
   const { t } = useApp();
   const [picked, setPicked] = useState<Record<string, string>>({});
+  // Matches flagged for deletion, and the second step that asks to confirm (nothing is deleted with one tap).
+  const [flagged, setFlagged] = useState<ReadonlySet<string>>(new Set());
+  const [confirming, setConfirming] = useState(false);
   const teamName = (id: string | null): string | null => (id ? teams.find((x) => x.id === id)?.name ?? null : null);
   const ordered = latestMatches(records, null);
+  const chosen = ordered.filter((r) => flagged.has(r.id));
+  const allFlagged = ordered.length > 0 && chosen.length === ordered.length;
+  const flag = (id: string) => { setConfirming(false); setFlagged((cur) => { const n = new Set(cur); if (n.has(id)) n.delete(id); else n.add(id); return n; }); };
+  const flagAll = () => { setConfirming(false); setFlagged(allFlagged ? new Set() : new Set(ordered.map((r) => r.id))); };
+  const deleteChosen = () => { for (const r of chosen) onDelete(r.id); setFlagged(new Set()); setConfirming(false); };
   const dateOf = (r: MatchRecord): string => r.playedOn ?? t('st.arch.unknownDate');
 
   const waiting = new Map<string, string>();
@@ -76,12 +84,14 @@ export function StatsArchive({ records, aliases, teams, focus, onDelete, onMatch
           <div className="table-wrap">
             <table className="starts">
               <thead><tr>
+                <th scope="col"><input type="checkbox" checked={allFlagged} onChange={flagAll} aria-label={t('st.arch.selectAll')} data-arch-select-all="true" /></th>
                 <th scope="col">{t('st.arch.date')}</th><th scope="col">{t('st.arch.nameInFile')}</th><th scope="col">{t('st.arch.opponent')}</th>
                 <th scope="col">{t('st.arch.source')}</th><th scope="col">{t('st.arch.rallies')}</th><th scope="col">{t('st.arch.team')}</th><th scope="col" />
               </tr></thead>
               <tbody>
                 {ordered.map((r) => (
-                  <tr key={r.id}>
+                  <tr key={r.id} className={flagged.has(r.id) ? 'is-flagged' : undefined}>
+                    <td><input type="checkbox" checked={flagged.has(r.id)} onChange={() => flag(r.id)} aria-label={t('st.arch.selectOne', { name: r.teamName, date: dateOf(r) })} data-arch-select={r.id} /></td>
                     <th scope="row">{dateOf(r)}</th>
                     <td>{r.teamName}</td>
                     <td>{r.opponentName ?? '-'}</td>
@@ -93,6 +103,19 @@ export function StatsArchive({ records, aliases, teams, focus, onDelete, onMatch
                 ))}
               </tbody>
             </table>
+          </div>
+        )}
+        {ordered.length > 0 && (
+          <div className="buttons" data-arch-bulk="true">
+            {!confirming ? (
+              <button type="button" disabled={chosen.length === 0} onClick={() => setConfirming(true)} data-arch-delete-chosen="true">{t('st.arch.deleteChosen', { n: chosen.length })}</button>
+            ) : (
+              <>
+                <p role="alert">{chosen.length === 1 ? t('st.arch.confirm1') : t('st.arch.confirm', { n: chosen.length })}</p>
+                <button type="button" className="danger" onClick={deleteChosen} data-arch-delete-confirm="true">{chosen.length === 1 ? t('st.arch.confirmYes1') : t('st.arch.confirmYes', { n: chosen.length })}</button>
+                <button type="button" onClick={() => setConfirming(false)}>{t('st.arch.confirmNo')}</button>
+              </>
+            )}
           </div>
         )}
       </section>

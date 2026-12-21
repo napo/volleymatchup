@@ -96,6 +96,14 @@ export function dataFromCsv(rallyCsv: string, gareCsv: string | null, side: ZrvS
 
 /** Reads a .zrv: needs csv/rally.csv; csv/gare.csv is used for the team name when present. */
 export async function readZrv(bytes: Uint8Array, side: ZrvSide): Promise<MatchupRotationsData> {
+  const both = await readZrvSides(bytes);
+  const d = both[side];
+  if (d instanceof Error) throw d;
+  return d;
+}
+
+/** Both teams of an archive, decompressed once (a large archive takes time): the counts, or the error of that team. */
+export async function readZrvSides(bytes: Uint8Array): Promise<Record<ZrvSide, MatchupRotationsData | Error>> {
   try {
     const entries = listEntries(bytes);
     const dec = new TextDecoder();
@@ -105,7 +113,10 @@ export async function readZrv(bytes: Uint8Array, side: ZrvSide): Promise<Matchup
     if (entries.has('archivio.json')) {
       try { const a = JSON.parse(dec.decode(await readEntry(bytes, entries, 'archivio.json'))) as { version?: number; app?: { version?: string } }; version = `archive v${a.version ?? '?'}${a.app?.version ? ', app ' + a.app.version : ''}`; } catch { /* the name and version are only informative */ }
     }
-    return dataFromCsv(rally, gare, side, version);
+    const one = (side: ZrvSide): MatchupRotationsData | Error => {
+      try { return dataFromCsv(rally, gare, side, version); } catch (e) { return e instanceof ZrvError ? e : e instanceof Error ? e : new ZrvError('damaged'); }
+    };
+    return { own: one('own'), other: one('other') };
   } catch (e) {
     if (e instanceof ZipError || e instanceof ZrvError) throw new ZrvError(e.code);
     throw e;
@@ -150,4 +161,25 @@ export function compareRosters(archive: readonly ArchivePlayer[], teamJerseys: r
     onlyArchive: archive.filter((p) => !mine.has(p.number)),
     onlyTeam: [...mine].filter((j) => j && !theirs.has(j)).sort((a, b) => Number(a) - Number(b)),
   };
+}
+
+/** Both teams of an archive read in a worker, so the page does not freeze on a large file. Where there is no worker (tests, old
+ *  browsers) the reading happens in the page. */
+export function readZrvSidesAsync(bytes: Uint8Array): Promise<Record<ZrvSide, MatchupRotationsData | Error>> {
+  if (typeof Worker === 'undefined') return readZrvSides(bytes);
+  return new Promise((resolve) => {
+    let worker: Worker;
+    try { worker = new Worker(new URL('./zrv-worker.ts', import.meta.url), { type: 'module' }); }
+    catch { resolve(readZrvSides(bytes)); return; }
+    const back = (x: { data?: MatchupRotationsData; error?: ZrvErrorCode }): MatchupRotationsData | Error => (x.data ? x.data : new ZrvError(x.error ?? 'damaged'));
+    worker.onmessage = (event: MessageEvent<{ ok: boolean; own?: { data?: MatchupRotationsData; error?: ZrvErrorCode }; other?: { data?: MatchupRotationsData; error?: ZrvErrorCode }; code?: ZrvErrorCode }>) => {
+      worker.terminate();
+      const a = event.data;
+      if (!a.ok) { const e = new ZrvError(a.code ?? 'damaged'); resolve({ own: e, other: e }); return; }
+      resolve({ own: back(a.own ?? {}), other: back(a.other ?? {}) });
+    };
+    // the worker could not start or crashed: read in the page
+    worker.onerror = () => { worker.terminate(); resolve(readZrvSides(bytes)); };
+    worker.postMessage(bytes);
+  });
 }

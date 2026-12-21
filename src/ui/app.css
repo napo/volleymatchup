@@ -300,3 +300,8 @@ button.danger { border-color: #a40000; color: #a40000; font-weight: 600; }
 .data-edges-toggle p { margin: .3rem 0 0; font-size: .9rem; }
 .wheel-who { font-weight: 600; margin: .4rem 0; }
 .synth-wheel { touch-action: none; cursor: grab; }
+/* Reading a file: where it is, with a spinner (still with "no animations": the text says it all). */
+.import-progress { display: flex; gap: .7rem; align-items: flex-start; border: 1px solid var(--line); border-radius: .5rem; padding: .6rem .8rem; margin: .5rem 0; }
+.import-progress p { margin: .1rem 0; }
+.spinner { flex: none; width: 1.2rem; height: 1.2rem; margin-top: .15rem; border: 3px solid var(--line); border-top-color: var(--accent); border-radius: 50%; animation: spin 0.9s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }

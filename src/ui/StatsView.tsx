@@ -11,16 +11,17 @@ import { DvwError, readDvw } from '../import/datavolley/rotations';
 import { fromDvw, type SideFile } from '../import/side-file';
 import { REFERTO_VOLLEY_URL } from '../config';
 import type { TiebreakGameInfo } from '../import/tiebreak/rotations';
-import { isIsoDate, isSameMatch, normName, playedOnOf, recordsOfTeam, type MatchRecord, type MatchSource } from '../core/stats/archive';
+import { isIsoDate, isSameMatch, latestMatches, normName, playedOnOf, recordsOfTeam, type MatchRecord, type MatchSource } from '../core/stats/archive';
 import { deleteMatch, listMatches, loadAliases, makeRecord, matchName, saveMatch, teamOfName, unmatchName, type Aliases } from '../storage/matches';
 import { loadPeriod, PERIOD_CHOICES, savePeriod, statsFromRecords, type StatsPeriod } from '../storage/stats';
 import { StatsArchive } from './StatsArchive';
 import { StatsEstimate, type SpreadState } from './StatsEstimate';
 import { useApp } from './app-state';
 import { TeamPicker } from './TeamPicker';
+import { TeamDataTable } from './TeamDataTable';
 import { useRoster } from './roster-state';
 
-type Tab = 'data' | 'estimate' | 'archive';
+type Tab = 'data' | 'teams' | 'estimate' | 'archive';
 const POSITIONS: CourtPos[] = [1, 2, 3, 4, 5, 6];
 const pct = (v: number | null): string => (v === null ? '-' : `${Math.round(v * 100)}%`);
 
@@ -223,7 +224,7 @@ export function StatsView() {
   return (
     <div className="stats-view" data-ready={loaded ? '1' : undefined}>
       <div role="tablist" aria-label={t('st.tabs')} className="subtabs">
-        {(['data', 'estimate', 'archive'] as Tab[]).map((k) => (
+        {(['data', 'teams', 'estimate', 'archive'] as Tab[]).map((k) => (
           <button key={k} type="button" role="tab" aria-selected={tab === k} aria-pressed={tab === k} onClick={() => setTab(k)}>{t(`st.tab.${k}`)}</button>
         ))}
       </div>
@@ -449,6 +450,16 @@ export function StatsView() {
             </section>
           )}
         </>
+      )}
+
+      {tab === 'teams' && (
+        <section className="card" data-view="stats-teams">
+          <h2>{t('st.teams.title')}</h2>
+          <p className="muted">{t('st.teams.help')}</p>
+          {Object.keys(stats).length === 0 ? <p>{t('st.arch.empty')}</p> : (
+            <TeamDataTable teams={roster.teams} stats={stats} recordsOf={(id) => latestMatches(recordsOfTeam(records, id), period)} caption={t('st.teams.caption')} />
+          )}
+        </section>
       )}
 
       {tab === 'archive' && (

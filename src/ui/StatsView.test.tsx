@@ -355,4 +355,46 @@ describe('archive of matches', () => {
     await waitFor(async () => expect(await listMatches()).toHaveLength(0));
     expect(await loadStats()).toEqual({});
   });
+
+  it('deletes the selected matches, or all of them, only after a confirmation', async () => {
+    await withDemo();
+    for (const [d, n] of [['2026-01-10', 10], ['2026-02-10', 20], ['2026-03-10', 40]] as const) {
+      const before = (await listMatches()).length;
+      await importFor({ ...sample('Hollywood Blockers', 0.62, 0.4, n), period: { from: d, to: d } });
+      clickUse();
+      await waitFor(async () => expect(await listMatches()).toHaveLength(before + 1));
+    }
+    tab('Partite e nomi');
+    await waitFor(() => expect(document.querySelectorAll('[data-arch-select]')).toHaveLength(3));
+    const del = () => document.querySelector('[data-arch-delete-chosen]') as HTMLButtonElement;
+    expect(del().disabled).toBe(true);
+    fireEvent.click(screen.getByLabelText('Seleziona la partita Hollywood Blockers del 2026-01-10'));
+    fireEvent.click(screen.getByLabelText('Seleziona la partita Hollywood Blockers del 2026-02-10'));
+    fireEvent.click(del());
+    expect(screen.getByRole('alert').textContent).toMatch(/Eliminare 2 partite/);
+    // nothing is gone before the confirmation
+    expect(await listMatches()).toHaveLength(3);
+    fireEvent.click(screen.getByRole('button', { name: 'Sì, elimina 2 partite' }));
+    await waitFor(async () => expect(await listMatches()).toHaveLength(1));
+    fireEvent.click(screen.getByLabelText('Seleziona tutte le partite'));
+    fireEvent.click(del());
+    fireEvent.click(screen.getByRole('button', { name: 'Sì, elimina 1 partita' }));
+    await waitFor(async () => expect(await listMatches()).toHaveLength(0));
+  });
+
+  it('lists the teams with data and opens the card of a team, and never offers the same team on both sides', async () => {
+    await withDemo();
+    await importFor({ ...sample('Hollywood Blockers', 0.62, 0.4, 10), period: { from: '2026-01-10', to: '2026-01-10' } });
+    clickUse();
+    await waitFor(async () => expect(await listMatches()).toHaveLength(1));
+    tab('Squadre');
+    const row = await waitFor(() => { const r = document.querySelector('[data-view="stats-teams"] [data-team-row]'); expect(r).toBeTruthy(); return r!; });
+    expect(document.querySelector('[data-view="stats-teams"] [data-team-own]')).toBeNull();
+    fireEvent.click(row.querySelector('[data-team-card-open]')!);
+    expect(document.querySelector('[data-view="stats-teams"] [data-team-card]')).toBeTruthy();
+    const [own, opp] = [...document.querySelectorAll('.stats-view .controls select')] as HTMLSelectElement[];
+    const ownChoices = [...own!.options].map((o) => o.value);
+    expect(ownChoices).not.toContain(opp!.value);
+    expect([...opp!.options].map((o) => o.value)).not.toContain(own!.value);
+  });
 });

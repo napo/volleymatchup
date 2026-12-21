@@ -9,13 +9,15 @@ export function TeamPicker({ onChange }: { onChange?: () => void }) {
   const roster = useRoster();
   const { own, opp } = sidesOf(roster, null, 1);
   const team = (id: 'ownTeamId' | 'oppTeamId', lineupId: 'ownLineupId' | 'oppLineupId', label: string, teamId: string, current: string | undefined) => {
+    // A team never plays itself: the team picked on the other side is not offered here.
+    const otherId = id === 'ownTeamId' ? roster.pick.oppTeamId : roster.pick.ownTeamId;
     const lineups = roster.lineups.filter((l) => l.teamId === teamId);
     return (
       <>
         <label>{label}
           <select value={roster.pick[id]} onChange={(e) => { roster.setPick({ [id]: e.target.value, [lineupId]: '' }); onChange?.(); }}>
             <option value="">{t('lineupNoTeam')}</option>
-            {roster.teams.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
+            {roster.teams.filter((x) => x.id !== otherId || x.id === teamId).map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
           </select>
         </label>
         {lineups.length > 0 && (
