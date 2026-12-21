@@ -6,6 +6,7 @@
 // format, only rallies are counted (docs/data-exchange.md).
 
 import { isoDateOf } from '../core/stats/archive';
+import type { SetterGuess } from './referto/infer-setters';
 import type { MatchupRotationsData } from '../core/stats/exchange';
 import type { ArchivePlayer } from '../exchange/zrv';
 import type { TeamSide } from './datavolley/common';
@@ -23,6 +24,8 @@ export interface SideFile {
   sequence?: (side: TeamSide, setter?: string) => MatchSequence | null;
   /** Candidates for the setter of a team, when the file does not say: the app asks the user. */
   setterChoices?: (side: TeamSide) => ArchivePlayer[];
+  /** Setters the file lets deduce, to propose to the coach (a guess, always shown as such). */
+  setterGuess?: (side: TeamSide) => SetterGuess | null;
 }
 
 export const fromDvw = (file: DvwFile): SideFile => ({

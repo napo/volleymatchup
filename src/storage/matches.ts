@@ -84,8 +84,8 @@ export async function findSameMatch(record: MatchRecord): Promise<MatchRecord | 
 export async function addMatch(record: MatchRecord, onDuplicate: 'replace' | 'skip' | 'ask' = 'ask'): Promise<'saved' | 'replaced' | 'duplicate' | 'skipped' | 'failed'> {
   const same = await findSameMatch(record);
   if (same && onDuplicate === 'ask') return 'duplicate';
-  // A match imported before the sequences were read gets them now: same counts, more data.
-  const adds = same !== undefined && !same.sequence && record.sequence !== undefined;
+  // A match imported before the sequences were read (or read less well) gets them now: same counts, more data.
+  const adds = same !== undefined && record.sequence !== undefined && JSON.stringify(same.sequence ?? null) !== JSON.stringify(record.sequence);
   if (same && onDuplicate === 'skip' && !adds) return 'skipped';
   if (same) await deleteMatch(same.id);
   return (await saveMatch(record)) ? (same ? 'replaced' : 'saved') : 'failed';

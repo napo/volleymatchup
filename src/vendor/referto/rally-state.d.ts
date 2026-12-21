@@ -29,3 +29,7 @@ export interface RefertoRallyState {
 export function setStates(match: RefertoMatch, setIndex: number): { set: number; complete: boolean; states: RefertoRallyState[] };
 /** Possible setters of a roster, as normalized jersey numbers. */
 export function setterNumbers(roster: RefertoMatch['roster']): string[];
+/** Libero exchanges of one team in one set, in the order of the scoresheet: whom the libero replaced. */
+export function liberoChains(set: RefertoMatch['sets'][number], team: RefertoTeam): Array<{ player: string; liberos: string[] }>;
+/** Players entered in a double change (two or more substitutions at the same score) of one team in one set. */
+export function doubleChangeEntrants(set: RefertoMatch['sets'][number], team: RefertoTeam): Set<string>;

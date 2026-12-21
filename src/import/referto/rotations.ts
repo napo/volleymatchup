@@ -4,12 +4,13 @@
 // Italian scoresheet (referto di gara, PDF) to the "matchup-rotations" counts. The reading of the PDF is the parser of
 // analisirefertogara (copied in src/vendor/referto, see scripts/sync-referto.mjs); the court state of every rally
 // (who is where, who serves, the setter's position P) is computed by the same rally-state.js that Referto Volley uses.
-// The scoresheet does not say who the setter is: the user says it (one setter per team for the match), and a rally in
-// which that setter is not on court, or whose court state is not reliable, is left out and counted as excluded.
+// The scoresheet does not say who the setter is: the app proposes the setters it can deduce (infer-setters.ts), the user
+// confirms or changes them, and a rally in which no setter is on court, or whose court state is not reliable, is left out and
+// counted as excluded.
 // Only rallies are counted; nothing is read as individual efficiency. Valid for the Italian (FIPAV) scoresheets.
 
 import { isoDateOf } from '../../core/stats/archive';
-import { sequenceOf, type MatchSequence, type SequenceRally } from '../../core/stats/sequence';
+import { sequenceOf, type MatchSequence, type SequenceRally, type SetterPosition } from '../../core/stats/sequence';
 import { validateRotationsData, type MatchupRotationsData, type RallyCount } from '../../core/stats/exchange';
 import type { ArchivePlayer } from '../../exchange/zrv';
 import type { RefertoMatch, RefertoTeam } from '../../vendor/referto/parser-api';
@@ -17,6 +18,7 @@ import { setStates } from '../../vendor/referto/rally-state.js';
 import type { TeamSide } from '../datavolley/common';
 import { DvwError } from '../datavolley/rotations';
 import type { SideFile } from '../side-file';
+import { inferSetters } from './infer-setters';
 
 export const REFERTO_LABEL = 'Referto di gara (PDF, Italia)';
 
@@ -115,7 +117,19 @@ export function refertoSequence(match: RefertoMatch, side: TeamSide, setter: str
       rallies.push({ set: state.set, P: mine.P, serving, server: server === null || server === undefined || server === '' ? null : String(server) });
     }
   });
-  return sequenceOf(rallies);
+  const sequence = sequenceOf(rallies);
+  if (!sequence) return null;
+  // The start of a set is written on the sheet: the setter's column in the lineup (column I is P1, column II is P2...). It wins
+  // over the court state of the first rally, which can be uncertain. Only one of the setters must be in the lineup.
+  const setters = new Set(setter.split(',').map(num).filter(Boolean));
+  const own = side === 'home';
+  for (const start of sequence.starts) {
+    const set = match.sets.find((s, i) => (Number(s.number) || i + 1) === start.set);
+    const lineup = ((own ? set?.lineup : set?.opponentLineup) ?? []).map(num);
+    const cols = lineup.map((n, c) => (setters.has(n) ? c : -1)).filter((c) => c >= 0);
+    if (lineup.length === 6 && cols.length === 1) start.setterPosition = (cols[0]! + 1) as SetterPosition;
+  }
+  return sequence;
 }
 
 /** The scoresheet as a two-team file for the Statistics screen. */
@@ -127,6 +141,7 @@ export function refertoFile(match: RefertoMatch): SideFile {
     sequence: (side, setter) => refertoSequence(match, side, setter),
     players: (side) => players(match, side, false),
     setterChoices: (side) => players(match, side, true),
+    setterGuess: (side) => inferSetters(match, side),
   };
 }
 

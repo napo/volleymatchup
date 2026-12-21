@@ -26,6 +26,15 @@ describe('sequenceOf', () => {
     expect(s.servers[0]).toEqual({ number: '5', turns: 2, serves: 2 });
   });
 
+  it('finds the start again from the first rally where the setter is known, going back one position per rotation', () => {
+    // receives first in an unknown rotation, wins the serve back (one rotation), then the setter is seen in P4: the start was P5
+    const s = sequenceOf([r(1, null, false), r(1, null, true, '7'), r(1, 4, true, '7'), r(1, 4, false), r(1, 3, true, '9')])!;
+    expect(s.starts[0]).toEqual({ set: 1, setterPosition: 5, serving: false });
+    // from P1 back one rotation is P2; a team serving first does not rotate on its first serve
+    expect(sequenceOf([r(1, null, true, '7'), r(1, null, false), r(1, 1, true, '7')])!.starts[0]!.setterPosition).toBe(2);
+    expect(sequenceOf([r(1, null, true, '7'), r(1, 6, true, '7')])!.starts[0]!.setterPosition).toBe(6);
+  });
+
   it('keeps an unknown setter position as null and does not invent servers', () => {
     const s = sequenceOf([r(1, null, true), r(1, null, false)])!;
     expect(s.starts[0]!.setterPosition).toBeNull();

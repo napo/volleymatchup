@@ -44,10 +44,16 @@ export function sequenceOf(rallies: readonly SequenceRally[]): MatchSequence | n
   let serveTurns = 0;
   let prev: SequenceRally | null = null;
   let turnServer: string | null = null;
+  // Rotations of the team since the start of the set: a start whose setter is not known on the first rally is found again
+  // from the first rally where it is, going back one position per rotation (the setter moves from P1 to P6, P2 to P1...).
+  let turned = 0;
   for (const r of rallies) {
     const newSet = prev === null || prev.set !== r.set;
-    if (newSet) starts.push({ set: r.set, setterPosition: isPos(r.P) ? r.P : null, serving: r.serving });
+    if (newSet) { starts.push({ set: r.set, setterPosition: isPos(r.P) ? r.P : null, serving: r.serving }); turned = 0; }
     const newTurn = r.serving && (newSet || !prev!.serving);
+    if (newTurn && !newSet) turned += 1;
+    const current = starts[starts.length - 1]!;
+    if (current.setterPosition === null && isPos(r.P)) current.setterPosition = ((((r.P - 1 + turned) % 6) + 6) % 6 + 1) as SetterPosition;
     if (newTurn) {
       serveTurns += 1;
       turnServer = r.server;
