@@ -5,6 +5,31 @@ SPDX-License-Identifier: CC-BY-4.0
 
 # Changelog
 
+## 0.5.0 - 2026-12-21
+
+### Added
+
+- Rosters filled from the imported files (dvw, zrv, scoresheet PDF), with the jersey numbers and names; missing players proposed to add.
+- Roles deduced from the set lineups and the libero changes (the libero goes in for the middles), with the team's role sequence and system; always marked to check, never overriding the coach.
+- Automatic lineup from the real starting six of the latest match, kept up to date until the coach edits it, with a button to remake it.
+- Teams section as one table (filter, sort, five rows a page) with the team editor in the row, "New team" with a generic roster of roles, who plays against whom as in the tactics.
+- "Start again" button under the wheel and in Teams, after a confirmation: no teams chosen, wheel at its first start, no data colours, no requests.
+- Tactics requests: how many times two players meet at the net, front row only, with every reachable combination of reception and serve; "at least N times".
+- zrv: set starts and service turns read from the archive, players and set lineups too.
+
+### Changed
+
+- System 5-1 or 4-2 and role sequence PSC or PCS belong to the team; lineups follow them. Help "?" next to them.
+- Roster roles are generic (P, O, S, C, L); S1/S2 and C1/C2 only in lineups.
+- Only jersey numbers on the courts.
+- Team names instead of "my team" and "opponent" on the wheel and the courts; the two names on two lines over the hexagon.
+- Italian texts neutral about the gender of the players ("divisa", "chi batte"); roles stay as roles.
+- Menu: "Formazioni" is now "Moduli di gioco".
+- Data: two tabs, Import (the same loader and team table as the tactics) and Matches; the old single-file import and the Estimate tab are gone.
+- Tactics: a summary page (teams, start on the wheel, requests with change and delete, start again) with the comparison of the starts on request.
+- The positional faults box and the block moment are no longer shown on the court.
+- Files are loaded only from Data and from the tactics path, not from Teams.
+
 ## 0.4.0 - 2026-12-21
 
 ### Added
