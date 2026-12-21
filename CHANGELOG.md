@@ -5,6 +5,27 @@ SPDX-License-Identifier: CC-BY-4.0
 
 # Changelog
 
+## 0.4.0 - 2026-12-21
+
+### Added
+
+- Tactics: first question, analysis of the rotations from the data or choice from the team characteristics.
+- Data path of the tactics: load several files (dvw, Tiebreak, scoresheet PDF, zrv), table of the teams with their championship, pick my team and the opponent, team card (best receiving and worst serving rotations, rounds per match, longest serve runs, preferred starts).
+- Synthesis: serving or receiving switch, usual start of the opponent with its share, best start for my team with the ladder of the six starts, the hexagon coloured on five steps (OpenVolleyScout evaluation colours, with signs and percentages) that can be turned by buttons, keys and drag, with animation.
+- Main wheel: optional colours of the data estimate; under the wheel the state of the rotation or, on request, the observed data of the two rotations behind the estimate.
+- Scoresheet: setters deduced from the lineup (libero on the middles, diagonal, second setter from the changes), always to be confirmed; set starts read from the lineup.
+- Set starts, service turns and serve runs read from dvw, Tiebreak, scoresheet and zrv.
+- zrv archives imported match by match, read in a worker with a progress box.
+- The same match from two formats is detected and the app asks; precedence dvw, zrv, PDF.
+- Data section: delete one or several matches, sortable, filterable and paged tables, teams tab with the cards, closable import log.
+- Teams with the same name in several championships: one row each, the coach chooses which championships to use.
+
+### Changed
+
+- The section "Statistics" is now "Data".
+- A team can no longer be picked against itself.
+- The name associations with no match left are forgotten.
+
 ## 0.3.0 - 2026-12-15
 
 ### Added
