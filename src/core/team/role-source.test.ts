@@ -32,3 +32,10 @@ describe('where a role comes from', () => {
     expect(migrateRoleNote({ ...p(5, 'outside1', 'coach'), notes: 'deduced' }, texts).roleSource).toBe('coach');
   });
 });
+
+describe('playing systems as stored', () => {
+  it('keeps 4-2 and 6-2 apart, anything else is 5-1', async () => {
+    const { playingSystemOf } = await import('./team');
+    expect(['5-1', '4-2', '6-2', 'x', undefined].map(playingSystemOf)).toEqual(['5-1', '4-2', '6-2', '5-1', '5-1']);
+  });
+});

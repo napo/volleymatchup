@@ -30,7 +30,7 @@ Two concentric hexagons, each with twelve slices: for each of the six rotations 
 
 ## ATT2 and ATT3
 
-In a standard 5-1, ATT3 means the setter is in the back row (positions 1, 6, 5) and there are three front-row attackers; ATT2 means the setter is in the front row (2, 3, 4) and there are two. They do not count back-row attacks (pipe, opposite from the second line), which remain options in both cases. A team declared 4-2 always counts as ATT2, because its front-row setter always sets.
+In a standard 5-1, ATT3 means the setter is in the back row (positions 1, 6, 5) and there are three front-row attackers; ATT2 means the setter is in the front row (2, 3, 4) and there are two. They do not count back-row attacks (pipe, opposite from the second line), which remain options in both cases. A team declared 4-2 always counts as ATT2, because its front-row setter always sets; a team declared 6-2 always counts as ATT3, because its back-row setter sets and the other one attacks.
 
 MatchUp never says that ATT3 against ATT2 is good or bad: it depends on the players involved. The four combinations (ATT2 against ATT2, ATT2 against ATT3, ATT3 against ATT2, ATT3 against ATT3) are only counted over the 12 phases, without a rating. What the coach prefers is written as a request in the tactics (for example "favor ATT3 against ATT2"), and the default is neutral: no request is pre-entered, so the wheel shows the structure and nothing else until the coach asks for something.
 

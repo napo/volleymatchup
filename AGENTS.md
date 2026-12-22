@@ -27,7 +27,11 @@ Guiding principle: **MatchUp does not decide for the coach. It lets the coach se
 - `src/core` is pure TypeScript: no React, DOM, Tauri or storage. `src/render` imports only from `src/core` and `src/i18n` types. `src/pdf` imports only from `src/render`. UI and platform code sit on top.
 - One drawing source: everything drawn (interactive wheel, SVG export, printable board, PDF) is a `Scene` built by `src/render`. Never keep a hand-drawn copy of the wheel. Never rasterize.
 - Rotation convention: index 0..5 = P1, P6, P5, P4, P3, P2. A rotation is not a court position at the net: keep rotation position and effective attack/block position separate.
-- ATT2 / ATT3 count front-row attackers in a standard 5-1 (setter in the front row = ATT2). They do not count back-row attacks. Never give ATT2 or ATT3 a positive or negative value automatically.
+- ATT2 / ATT3 count front-row attackers and depend on the playing system of each team (`attackStructureOf` in `src/core/rotation/types.ts`):
+  - 5-1 (one setter, who always sets): setter in the front row (2, 3, 4) = ATT2, in the back row (1, 6, 5) = ATT3;
+  - 4-2 (two setters in diagonal, the front-row one sets): always ATT2;
+  - 6-2 (two setters in diagonal, the back-row one sets, penetrating; the front-row one attacks): always ATT3.
+  They do not count back-row attacks. Never give ATT2 or ATT3 a positive or negative value automatically. Wherever ATT2/ATT3 are shown for a 4-2 or 6-2 team, say so (`SystemNote`). Net matchups and court positions of the 4-2 and 6-2 still follow the 5-1 layout: do not present them as exact.
 - Keep observed data, estimates and the coach's subjective ratings separate and labelled. Never invent statistics. Say clearly when there is not enough data.
 - Statistics from Referto Volley (points per turn, share of BP points) are not rally win probabilities.
 

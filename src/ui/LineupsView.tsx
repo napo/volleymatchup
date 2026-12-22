@@ -151,7 +151,7 @@ export function LineupsView() {
               <p className="muted" data-lineup-system="true">{t('lineupSystemFromTeam', { system: ownLineup.system, sequence: t(`sequenceShort.${sequenceOf(ownLineup)}`) })}</p>
               <HowToRead label={t('systemHelpLabel')} text={t('systemHelp')} />
             </div>
-            {ownLineup.system === '4-2' && <p className="muted" role="status">{t('systemNote62')}</p>}
+            {ownLineup.system !== '5-1' && <p className="muted" role="status">{t(`systemNote.${ownLineup.system}`)}</p>}
             <p className="muted">{t('lineupSaveNote')}</p>
             {issues.length > 0 && (
               <ul className="issues" role="status">

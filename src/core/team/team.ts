@@ -12,10 +12,10 @@ import { ROTATING_ROLES, rosterRole } from '../roles';
 import type { Role, RoleSequence } from '../roles';
 import type { CourtPos } from '../rotation/types';
 
-export type PlayingSystem = '5-1' | '4-2';
+export type PlayingSystem = '5-1' | '4-2' | '6-2';
 
-/** The playing system as stored: '6-2', written by the earlier versions, is read as the two-setter system '4-2'. */
-export const playingSystemOf = (v: unknown): PlayingSystem => (v === '4-2' || v === '6-2' ? '4-2' : '5-1');
+/** The playing system as stored; anything unknown is the 5-1. */
+export const playingSystemOf = (v: unknown): PlayingSystem => (v === '4-2' || v === '6-2' ? v : '5-1');
 
 export interface Player {
   /** Stable internal id: never shown, never reused when the jersey number changes. */

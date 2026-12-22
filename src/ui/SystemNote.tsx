@@ -17,13 +17,16 @@ export function useMatchSystems(): { own: PlayingSystem; opp: PlayingSystem; own
 }
 
 /**
- * Shown wherever ATT2/ATT3 are shown or used to decide, when a team of the match plays 4-2: its counts follow the 4-2 (always
- * two front-row attackers), not the 5-1. It says how the number was computed, never that it is good or bad.
+ * Shown wherever ATT2/ATT3 are shown or used to decide, when a team of the match plays with two setters: in a 4-2 the counts are
+ * always ATT2, in a 6-2 always ATT3, not the 5-1 alternation. It says how the number was computed, never that it is good or bad.
  */
-export function FourTwoNote() {
+export function SystemNote() {
   const { t } = useApp();
   const s = useMatchSystems();
-  const names = [s.own === '4-2' ? s.ownName || t('courtOwnName') : null, s.opp === '4-2' ? s.oppName || t('courtOppName') : null].filter((x): x is string => x !== null);
-  if (names.length === 0) return null;
-  return <p className="muted" role="note" data-system-note="4-2">{t('systemNote42', { names: names.join(', ') })}</p>;
+  const notes = (['4-2', '6-2'] as const).map((system) => ({
+    system,
+    names: [s.own === system ? s.ownName || t('courtOwnName') : null, s.opp === system ? s.oppName || t('courtOppName') : null].filter((x): x is string => x !== null),
+  })).filter((n) => n.names.length > 0);
+  if (notes.length === 0) return null;
+  return <>{notes.map((n) => <p key={n.system} className="muted" role="note" data-system-note={n.system}>{t(`systemNoteTeams.${n.system}`, { names: n.names.join(', ') })}</p>)}</>;
 }

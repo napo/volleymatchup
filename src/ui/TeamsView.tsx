@@ -38,6 +38,7 @@ function TeamEditor({ team, known, onChange }: { team: Team; known: KnownSetters
           <select value={team.system} onChange={(e) => edit({ ...team, system: e.target.value as Team['system'] })}>
             <option value="5-1">5-1</option>
             <option value="4-2">4-2</option>
+            <option value="6-2">6-2</option>
           </select>
         </label>
         <label>{t('sequenceLabel')}

@@ -1,6 +1,6 @@
 // SPDX-FileCopyrightText: 2026 Maurizio Napolitano <maurizio.napolitano@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import { FourTwoNote } from './FourTwoNote';
+import { SystemNote } from './SystemNote';
 import { useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
 import type { CourtPos } from '../core/rotation/types';
@@ -203,7 +203,7 @@ export function RequestsEditor({ extra, onSelectPhase, selectedPhase, fixed, sho
             </label>
           </>}
           {draft.kind === 'structure' && inBlock(first) && <>
-            <FourTwoNote />
+            <SystemNote />
             <label>{t('fieldMyStructure')}<select value={draft.mine} onChange={(e) => set('mine', e.target.value as Draft['mine'])}><option value="">{t('fieldAny')}</option><option value="ATT2">{t('att2')}</option><option value="ATT3">{t('att3')}</option></select></label>
             <label>{t('fieldTheirStructure')}<select value={draft.theirs} onChange={(e) => set('theirs', e.target.value as Draft['theirs'])}><option value="">{t('fieldAny')}</option><option value="ATT2">{t('att2')}</option><option value="ATT3">{t('att3')}</option></select></label>
           </>}

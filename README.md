@@ -24,7 +24,7 @@ See [docs/roadmap.md](docs/roadmap.md) and [CHANGELOG.md](CHANGELOG.md).
 | Available now | Not yet |
 |---|---|
 | Matchup wheel: two hexagons, S/R slices, setter position, ATT2 / ATT3, the 12 phases at once | iOS build |
-| Teams with system (5-1 / 4-2) and role sequence (PSC / PCS), rosters filled from the imported files with deduced roles, lineups ("Moduli di gioco") and the court in the moments of the rally, with standard and custom schemes | |
+| Teams with system (5-1 / 4-2 / 6-2) and role sequence (PSC / PCS), rosters filled from the imported files with deduced roles, lineups ("Moduli di gioco") and the court in the moments of the rally, with standard and custom schemes | |
 | Tactics: a guided path from the wheel (requests or data), a summary page with the requests to change or delete, the comparison of the starts on request, and one "Start again" button | Tutorial |
 | Data: one loader for Referto Volley (scoresheet PDF and .zrv, match by match), Data Volley and Tiebreak Tech files, plus JSON, share string and manual entry; an archive of matches to filter and delete, teams split by championship | |
 | Combined criteria (requests, data, compromise, worst case) and coach history and preferences, kept on the device | |

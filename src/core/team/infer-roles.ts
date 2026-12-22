@@ -30,6 +30,10 @@ const AFTER_SETTER: Record<PlayingSystem, Record<RoleSequence, readonly Role[]>>
     PSC: ['outside1', 'middle2', 'setter', 'outside2', 'middle1'],
     PCS: ['middle1', 'outside2', 'setter', 'middle2', 'outside1'],
   },
+  '6-2': {
+    PSC: ['outside1', 'middle2', 'setter', 'outside2', 'middle1'],
+    PCS: ['middle1', 'outside2', 'setter', 'middle2', 'outside1'],
+  },
 };
 
 const isMiddle = (r: Role): boolean => r === 'middle1' || r === 'middle2';

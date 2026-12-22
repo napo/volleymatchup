@@ -11,7 +11,7 @@ SPDX-License-Identifier: CC-BY-4.0
 - Posti di campo 1..6; a rete 4 (sinistra), 3, 2 (destra). Posto di rotazione e posto effettivo di attacco o muro sono concetti distinti: dopo lo scambio dei ruoli l'attaccante di posto 4 e' il martello, il centrale va in 3, l'opposto (o il palleggiatore) in 2. Il 4 di una squadra affronta il 2 dell'altra.
 - Sx = squadra al servizio (break point), palleggiatore in x. Rx = squadra in ricezione (cambio palla), palleggiatore in x. Nei dati e nei test il codice dello spicchio resta S/R; la lettera mostrata dipende dalla lingua: in italiano B (battuta) e R (ricezione), in inglese S (serve) e R (receive). Nei testi italiani si scrive "battuta", non "servizio".
 - ATT3 = palleggiatore in seconda linea (posti 1, 6, 5): tre attaccanti di prima linea. ATT2 = palleggiatore in prima linea (2, 3, 4): due attaccanti. Valido nel 5-1. Non conta gli attacchi da seconda linea (pipe, opposto).
-- Il conteggio segue il sistema dichiarato per la squadra (`attackStructureOf`): nel 4-2 alza sempre il palleggiatore di prima linea, quindi la squadra e' sempre ATT2 e l'interfaccia lo dice. Altri sistemi non sono modellati: il vecchio valore '6-2' si legge come '4-2'.
+- Il conteggio segue il sistema dichiarato per la squadra (`attackStructureOf`): nel 4-2 alza sempre il palleggiatore di prima linea, quindi la squadra e' sempre ATT2; nel 6-2 alza sempre quello di seconda linea (penetra) e l'altro attacca, quindi e' sempre ATT3. L'interfaccia lo dice dove mostra ATT2/ATT3. Accoppiamenti a rete e posizioni in campo di 4-2 e 6-2 seguono ancora lo schema del 5-1.
 
 ## Le 12 fasi
 
@@ -29,7 +29,7 @@ Si passa da una all'altra aggiungendo dati, senza perdere il lavoro.
 
 ```ts
 // src/core/team/team.ts (tipi reali)
-Team        { id, name, system: '5-1' | '4-2', sequence?: 'PSC' | 'PCS', fileLineup?, players: Player[] /*la rosa*/, notes, demo?, updatedAt }
+Team        { id, name, system: '5-1' | '4-2' | '6-2', sequence?: 'PSC' | 'PCS', fileLineup?, players: Player[] /*la rosa*/, notes, demo?, updatedAt }
 Player      { id /*stabile*/, jersey, role: Role, label /*testo libero*/, notes, roleSource?: 'coach' | 'deduced' | 'to-check' }
 Lineup      { id, teamId, name, system, sequence?, assignment: { [ruolo]: playerId } /*libero facoltativo*/, setterPosition, notes, updatedAt, auto? }
 // Role = 'setter' | 'opposite' | 'outside1' | 'outside2' | 'middle1' | 'middle2' | 'libero' (src/core/roles.ts)
@@ -62,7 +62,7 @@ Controllati al momento della battuta sulla squadra in ricezione (FIVB 2025-2028,
 
 ## Squadre, formazioni e campo (fase 2)
 
-- **Rosa e formazione sono separate.** `Team` ha i giocatori (id stabile, maglia, ruolo, descrizione libera, note); `Lineup` assegna un giocatore a ciascun ruolo (palleggiatore, opposto, S1, S2, C1, C2, libero opzionale) e ricorda il posto iniziale del palleggiatore. Il sistema di gioco (`system`: '5-1' o '4-2'; il vecchio '6-2' si legge come '4-2') e la sequenza dei ruoli si dichiarano sulla squadra e valgono per tutte le sue formazioni; i conteggi ATT2/ATT3 lo seguono (nel 4-2 sempre ATT2) e l'interfaccia lo dice.
+- **Rosa e formazione sono separate.** `Team` ha i giocatori (id stabile, maglia, ruolo, descrizione libera, note); `Lineup` assegna un giocatore a ciascun ruolo (palleggiatore, opposto, S1, S2, C1, C2, libero opzionale) e ricorda il posto iniziale del palleggiatore. Il sistema di gioco (`system`: '5-1', '4-2' o '6-2') e la sequenza dei ruoli si dichiarano sulla squadra e valgono per tutte le sue formazioni; i conteggi ATT2/ATT3 lo seguono (nel 4-2 sempre ATT2, nel 6-2 sempre ATT3) e l'interfaccia lo dice.
 - **Ruoli e posti.** La sequenza dei ruoli si dichiara sulla squadra: PSC (posti 1..6 con il palleggiatore in 1: P, S1, C2, O, S2, C1) oppure PCS (P, C1, S2, O, C2, S1). Il numero 1 e' chi sta vicino al palleggiatore, il 2 chi gli sta di fronte nella coppia. Le formazioni salvate senza sequenza valgono PSC. A ogni rotazione i giocatori scalano di un posto (P2 -> P1 -> P6). `courtPositionOfRole` e `roleAtPosition` sono una la inversa dell'altra (testato per entrambe le sequenze e tutti i sei posti del palleggiatore). Le etichette di prima linea sulla rotellina seguono la sequenza di ciascuna squadra.
 - **Posto di rotazione e posto effettivo restano separati.** Le viste `attacco` e `muro` portano la prima linea alle posizioni di rete per ruolo: schiacciatore in 4, centrale in 3, opposto o palleggiatore in 2. In prima linea c'e' sempre uno solo per ciascuna coppia (P/O, S1/S2, C1/C2).
 - **Incastri a rete (teorici).** La zona 4 di una squadra affronta la zona 2 dell'altra, la 3 la 3. Sono ricavati dai ruoli, non da azioni osservate, e non portano un giudizio. Il palleggiatore in prima linea va a muro in zona 2, quindi affronta sempre l'attaccante di posto 4 avversario: due palleggiatori non si incontrano mai.

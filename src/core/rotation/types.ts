@@ -63,15 +63,17 @@ export function netPositionOfRole(role: RoleGroup | null): NetPosition | null {
 /**
  * Number of front-row attackers, from the setter position and the playing system.
  * 5-1: ATT3 with the setter in the back row (1, 6, 5), ATT2 with the setter in the front row (2, 3, 4).
- * 4-2: the setter who sets is always the one in the front row, so there are always two front-row attackers (ATT2).
+ * 4-2: two setters in diagonal, the one in the front row sets: always two front-row attackers (ATT2).
+ * 6-2: two setters in diagonal, the one in the back row sets (penetrates) and the other attacks: always three (ATT3).
  * It does not count back-row attacks (pipe, opposite from the second line). Neither value is good or bad in itself.
  */
 export type AttackStructure = 'ATT2' | 'ATT3';
 /** The playing systems the counts know (the same values as the team's system). */
-export type AttackSystem = '5-1' | '4-2';
+export type AttackSystem = '5-1' | '4-2' | '6-2';
 
 export function attackStructureOf(setterPosition: CourtPos, system: AttackSystem = '5-1'): AttackStructure {
   if (system === '4-2') return 'ATT2';
+  if (system === '6-2') return 'ATT3';
   return FRONT_ROW_POSITIONS.includes(setterPosition) ? 'ATT2' : 'ATT3';
 }
 

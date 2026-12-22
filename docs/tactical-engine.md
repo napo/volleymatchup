@@ -33,7 +33,7 @@ For a start, a request is measured on the phases of its scope. In each phase the
 
 Net matchups come from the roles: the front row stands at 4 (outside hitter), 3 (middle), 2 (opposite or setter); 4 faces 2, 3 faces 3, 2 faces 4. The server is the player of position 1. See `docs/matchup-model.md`.
 
-ATT2/ATT3 follow the playing system declared for each team (`attackStructureOf` in `src/core/rotation/types.ts`): in a 5-1 the setter in the front row is ATT2 and in the back row ATT3; a team that plays 4-2 is always ATT2, and the screen says so wherever ATT2/ATT3 are shown.
+ATT2/ATT3 follow the playing system declared for each team (`attackStructureOf` in `src/core/rotation/types.ts`): in a 5-1 the setter in the front row is ATT2 and in the back row ATT3; a team that plays 4-2 is always ATT2 and one that plays 6-2 always ATT3, and the screen says so wherever ATT2/ATT3 are shown.
 
 **Tactical index** (0 to 100) = weighted mean of the fractions of the measurable requests, with the weights of the priorities (default 3, 2, 1, editable). It says how much of what was asked is met. **It is not a probability of winning.** The weights never change whether a request is met.
 

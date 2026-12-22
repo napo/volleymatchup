@@ -57,3 +57,11 @@ describe('front row roles', () => {
     }
   });
 });
+
+describe('ATT2/ATT3 by playing system', () => {
+  it('5-1 alternates, 4-2 is always ATT2, 6-2 always ATT3', () => {
+    expect(ROTATION_INDEXES.map((r) => attackStructureOfRotation(r, '5-1'))).toEqual(['ATT3', 'ATT3', 'ATT3', 'ATT2', 'ATT2', 'ATT2']);
+    expect(new Set(ROTATION_INDEXES.map((r) => attackStructureOfRotation(r, '4-2')))).toEqual(new Set(['ATT2']));
+    expect(new Set(ROTATION_INDEXES.map((r) => attackStructureOfRotation(r, '6-2')))).toEqual(new Set(['ATT3']));
+  });
+});

@@ -1,6 +1,6 @@
 // SPDX-FileCopyrightText: 2026 Maurizio Napolitano <maurizio.napolitano@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import { FourTwoNote } from './FourTwoNote';
+import { SystemNote } from './SystemNote';
 import { useMemo, useState } from 'react';
 import { downloadBytes } from '../platform/download';
 import { buildBoardScenes, buildInnerPage, buildOuterPage } from '../render/print/board';
@@ -46,7 +46,7 @@ export function PrintView() {
     <>
     <section className="card" aria-labelledby="print-title" data-view="print">
       <h2 id="print-title">{t('printTitle')}</h2>
-      <FourTwoNote />
+      <SystemNote />
       <p>{t('printIntro')}</p>
       <div className="controls">
         <label>{t('printPalette')}

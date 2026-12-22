@@ -47,5 +47,9 @@ describe('ATT2/ATT3 on the wheel', () => {
     expect(structures('B')).toHaveLength(12);
     expect(new Set(structures('B'))).toEqual(new Set(['ATT2']));
     expect(new Set(structures('A'))).toEqual(new Set(['ATT2', 'ATT3']));
+    const sixTwo = JSON.stringify(buildWheelScene({ start: { ra0: 0, rb0: 0, aServesFirst: true }, structureLabel: (s) => s, systemA: '6-2' }));
+    const inner = [...sixTwo.matchAll(/"data-team":"A"[^}]*"data-structure":"(ATT\d)"/g)].map((m) => m[1]);
+    expect(inner).toHaveLength(12);
+    expect(new Set(inner)).toEqual(new Set(['ATT3']));
   });
 });
