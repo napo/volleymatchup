@@ -18,6 +18,7 @@ import { CriteriaPanel } from './CriteriaPanel';
 import { ResetAll } from './ResetAll';
 import { describeIntent } from './tactics-text';
 import { explainLines } from './explain-lines';
+import { requestInfoTab } from './info-tab';
 
 const POSITIONS: readonly CourtPos[] = [1, 2, 3, 4, 5, 6];
 type SortKey = 'score' | 'worst' | 'best' | 'met' | 'start';
@@ -96,7 +97,7 @@ export function TacticsView() {
       <section className="card">
         <h2>{t('tacticsRequestsTitle')}</h2>
         <RequestsEditor extra={(
-        <p className="muted" data-weights-moved="true">{t('weights.moved')} <button type="button" onClick={() => goTo('info')}>{t('weights.open')}</button></p>
+        <p className="muted" data-weights-moved="true">{t('weights.moved')} <button type="button" onClick={() => { requestInfoTab('weights'); goTo('info'); }}>{t('weights.open')}</button></p>
         )} />
       </section>
 

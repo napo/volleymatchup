@@ -12,7 +12,7 @@ SPDX-License-Identifier: AGPL-3.0-or-later
 :root[data-text='large'] { --font: 19px; }
 :root[data-text='xlarge'] { --font: 22px; }
 :root[data-theme='dark'] { --bg: #0b1a28; --card: #132b3f; --ink: #eaf2f8; --muted: #b0c2d0; --line: #2f4a60; --accent: #5fd0c5; --accent-ink: #0b1620; --brand-teal: #5fd0c5; --brand-orange: #e59851; --header-bg: #0a2236; --header-ink: #eaf2f8; --header-line: rgba(234,242,248,.4); --selected: #4a3a1e; --att2: #1f2d44; --att3: #44262a; color-scheme: dark; }
-:root[data-theme='contrast'] { --bg: #fff; --card: #fff; --ink: #000; --muted: #000; --line: #000; --accent: #00008b; --accent-ink: #fff; --selected: #ffe97a; --att2: #fff; --att3: #fff; --header-bg: #000; --header-ink: #fff; --header-line: #fff; --brand-orange: #fff; }
+:root[data-theme='contrast'] { --bg: #fff; --card: #fff; --ink: #000; --muted: #000; --line: #000; --accent: #000; --accent-ink: #fff; --selected: #ffe97a; --att2: #fff; --att3: #fff; --header-bg: #000; --header-ink: #fff; --header-line: #fff; --brand-orange: #fff; }
 @media (prefers-color-scheme: dark) {
   :root[data-theme='system'] { --bg: #0b1a28; --card: #132b3f; --ink: #eaf2f8; --muted: #b0c2d0; --line: #2f4a60; --accent: #5fd0c5; --accent-ink: #0b1620; --brand-teal: #5fd0c5; --brand-orange: #e59851; --header-bg: #0a2236; --header-ink: #eaf2f8; --header-line: rgba(234,242,248,.4); --selected: #4a3a1e; --att2: #1f2d44; --att3: #44262a; color-scheme: dark; }
 }
@@ -229,7 +229,7 @@ button.danger { border-color: #a40000; color: #a40000; font-weight: 600; }
 
 .paypal-button { display: inline-flex; align-items: center; gap: .75rem; min-height: 44px; padding: .35rem .8rem; border: 1px solid var(--line); border-radius: .5rem; background: #fff; color: #12283a; text-decoration: none; font-weight: 600; }
 .paypal-button:hover { border-color: var(--accent); }
-.download-grid { list-style: none; padding: 0; margin: .5rem 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr)); gap: .6rem; }
+.download-grid { list-style: none; padding: 0; margin: .5rem 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(9.5rem, 1fr)); gap: .5rem; }
 .download { display: grid; gap: .3rem; padding: .6rem .8rem; border: 1px solid var(--line); border-left: 4px solid var(--accent); border-radius: .5rem; }
 .download .chips { display: flex; flex-wrap: wrap; gap: .4rem; }
 
@@ -366,6 +366,8 @@ button.danger { border-color: #a40000; color: #a40000; font-weight: 600; }
 .tutorial-figure { margin: 0; width: 100%; height: 100%; display: flex; flex-direction: column; gap: .4rem; }
 .tutorial-wheel, .tutorial-board { flex: 1; min-height: 0; display: flex; justify-content: center; }
 .tutorial-wheel svg, .tutorial-board svg { display: block; width: 100%; height: 100%; }
+.tutorial-board { gap: .5rem; align-items: center; }
+.tutorial-page { flex: 1 1 0; min-width: 0; height: 100%; display: flex; }
 .tutorial-board svg { border: 1px solid var(--line); background: #fff; }
 .tutorial-wheel [data-wheel-part] { transition: opacity .4s; }
 .tutorial-wheel[data-focus='inner'] [data-wheel-part='outer'], .tutorial-wheel[data-focus='outer'] [data-wheel-part='inner'] { opacity: .25; }
@@ -383,7 +385,21 @@ button.danger { border-color: #a40000; color: #a40000; font-weight: 600; }
 .tutorial-dots span { width: .45rem; height: .45rem; border-radius: 50%; background: var(--line); }
 .tutorial-dots span.is-active { background: var(--ink); }
 @media (max-width: 44rem) {
-  .tutorial-body { grid-template-columns: 1fr; grid-template-rows: 15rem 1fr; height: min(36rem, 78vh); }
+  /* On a phone the tutorial takes the whole screen (as the advisor does): nothing behind it, nothing to scroll. */
+  .modal-backdrop:has(.tutorial) { padding: 0; align-items: stretch; }
+  .modal:has(.tutorial) { width: 100%; height: 100%; max-height: none; border-radius: 0; border: 0; display: flex; flex-direction: column; overflow: hidden; }
+  .tutorial { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+  .tutorial-body { flex: 1; min-height: 0; height: auto; grid-template-columns: 1fr; grid-template-rows: minmax(0, 40%) minmax(0, 1fr); gap: .5rem; }
+  .tutorial-ladder ol { gap: 0; }
+  .tutorial-ladder li { line-height: 1.25; }
+  .tutorial-ladder li { grid-template-columns: 2.6rem 1fr auto; font-size: .82rem; white-space: nowrap; }
+  .tutorial-bar { height: .6rem; }
+  .tutorial-figure { gap: .2rem; }
+  .tutorial-teams { font-size: .78rem; gap: .1rem .6rem; }
+  .tutorial-text { line-height: 1.4; font-size: .95rem; }
+  .tutorial-words h3 { margin: .1rem 0 .3rem; }
+  .tutorial-motion { padding-top: .3rem; }
+  .tutorial-motion button { min-height: 2.5rem; padding-block: .2rem; }
 }
 
 /* Today's match, on the bench: big targets, nothing to type. */
@@ -400,3 +416,21 @@ button.danger { border-color: #a40000; color: #a40000; font-weight: 600; }
 .today-two { display: grid; gap: .75rem; grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); margin: .5rem 0; }
 .today-two h5 { margin: 0 0 .2rem; font-size: .95rem; }
 .today .tag { display: inline-block; margin: 0 0 .3rem; padding: .05rem .4rem; border: 1px dashed var(--line); border-radius: .3rem; font-size: .8rem; }
+
+/* Cloud services: icon and name together, in the line style of the other icons. */
+.service-buttons { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.service-button { display: inline-flex; align-items: center; gap: 0.5rem; padding-inline: 0.9rem; min-height: 2.75rem; }
+.service-title { display: inline-flex; align-items: center; gap: 0.4rem; }
+.service-icon { flex: none; }
+
+/* Information: short tabs; on a phone the panels stay within the screen. */
+.info-view h2 { margin-bottom: .5rem; }
+.info-view dl { display: grid; grid-template-columns: auto 1fr; gap: .2rem .8rem; margin: 0 0 .6rem; }
+.info-view dd { margin: 0; overflow-wrap: anywhere; }
+.info-panel > p, .info-panel details { margin: .5rem 0; }
+.info-view .subtabs { flex-wrap: nowrap; overflow-x: auto; gap: .15rem; }
+.info-view .subtabs button { flex: none; padding-inline: .4rem; font-size: .9rem; white-space: nowrap; }
+.info-view [data-weights] > h3 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+
+/* A button that reads as a link (it opens something in the page, it does not navigate). */
+button.text-link { background: none; border: 0; padding: 0; min-height: 44px; color: var(--accent); text-decoration: underline; font: inherit; font-weight: 600; cursor: pointer; }

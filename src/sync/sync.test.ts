@@ -50,13 +50,13 @@ describe('merge', () => {
 });
 
 describe('the file on the cloud', () => {
-  it('is a backup that keeps settings times and deletions, and refuses other files', () => {
+  it('is a backup that keeps settings times and deletions, and refuses other files', async () => {
     const s = snap({ teams: [team('a', 'A', '2026-01-01T00:00:00.000Z')], settings: [{ key: 'tactics', value: { x: 1 }, updatedAt: '2026-01-02T00:00:00.000Z' }], deletions: [{ kind: 'match', id: 'm1', deletedAt: '2026-01-03T00:00:00.000Z' }] });
-    const back = readSyncFile(writeSyncFile(s, 'MatchUp test'));
+    const back = await readSyncFile(await writeSyncFile(s, 'MatchUp test'));
     expect(back.teams[0]!.name).toBe('A');
     expect(back.settings).toEqual(s.settings);
     expect(back.deletions).toEqual(s.deletions);
-    expect(() => readSyncFile(new TextEncoder().encode('{"format":"x"}'))).toThrow(SyncFileError);
+    await expect(readSyncFile(new TextEncoder().encode('{"format":"x"}'))).rejects.toThrow(SyncFileError);
   });
 });
 

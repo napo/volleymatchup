@@ -67,6 +67,7 @@ describe('downloads of the latest release', () => {
     await openSection('FAQ');
     expect(document.querySelector('[data-faq="cost"] .paypal-button img[alt="PayPal"]')).toBeTruthy();
     await openSection('Informazioni');
+    fireEvent.click(await screen.findByRole('tab', { name: 'Crediti' }));
     expect(document.querySelector('[data-view="info"] .paypal-button img[alt="PayPal"]')).toBeTruthy();
   });
 

@@ -14,6 +14,7 @@ describe('updates in the Information page', () => {
   it('the web version says it is always the latest and offers no install', async () => {
     render(<App />);
     fireEvent.click(await screen.findByRole('button', { name: 'Informazioni' }));
+    fireEvent.click(await screen.findByRole('tab', { name: 'Scarica' }));
     expect(await screen.findByText(/La versione web è sempre l'ultima pubblicata/)).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Controlla aggiornamenti' })).toBeNull();
     expect(document.querySelector('[data-update-notice]')).toBeNull();

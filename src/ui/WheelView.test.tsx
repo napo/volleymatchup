@@ -124,11 +124,12 @@ describe('wheel, court and structure counts share one state', () => {
     await waitFor(() => expect((document.querySelector('[data-start-select="B"]') as HTMLSelectElement).value).toBe('3'));
   });
 
-  it('writes the credit to Mazzanti and Bregoli in the About page, with the article and video links', async () => {
+  it('credits the idea to Mazzanti alone in the About page, with the article and video links as references', async () => {
     await open();
     fireEvent.click(document.querySelector('[data-nav="info"]')!);
+    fireEvent.click(await screen.findByRole('tab', { name: 'Crediti' }));
     const credit = await screen.findByText(/Davide Mazzanti/);
-    expect(credit.textContent).toMatch(/Giulio Bregoli/);
+    expect(credit.textContent).not.toMatch(/Bregoli/);
     const hrefs = [...document.querySelectorAll('a')].map((a) => a.getAttribute('href'));
     expect(hrefs).toContain('https://dal15al25.gazzetta.it/2017/09/27/la-lavagnetta-magica-di-mazzanti/');
     expect(hrefs).toContain('https://www.youtube.com/watch?v=2zjC1N8WP1A');

@@ -7,10 +7,10 @@ SPDX-License-Identifier: CC-BY-4.0
 
 ## Origin
 
-The idea of the matchup board ("lavagnetta") is by Davide Mazzanti. It was described by Giulio Bregoli in 2017:
+The idea of the matchup board ("lavagnetta") is by Davide Mazzanti. References of 2017:
 
 - Article: https://dal15al25.gazzetta.it/2017/09/27/la-lavagnetta-magica-di-mazzanti/
-- Video: https://www.youtube.com/watch?v=2zjC1N8WP1A
+- Video (interview with Giulio Bregoli): https://www.youtube.com/watch?v=2zjC1N8WP1A
 
 This page describes what MatchUp does; it is not a description of how the original board is used by its author.
 

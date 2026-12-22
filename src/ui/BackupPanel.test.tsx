@@ -17,6 +17,7 @@ describe('backup panel', () => {
     await saveTeam(newTeam('Trento'));
     render(<App />);
     fireEvent.click(await screen.findByRole('button', { name: 'Informazioni' }));
+    fireEvent.click(await screen.findByRole('tab', { name: 'Dati' }));
     const input = (await screen.findByLabelText(/Apri una copia di sicurezza/)) as HTMLInputElement;
     const backup = { format: 'matchup-backup', version: 1, app: 'MatchUp', exportedAt: '2026-12-01T10:00:00Z', teams: [{ id: 't2', name: 'Bologna', players: [] }, { name: 'senza id' }], lineups: [], schemes: [], matches: [], settings: [] };
     fireEvent.change(input, { target: { files: [new File([JSON.stringify(backup)], 'b.json', { type: 'application/json' })] } });

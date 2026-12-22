@@ -151,7 +151,8 @@ function Board() {
   const { t, settings } = useApp();
   const [state, setState] = useState<'idle' | 'working' | 'error'>('idle');
   const options = useMemo(() => ({ t, palette: settings.palette, blackAndWhite: false, sequenceA: 'PSC' as const, sequenceB: 'PSC' as const, systemA: '5-1' as const, systemB: '5-1' as const }), [t, settings.palette]);
-  const page = useMemo(() => sceneToSvg(buildBoardScenes(options)[0], { physicalSize: false }), [options]);
+  // The whole PDF at a glance: its two pages side by side, drawn by the same function that makes the file.
+  const pages = useMemo(() => buildBoardScenes(options).map((scene) => sceneToSvg(scene, { physicalSize: false })), [options]);
   const pdf = async () => {
     setState('working');
     try {
@@ -163,7 +164,9 @@ function Board() {
   };
   return (
     <figure className="tutorial-figure">
-      <div className="tutorial-board" data-tutorial-board="true" dangerouslySetInnerHTML={{ __html: page }} />
+      <div className="tutorial-board" data-tutorial-board="true" role="img" aria-label={t('tut.diy.pages')}>
+        {pages.map((svg, i) => <div key={i} className="tutorial-page" data-tutorial-page={i + 1} dangerouslySetInnerHTML={{ __html: svg }} />)}
+      </div>
       <figcaption className="tutorial-teams">
         <button type="button" className="primary" onClick={() => void pdf()} disabled={state === 'working'} data-tutorial-download="board">{state === 'working' ? t('printWorking') : t('printPdf')}</button>
         {state === 'error' && <span role="alert">{t('printError')}</span>}

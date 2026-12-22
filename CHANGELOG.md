@@ -5,6 +5,15 @@ SPDX-License-Identifier: CC-BY-4.0
 
 # Changelog
 
+## Unreleased
+
+### Changed
+
+- Backup and sync file in MatchUp's own `.mtp` format: the same JSON compressed with gzip (several times smaller); `.json` backups of earlier versions still open. The cloud file is now `MatchUp.mtp`.
+- Information in short tabs (Info, Download, Weights, Data, Credits) that fit a phone screen without scrolling; downloads by platform in their own tab, with the update check.
+- The cloud services have icons in the line style of the app, always with their name.
+- FAQ: what a Data Volley (.dvw) or Tiebreak file brings in.
+
 ## 0.6.0 - 2026-12-22
 
 ### Added

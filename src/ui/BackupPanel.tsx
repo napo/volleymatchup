@@ -5,14 +5,15 @@ import { APP_VERSION } from '../config';
 import { downloadBytes } from '../platform/download';
 import { applyBackup, backupFileName, exportBackup, overlapOf, readBackup, type ApplyMode, type Backup, type BackupCounts } from '../storage/backup';
 import { useApp } from './app-state';
+import { MTP_MIME, packMtp, unpackMtp } from '../storage/mtp';
 
-/** The text of a file, also where File.text is missing (older WebViews). */
-const textOf = (file: File): Promise<string> => (typeof file.text === 'function' ? file.text() : new Promise((resolve, reject) => {
+/** The text of a .mtp file (or of an older .json backup), also where File.arrayBuffer is missing (older WebViews). */
+const textOf = async (file: File): Promise<string> => unpackMtp(new Uint8Array(typeof file.arrayBuffer === 'function' ? await file.arrayBuffer() : await new Promise<ArrayBuffer>((resolve, reject) => {
   const reader = new FileReader();
-  reader.onload = () => resolve(String(reader.result ?? ''));
+  reader.onload = () => resolve(reader.result as ArrayBuffer);
   reader.onerror = () => reject(reader.error);
-  reader.readAsText(file);
-}));
+  reader.readAsArrayBuffer(file);
+})));
 
 type Checked = { backup: Backup; counts: BackupCounts; dropped: BackupCounts; overlap: BackupCounts; name: string };
 
@@ -30,7 +31,7 @@ export function BackupPanel() {
   const save = async () => {
     setBusy(true);
     try {
-      downloadBytes(backupFileName(), JSON.stringify(await exportBackup(`MatchUp ${APP_VERSION}`)), 'application/json');
+      downloadBytes(backupFileName(), await packMtp(JSON.stringify(await exportBackup(`MatchUp ${APP_VERSION}`))), MTP_MIME);
       setMessage(t('backupSaved'));
     } catch { setMessage(t('backupFailed')); }
     setBusy(false);
@@ -62,7 +63,7 @@ export function BackupPanel() {
       <h3 id="backup-title">{t('backupTitle')}</h3>
       <p className="muted">{t('backupHelp')}</p>
       <p><button type="button" onClick={() => void save()} disabled={busy}>{t('backupExport')}</button></p>
-      <label>{t('backupImport')} <input type="file" accept=".json,application/json" disabled={busy} onChange={(e) => { void open(e.target.files?.[0]); e.target.value = ''; }} /></label>
+      <label>{t('backupImport')} <input type="file" accept=".mtp,.json,application/gzip,application/json" disabled={busy} onChange={(e) => { void open(e.target.files?.[0]); e.target.value = ''; }} /></label>
       {message && <p role="status">{message}</p>}
       {checked && (
         <div role="region" aria-label={t('backupPreview')} data-backup-preview="true">

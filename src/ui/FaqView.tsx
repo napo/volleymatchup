@@ -8,7 +8,7 @@ import { PaypalButton } from './PaypalButton';
 import { useNav } from './nav';
 import { Tutorial } from './Tutorial';
 
-const QUESTIONS = ['what', 'offline', 'data', 'att', 'letters', 'decide', 'stats', 'zrv', 'refertoClean', 'archive', 'print', 'download', 'ai', 'cost', 'help'] as const;
+const QUESTIONS = ['what', 'quick', 'offline', 'data', 'att', 'letters', 'decide', 'stats', 'dvw', 'zrv', 'refertoClean', 'archive', 'print', 'download', 'ai', 'cost', 'help'] as const;
 
 /** Frequent questions: one closed answer each, native disclosure (works with keyboard and screen readers). */
 export function FaqView() {
@@ -22,7 +22,6 @@ export function FaqView() {
     <section className="card" data-view="faq" aria-labelledby="faq-title">
       <h2 id="faq-title">{t('faq.title')}</h2>
       <p className="muted">{t('faq.intro')}</p>
-      <p><button type="button" className="primary" onClick={() => setTutorial(true)} data-open-tutorial="true">{t('tut.open')}</button> <span className="muted">{t('tut.openHint')}</span></p>
       {tutorial && <Tutorial onClose={() => setTutorial(false)} />}
       {QUESTIONS.map((q) => (
         <details key={q} className="faq-item" data-faq={q} onToggle={(e) => { if ((e.currentTarget as HTMLDetailsElement).open) setOpened((cur) => (cur.has(q) ? cur : new Set(cur).add(q))); }}>
@@ -33,6 +32,7 @@ export function FaqView() {
             <li>{link(MAZZANTI_VIDEO_URL, t('faq.linkVideo'))}</li>
             <li>{link(OPENVOLLEYSCOUT_APP_URL, 'OpenVolleyScout')}</li>
           </ul>}
+          {q === 'quick' && <p><button type="button" className="text-link" onClick={() => setTutorial(true)} data-open-tutorial="true">{t('faq.openTutorial')}</button></p>}
           {(q === 'zrv' || q === 'refertoClean') && <p>{link(REFERTO_VOLLEY_URL, 'Referto Volley')}</p>}
           {q === 'stats' && <p><button type="button" onClick={() => go('stats')}>{t('navStats')}</button></p>}
           {q === 'print' && <p><button type="button" onClick={() => go('print')}>{t('navPrint')}</button></p>}

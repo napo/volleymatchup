@@ -20,7 +20,7 @@ Guiding principle: **MatchUp does not decide for the coach. It lets the coach se
 - Text of the licences in `LICENSES/`. Run `reuse lint` before a release.
 - Code or assets taken from other projects keep their own copyright and licence: add the licence text to `LICENSES/`, write the provenance (repository, commit, changes) in the file header and in `docs/credits.md`. Check compatibility with AGPL-3.0-or-later before copying and tell the maintainer about any obligation. Never copy from a source whose licence you cannot verify.
 - Do not modify the reference repositories (openvolleyscout, volleyreportxls, rotazionivolley, analisirefertogara).
-- Credit Davide Mazzanti for the idea of the matchup board and Giulio Bregoli for the 2017 presentation. Do not write that they took part in, approved or endorsed MatchUp unless the maintainer says so explicitly.
+- Credit Davide Mazzanti, and only him, for the idea of the matchup board: the maintainer spoke with him alone. Giulio Bregoli may be named only as the person interviewed in the 2017 video, where that video is linked as a reference: never credit him for the idea and never write that MatchUp is based on, illustrated by or presented by him. Do not write that Mazzanti took part in, approved or endorsed MatchUp unless the maintainer says so explicitly.
 
 ## Architecture rules
 

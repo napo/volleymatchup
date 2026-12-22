@@ -78,7 +78,7 @@ describe('printable board', () => {
     expect(names).toContain('Fastener open');
   });
 
-  it('states the ATT2/ATT3 meaning and the idea of Mazzanti; Bregoli and the non-affiliation notice are in the About page', () => {
+  it('states the ATT2/ATT3 meaning and the idea of Mazzanti alone; the non-affiliation notice is in the About page', () => {
     const [p1] = buildBoardScenes({ t });
     const all = collect(p1).filter((n) => n.kind === 'text').map((n) => (n as Extract<Node, { kind: 'text' }>).text).join(' ');
     expect(all).toContain('ATT2 = palleggiatore in prima linea');

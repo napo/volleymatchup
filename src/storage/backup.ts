@@ -54,7 +54,7 @@ export async function exportBackup(app: string): Promise<Backup> {
   };
 }
 
-export const backupFileName = (date = new Date()): string => `matchup-backup-${date.toISOString().slice(0, 10)}.json`;
+export const backupFileName = (date = new Date()): string => `matchup-backup-${date.toISOString().slice(0, 10)}.mtp`;
 
 const countsOf = (b: Pick<Backup, 'teams' | 'lineups' | 'schemes' | 'matches' | 'settings'>): BackupCounts =>
   ({ teams: b.teams.length, lineups: b.lineups.length, schemes: b.schemes.length, matches: b.matches.length, settings: b.settings.length });

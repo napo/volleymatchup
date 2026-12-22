@@ -70,11 +70,11 @@ describe('tutorial', () => {
       to('dataWheel');
       await waitFor(() => expect(document.querySelector('[data-tutorial-data]')?.getAttribute('data-tutorial-data')).toBe('ready'));
       expect(document.querySelectorAll('.tutorial-wheel [data-edge]')).toHaveLength(12);
-      expect(screen.getByText(/Dati osservati nel file di prova/)).toBeTruthy();
+      expect(screen.getByText(/Dati del file di prova: una partita sola/)).toBeTruthy();
       to('dataLadder');
       await waitFor(() => expect(document.querySelector('[data-tutorial-ladder]')?.getAttribute('data-tutorial-ladder')).toBe('6'));
       to('diy');
-      expect(document.querySelector('[data-tutorial-board] svg')).toBeTruthy();
+      expect(document.querySelectorAll('[data-tutorial-board] [data-tutorial-page] svg')).toHaveLength(2);
       expect(document.querySelector('[data-tutorial-download="board"]')).toBeTruthy();
     } finally { vi.unstubAllGlobals(); }
   });

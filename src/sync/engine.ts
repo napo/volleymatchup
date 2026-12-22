@@ -70,7 +70,7 @@ export async function synchronise(deps: SyncDependencies, interactive = false): 
       const knownId = await archive.getMeta<string>(META.fileId);
       const knownVersion = knownId ? await client.version(knownId) : null;
       let file: RemoteFile | null = knownId && knownVersion ? { id: knownId, version: knownVersion } : await client.findArchive();
-      const remote = file ? readSyncFile(await client.download(file.id)) : EMPTY_SNAPSHOT;
+      const remote = file ? await readSyncFile(await client.download(file.id)) : EMPTY_SNAPSHOT;
       const local = await archive.snapshot();
       const base = (await archive.getMeta<SyncBase>(META.base)) ?? {};
       const at = now();
@@ -85,7 +85,7 @@ export async function synchronise(deps: SyncDependencies, interactive = false): 
         // The file read so far is now merged here, even if the upload fails: its versions must not count as
         // changes of this device, or conflicts again. A change not uploaded yet still differs from them, so it is not lost.
         await archive.setMeta(META.base, { ...base, ...Object.fromEntries(snapshotStamps(remote)) });
-        const bytes = writeSyncFile(merged, appVersion, at);
+        const bytes = await writeSyncFile(merged, appVersion, at);
         if (file) {
           // Another device wrote the file after it was read: merge again with its version.
           const updated = await client.update(file.id, bytes, file.version);

@@ -7,8 +7,8 @@ SPDX-License-Identifier: CC-BY-4.0
 
 ## Idea
 
-- **Davide Mazzanti**: idea of the matchup board.
-- **Giulio Bregoli**: presentation of the board, 2017 ([article](https://dal15al25.gazzetta.it/2017/09/27/la-lavagnetta-magica-di-mazzanti/), [video](https://www.youtube.com/watch?v=2zjC1N8WP1A)).
+- **Davide Mazzanti**: idea of the matchup board. MatchUp comes from a conversation of the maintainer with him.
+- References about the board, 2017: an [article](https://dal15al25.gazzetta.it/2017/09/27/la-lavagnetta-magica-di-mazzanti/) and a [video](https://www.youtube.com/watch?v=2zjC1N8WP1A) (interview with Giulio Bregoli). They are links for the reader, not credits: the idea is Mazzanti's alone.
 
 ## Code reused from other projects
 

@@ -12,6 +12,7 @@
  * the user may rename or move them.
  */
 
+import { MTP_MIME } from '../storage/mtp';
 import { SYNC_FILE_NAME } from './file';
 import { type Fetch, type RemoteFile, type RemoteStorage, StorageError } from './storage';
 
@@ -72,11 +73,11 @@ export class DriveClient implements RemoteStorage {
   }
 
   async create(bytes: Uint8Array): Promise<RemoteFile> {
-    const metadata = { name: SYNC_FILE_NAME, parents: [await this.folder()], mimeType: 'application/json', appProperties: { [PROPERTY]: 'archive' } };
+    const metadata = { name: SYNC_FILE_NAME, parents: [await this.folder()], mimeType: MTP_MIME, appProperties: { [PROPERTY]: 'archive' } };
     const boundary = `matchup${Math.random().toString(36).slice(2)}`;
     const body = new Blob([
       `--${boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify(metadata)}\r\n`,
-      `--${boundary}\r\nContent-Type: application/json\r\n\r\n`,
+      `--${boundary}\r\nContent-Type: ${MTP_MIME}\r\n\r\n`,
       bytes as BlobPart,
       `\r\n--${boundary}--`,
     ]);
@@ -98,7 +99,7 @@ export class DriveClient implements RemoteStorage {
     if ((await this.version(id)) !== expected) return null;
     const response = await this.request(`${UPLOAD}/${id}?uploadType=media&fields=id,version`, {
       method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': MTP_MIME },
       body: new Blob([bytes as BlobPart]),
     });
     return (await response.json()) as RemoteFile;

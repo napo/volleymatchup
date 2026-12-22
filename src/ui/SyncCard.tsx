@@ -5,6 +5,7 @@ import type { MessageKey } from '../i18n/messages';
 import type { ProviderId, SyncProvider } from '../sync/provider';
 import { useApp } from './app-state';
 import { syncController, useSyncStatus } from './sync-state';
+import { ServiceIcon } from './ServiceIcon';
 
 const NAME: Record<ProviderId, string> = { 'google-drive': 'Google Drive', dropbox: 'Dropbox', onedrive: 'OneDrive' };
 const ACCOUNT: Record<ProviderId, string> = { 'google-drive': 'Google', dropbox: 'Dropbox', onedrive: 'Microsoft' };
@@ -66,12 +67,12 @@ export function SyncCard() {
       {!on && !confirm && (
         <>
           <p className="muted">{t('sync.exclusive')}</p>
-          <p>{providers.map((p) => <button key={p.id} type="button" onClick={() => setConfirm(p)} disabled={busy}>{t('sync.connect', { service: NAME[p.id] })}</button>)}</p>
+          <p className="service-buttons">{providers.map((p) => <button key={p.id} type="button" className="service-button" onClick={() => setConfirm(p)} disabled={busy}><ServiceIcon id={p.id} size={24} />{t('sync.connect', { service: NAME[p.id] })}</button>)}</p>
         </>
       )}
       {!on && confirm && (
         <div role="region" aria-label={t('sync.confirmTitle')} data-sync-confirm={confirm.id}>
-          <h3>{t('sync.confirmTitle')}</h3>
+          <h3 className="service-title"><ServiceIcon id={confirm.id} size={22} />{t('sync.confirmTitle')}</h3>
           <ul>{POINTS[confirm.id].map((k) => <li key={k}>{t(k, { service: NAME[confirm.id], account: ACCOUNT[confirm.id] })}</li>)}</ul>
           <p>
             <button type="button" className="primary" onClick={() => void connect(confirm)} disabled={busy}>{t('sync.confirmButton', { account: ACCOUNT[confirm.id] })}</button>{' '}
@@ -82,7 +83,7 @@ export function SyncCard() {
       {on && (
         <div data-sync-state={status.state}>
           <p role="status">
-            <strong>{t('sync.connected', { service: name })}</strong>{' '}
+            <strong className="service-title"><ServiceIcon id={status.provider} />{t('sync.connected', { service: name })}</strong>{' '}
             {status.state === 'syncing' ? t('sync.syncing') : status.lastSyncedAt ? t('sync.last', { when: new Date(status.lastSyncedAt).toLocaleString() }) : t('sync.never')}
           </p>
           {problem && <p role="alert">{problem}{status.detail ? ` (${status.detail})` : ''}</p>}
