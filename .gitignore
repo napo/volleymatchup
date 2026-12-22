@@ -11,3 +11,7 @@ src-tauri/plugins/*/permissions/schemas/
 src-tauri/plugins/*/android/.tauri/
 src-tauri/plugins/*/android/build/
 src-tauri/plugins/*/android/.gradle/
+
+# Local OAuth ids and secrets (docs/cloud-sync.md)
+.env.local
+.env.*.local
