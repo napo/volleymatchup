@@ -22,8 +22,10 @@ export function CourtPdfCard() {
   const [format, setFormat] = useState<SheetFormat>('booklet');
   const [state, setState] = useState<'idle' | 'working' | 'error'>('idle');
   const { own, opp } = sidesOf(roster, null, 1);
+  const systemA = own.lineup?.system ?? own.team?.system ?? '5-1';
+  const systemB = opp.lineup?.system ?? opp.team?.system ?? '5-1';
   const input = useMemo(() => ({
-    phases: phasesOf(settings.wheel.ra0, settings.wheel.rb0, settings.wheel.aServesFirst),
+    phases: phasesOf(settings.wheel.ra0, settings.wheel.rb0, settings.wheel.aServesFirst, { a: systemA, b: systemB }),
     t,
     date: localDate(settings.language),
     format,
@@ -31,7 +33,7 @@ export function CourtPdfCard() {
     ownName: own.team?.name ?? null,
     oppName: opp.team?.name ?? null,
     sidesOf: (a: Parameters<typeof sidesOf>[1], b: Parameters<typeof sidesOf>[2]) => sidesOf(roster, a, b),
-  }), [settings.wheel, settings.language, t, format, roster, own.team?.name, opp.team?.name]);
+  }), [settings.wheel, settings.language, t, format, roster, own.team?.name, opp.team?.name, systemA, systemB]);
 
   const pdf = async () => {
     setState('working');

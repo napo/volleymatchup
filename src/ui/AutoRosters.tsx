@@ -8,34 +8,34 @@ import { useEffect, useMemo, useState } from 'react';
 import { rosterRole, sequenceOf } from '../core/roles';
 import type { Role } from '../core/roles';
 import { inferRoles, lineupFromFacts } from '../core/team/infer-roles';
+import { reGuessablePlayers, withGuessedRoles, type RoleSource } from '../core/team/role-source';
 import { lineupFromRoster, newPlayer } from '../core/team/team';
 import type { Player, Team } from '../core/team/team';
 import { loadKnownSetters, type KnownSettersByTeam } from '../storage/setters';
-import { useApp } from './app-state';
 import { useRoster } from './roster-state';
 import { useArchive } from './use-archive';
 
 /** What the imported files say about the roster of one team: numbers missing from it, and the roles proposed from lineups and libero. */
 export function useFilesRoster(team: Team, known: KnownSettersByTeam) {
-  const { t } = useApp();
   const archive = useArchive();
   const imported = useMemo(() => archive.importedPlayersOf(team.id), [archive, team.id]);
   const missing = useMemo(() => imported.filter((p) => Number.isFinite(Number(p.number)) && !team.players.some((x) => String(x.jersey) === p.number)), [imported, team.players]);
   // The roles are not written in the files: proposed from the lineups (setter, then the sequence and the system of the team) and the libero changes.
   const guessed = useMemo(() => inferRoles(archive.roleFactsOf(team.id), sequenceOf(team), team.system), [archive, team]);
-  const roleOf = (number: string, libero: boolean): { role: Role; note: string } => {
-    if (libero) return { role: 'libero', note: '' };
-    if ((known[team.id]?.setters ?? []).includes(number)) return { role: 'setter', note: '' };
+  // the libero is written in the file and the setters are the coach's answer at the import: both are facts, not deductions
+  const roleOf = (number: string, libero: boolean): { role: Role; roleSource: RoleSource } => {
+    if (libero) return { role: 'libero', roleSource: 'coach' };
+    if ((known[team.id]?.setters ?? []).includes(number)) return { role: 'setter', roleSource: 'coach' };
     const g = guessed.get(number);
-    return g ? { role: rosterRole(g), note: t('playerRoleDeduced') } : { role: 'outside1', note: t('playerRoleToCheck') };
+    return g ? { role: rosterRole(g), roleSource: 'deduced' } : { role: 'outside1', roleSource: 'to-check' };
   };
   const fromFiles: Player[] = missing.map((p) => {
     const r = roleOf(p.number, p.libero);
-    return { ...newPlayer(Math.max(0, Math.min(99, Number(p.number))), r.role, p.name), notes: r.note };
+    return { ...newPlayer(Math.max(0, Math.min(99, Number(p.number))), r.role, p.name), roleSource: r.roleSource };
   });
-  // players added from the files and not touched by the coach since: their role can be proposed again (after a new import, or a new sequence)
-  const reGuessable = team.players.filter((p) => (p.notes === t('playerRoleToCheck') || p.notes === t('playerRoleDeduced')) && guessed.has(String(p.jersey)) && rosterRole(guessed.get(String(p.jersey))!) !== rosterRole(p.role));
-  const withGuesses = (): Team => ({ ...team, players: team.players.map((p) => (reGuessable.includes(p) ? { ...p, role: rosterRole(guessed.get(String(p.jersey))!), notes: t('playerRoleDeduced') } : p)) });
+  // players whose role was deduced and never set by the coach: it can be proposed again (after a new import, or a new sequence)
+  const reGuessable = reGuessablePlayers(team.players, guessed);
+  const withGuesses = (): Team => ({ ...team, players: withGuessedRoles(team.players, guessed) });
   return { missing, fromFiles, reGuessable, withGuesses };
 }
 

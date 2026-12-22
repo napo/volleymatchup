@@ -6,6 +6,8 @@
 
 import type { CustomScheme } from '../core/schemes/schemes';
 import { playingSystemOf, type Lineup, type Team } from '../core/team/team';
+import { migrateRoleNote } from '../core/team/role-source';
+import { DICTIONARIES } from '../i18n/messages';
 import { notifyStorageError, openDatabase } from './db';
 
 async function safe<T>(fallback: T, run: () => Promise<T>): Promise<T> {
@@ -19,7 +21,14 @@ async function safeWrite(run: () => Promise<boolean>): Promise<boolean> {
   return ok;
 }
 
-export const listTeams = (): Promise<Team[]> => safe([], async () => (await (await openDatabase()).getAll('teams')).map((t) => ({ ...t, system: playingSystemOf(t.system) })).sort((a, b) => a.name.localeCompare(b.name)));
+/** The old texts of the deduced roles, in every language: the players that still carry them get the source as a field. */
+const OLD_NOTES = {
+  deduced: Object.values(DICTIONARIES).map((d) => d.playerRoleDeduced),
+  toCheck: Object.values(DICTIONARIES).map((d) => d.playerRoleToCheck),
+};
+const readTeam = (t: Team): Team => ({ ...t, system: playingSystemOf(t.system), players: (Array.isArray(t.players) ? t.players : []).map((p) => migrateRoleNote(p, OLD_NOTES)) });
+
+export const listTeams = (): Promise<Team[]> => safe([], async () => (await (await openDatabase()).getAll('teams')).map(readTeam).sort((a, b) => a.name.localeCompare(b.name)));
 export const saveTeam = (team: Team): Promise<boolean> => safeWrite(async () => { await (await openDatabase()).put('teams', { ...team, updatedAt: new Date().toISOString() }); return true; });
 
 export const listLineups = (teamId?: string): Promise<Lineup[]> => safe([], async () => {

@@ -11,6 +11,8 @@
 import { validateRotationsData, type MatchupRotationsData, type RallyCount } from '../../core/stats/exchange';
 import { sequenceOf, type MatchSequence, type SequenceRally } from '../../core/stats/sequence';
 import type { ArchivePlayer } from '../../exchange/zrv';
+import type { LineupFact, MatchRoleFacts } from '../../core/team/infer-roles';
+import type { Role } from '../../core/roles';
 import type { TeamSide } from './common';
 import { parseDataVolleyFile } from './parser';
 import type { ParsedDataVolleyMatch } from './types';
@@ -99,6 +101,37 @@ export function dvwSequence(file: DvwFile, side: TeamSide): MatchSequence | null
 export function dvwPlayers(file: DvwFile, side: TeamSide): ArchivePlayer[] {
   return file.match.players
     .filter((p) => p.side === side)
-    .map((p) => ({ number: String(p.jerseyNumber), name: p.displayName }))
+    .map((p) => ({ number: String(p.jerseyNumber), name: p.displayName, ...(p.isLibero || p.role === 'libero' ? { libero: true } : {}) }))
     .sort((a, b) => Number(a.number) - Number(b.number));
+}
+
+const DECLARED: Partial<Record<string, Exclude<Role, 'libero'>>> = { setter: 'setter', opposite: 'opposite', outside: 'outside1', middle: 'middle1' };
+
+/**
+ * What a Data Volley or Tiebreak file says about the roles of one team: the starting six of each set (the players in court
+ * positions 1-6 at the first serve of the set, the order of the scoresheet columns I-VI) with the setter on court (the player in
+ * setter number or the setter position the file gives), and the roles written in the roster of the file. Read by core/team/infer-roles.
+ */
+export function dvwRoleFacts(file: DvwFile, side: TeamSide): MatchRoleFacts {
+  const lineups: LineupFact[] = [];
+  const seen = new Set<number>();
+  for (const row of file.match.scoutRows) {
+    const set = row.setNumber;
+    // the first serve of the set: the rows before it (lineup, setter position) can still carry the values of the previous set
+    if (set === undefined || seen.has(set) || row.type !== 'touch' || row.skill !== 'serve') continue;
+    const nums = side === 'home' ? row.lineup.home : row.lineup.away;
+    const pos = side === 'home' ? row.lineup.homeSetterPosition : row.lineup.awaySetterPosition;
+    const number = side === 'home' ? row.lineup.homeSetterNumber : row.lineup.awaySetterNumber;
+    if (nums.length !== 6) continue;
+    seen.add(set);
+    const six = nums.map(String);
+    const named = number !== undefined && six.includes(String(number)) ? String(number) : null;
+    lineups.push({ six, setter: named ?? (isPos(pos) ? six[pos - 1]! : null) });
+  }
+  const declared: Record<string, Exclude<Role, 'libero'>> = {};
+  for (const p of file.match.players) {
+    const role = p.side === side && !p.isLibero && p.role ? DECLARED[p.role] : undefined;
+    if (role) declared[String(p.jerseyNumber)] = role;
+  }
+  return { lineups, liberoFor: [], ...(Object.keys(declared).length > 0 ? { declared } : {}) };
 }

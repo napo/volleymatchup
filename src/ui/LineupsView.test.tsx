@@ -46,7 +46,7 @@ describe('lineups and court', () => {
     fireEvent.change(within(editor).getByLabelText('Sistema di gioco'), { target: { value: '4-2' } });
     await go('Moduli di gioco');
     await waitFor(() => expect(document.querySelector('[data-system-sequence]')?.textContent).toContain('4-2, PCS'));
-    expect(screen.getByText(/conteggi ATT2\/ATT3 restano quelli del 5-1/)).toBeTruthy();
+    expect(screen.getByText(/attaccanti di prima linea sono sempre 2 \(ATT2\) in tutte le rotazioni/)).toBeTruthy();
   });
 
   it('loads the demo teams, shows jerseys and the standard scheme, and switches orientation without changing the zones', async () => {

@@ -13,6 +13,7 @@ import type { PaletteName, WheelPalette } from './palette';
 import { phaseSequence } from '../../core/clash/phases';
 import type { MatchupStart } from '../../core/clash/phases';
 import { EDGE_SIGN, type EdgeTone } from '../../core/stats/profile';
+import { attackStructureOfRotation, type AttackSystem } from '../../core/rotation/types';
 
 export const OUTER_RADIUS = 90;
 export const INNER_RADIUS = 57;
@@ -32,6 +33,8 @@ export interface HexagonOptions {
   startSlice?: number | null;
   /** Text of the structure under the code, by structure: "ATT2" / "ATT3". */
   structureLabel: (structure: SliceSpec['structure']) => string;
+  /** Playing system of the team of this hexagon, for ATT2/ATT3 (5-1 when absent; a 4-2 is always ATT2). */
+  system?: AttackSystem;
   /** Replaces the structure text under the code with a text of the slice (for example its front-row roles). */
   lineLabel?: (slice: SliceSpec, team: 'A' | 'B') => string;
   /** Room for that text, in scene units: a longer text is drawn smaller. */
@@ -66,7 +69,8 @@ export function hexagonNode(options: HexagonOptions): Node {
   const slices: Node[] = [];
   const selectedMarks: Node[] = [];
   const startMarks: Node[] = [];
-  for (const slice of WHEEL_SLICES) {
+  for (const base of WHEEL_SLICES) {
+    const slice: SliceSpec = { ...base, structure: attackStructureOfRotation(base.rotation, options.system ?? '5-1') };
     const a0 = slice.slice * 30;
     const a1 = a0 + 30;
     const points = [[cx, cy] as [number, number], sliceCorner(a0, radius, cx, cy, turn), sliceCorner(a1, radius, cx, cy, turn)];
@@ -115,6 +119,9 @@ export interface WheelSceneOptions {
   selectedPhase?: number | null;
   palette?: PaletteName;
   structureLabel: (structure: SliceSpec['structure']) => string;
+  /** Playing system of the inner (own) and outer (opponent) team, for ATT2/ATT3. 5-1 when absent. */
+  systemA?: AttackSystem;
+  systemB?: AttackSystem;
   /** On the screen: the text under the code of each slice, instead of ATT2 / ATT3 (for example the front-row roles "P C1 S2"). */
   lineLabel?: (slice: SliceSpec, team: 'A' | 'B') => string;
   /** Letter shown for serving and receiving slices (default S and R). */
@@ -160,12 +167,12 @@ export function buildWheelScene(options: WheelSceneOptions): Scene {
   const plain = Boolean(options.edges);
   const common = { palette, plain, structureLabel: options.structureLabel, ...(options.lineLabel ? { lineLabel: options.lineLabel } : {}), ...(options.kindLabel ? { kindLabel: options.kindLabel } : {}), ...(options.rolesLabel ? { rolesLabel: options.rolesLabel } : {}), cx, cy };
   const outer = hexagonNode({
-    ...common, name: 'Outer', team: 'B', lineWidth: 25, radius: OUTER_RADIUS, codeSize: codeOnly ? (compact ? 11 : 9) : compact ? 8 : 7, structureSize: codeOnly ? 0 : options.lineLabel ? (compact ? 4.6 : 3.8) : compact ? 4.2 : 3.4, rolesSize: compact ? 0 : 2.8, codeAt: codeOnly ? 0.78 : 0.86, structureAt: codeOnly ? 0.78 : 0.74,
+    ...common, ...(options.systemB ? { system: options.systemB } : {}), name: 'Outer', team: 'B', lineWidth: 25, radius: OUTER_RADIUS, codeSize: codeOnly ? (compact ? 11 : 9) : compact ? 8 : 7, structureSize: codeOnly ? 0 : options.lineLabel ? (compact ? 4.6 : 3.8) : compact ? 4.2 : 3.4, rolesSize: compact ? 0 : 2.8, codeAt: codeOnly ? 0.78 : 0.86, structureAt: codeOnly ? 0.78 : 0.74,
     selectedSlice: selected, startSlice: alignment.startSlot,
   });
   const innerSlice = (slot: number | null): number | null => (slot === null ? null : mod12(slot - alignment.offset));
   const inner = hexagonNode({
-    ...common, name: 'Inner', team: 'A', lineWidth: 17, radius: INNER_RADIUS, offset: alignment.offset, codeSize: codeOnly ? (compact ? 11 : 8) : compact ? 8.5 : 6, structureSize: codeOnly ? 0 : options.lineLabel ? (compact ? 4.6 : 3.6) : compact ? 5 : 3, rolesSize: compact ? 0 : 2.6,
+    ...common, ...(options.systemA ? { system: options.systemA } : {}), name: 'Inner', team: 'A', lineWidth: 17, radius: INNER_RADIUS, offset: alignment.offset, codeSize: codeOnly ? (compact ? 11 : 8) : compact ? 8.5 : 6, structureSize: codeOnly ? 0 : options.lineLabel ? (compact ? 4.6 : 3.6) : compact ? 5 : 3, rolesSize: compact ? 0 : 2.6,
     codeAt: codeOnly ? 0.62 : compact ? 0.82 : 0.8, structureAt: codeOnly ? 0.62 : compact ? 0.58 : 0.6, selectedSlice: innerSlice(selected), startSlice: innerSlice(alignment.startSlot), edge: 0.4,
   });
   const children: Node[] = [{ kind: 'rect', x: 0, y: 0, width: WHEEL_SCENE_SIZE.width, height: WHEEL_SCENE_SIZE.height, fill: palette.paper }, outer];

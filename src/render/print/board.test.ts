@@ -178,3 +178,14 @@ describe('front-row roles on the wheel', () => {
     expect(rolesOf(wheel, 'A')).toHaveLength(0);
   });
 });
+
+describe('the board of a 4-2 team', () => {
+  it('prints ATT2 on every slice of that team only', () => {
+    const t = translator('en');
+    const count = (scenes: Scene[], label: string) => (JSON.stringify(scenes).match(new RegExp(`"text":"${label}"`, 'g')) ?? []).length;
+    const fiveOne = buildBoardScenes({ t });
+    const fourTwo = buildBoardScenes({ t, systemB: '4-2' });
+    expect(count(fourTwo, t('att3'))).toBeLessThan(count(fiveOne, t('att3')));
+    expect(count(fourTwo, t('att3'))).toBeGreaterThan(0);
+  });
+});

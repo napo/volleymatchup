@@ -61,16 +61,19 @@ export function netPositionOfRole(role: RoleGroup | null): NetPosition | null {
 }
 
 /**
- * Number of front-row attackers in a standard 5-1, from the setter position alone.
- * ATT3: setter in the back row (1, 6, 5), three front-row attackers.
- * ATT2: setter in the front row (2, 3, 4), two front-row attackers.
- * It does not count back-row attacks (pipe, opposite from the second line).
+ * Number of front-row attackers, from the setter position and the playing system.
+ * 5-1: ATT3 with the setter in the back row (1, 6, 5), ATT2 with the setter in the front row (2, 3, 4).
+ * 4-2: the setter who sets is always the one in the front row, so there are always two front-row attackers (ATT2).
+ * It does not count back-row attacks (pipe, opposite from the second line). Neither value is good or bad in itself.
  */
 export type AttackStructure = 'ATT2' | 'ATT3';
+/** The playing systems the counts know (the same values as the team's system). */
+export type AttackSystem = '5-1' | '4-2';
 
-export function attackStructureOf(setterPosition: CourtPos): AttackStructure {
+export function attackStructureOf(setterPosition: CourtPos, system: AttackSystem = '5-1'): AttackStructure {
+  if (system === '4-2') return 'ATT2';
   return FRONT_ROW_POSITIONS.includes(setterPosition) ? 'ATT2' : 'ATT3';
 }
 
-export const attackStructureOfRotation = (rotation: RotationIndex): AttackStructure =>
-  attackStructureOf(setterPositionOfRotation(rotation));
+export const attackStructureOfRotation = (rotation: RotationIndex, system: AttackSystem = '5-1'): AttackStructure =>
+  attackStructureOf(setterPositionOfRotation(rotation), system);

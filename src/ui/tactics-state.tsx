@@ -80,6 +80,6 @@ export function useTacticsEnv(): TacticsEnv {
       const roles = ROTATING_ROLES.map((r) => ({ id: roleId(r), text: `${t(`role.${r}`)} - ${t(`roleName.${r}`)}` }));
       return [...athletes, ...roles];
     };
-    return { ctx: { own: own.lineup?.assignment ?? null, opp: opp.lineup?.assignment ?? null, ownSequence: sequenceOf(own.lineup), oppSequence: sequenceOf(opp.lineup) }, nameOf, playersOf, hasOwnLineup: !!own.lineup, hasOppLineup: !!opp.lineup };
+    return { ctx: { own: own.lineup?.assignment ?? null, opp: opp.lineup?.assignment ?? null, ownSequence: sequenceOf(own.lineup), oppSequence: sequenceOf(opp.lineup), ownSystem: own.lineup?.system ?? own.team?.system ?? '5-1', oppSystem: opp.lineup?.system ?? opp.team?.system ?? '5-1' }, nameOf, playersOf, hasOwnLineup: !!own.lineup, hasOppLineup: !!opp.lineup };
   }, [own.team, own.lineup, opp.team, opp.lineup, t]);
 }

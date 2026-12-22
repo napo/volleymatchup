@@ -40,7 +40,7 @@ export function TacticsView() {
   const { canWeigh, weighByVisits, phaseWeight } = useStatsWeighting(state.phaseWeighting);
 
   const { own, opp } = sidesOf(roster, null, 1);
-  const ctx = useMemo(() => ({ own: own.lineup?.assignment ?? null, opp: opp.lineup?.assignment ?? null, ownSequence: sequenceOf(own.lineup), oppSequence: sequenceOf(opp.lineup), ...(phaseWeight ? { phaseWeight } : {}) }), [own.lineup, opp.lineup, phaseWeight]);
+  const ctx = useMemo(() => ({ own: own.lineup?.assignment ?? null, opp: opp.lineup?.assignment ?? null, ownSequence: sequenceOf(own.lineup), oppSequence: sequenceOf(opp.lineup), ownSystem: own.lineup?.system ?? own.team?.system ?? '5-1', oppSystem: opp.lineup?.system ?? opp.team?.system ?? '5-1', ...(phaseWeight ? { phaseWeight } : {}) }), [own.lineup, opp.lineup, own.team?.system, opp.team?.system, phaseWeight]);
   const filter: Filter = useMemo(() => ({ oppStart: oppStart === '' ? null : (rotationIndexFromSetterPosition(oppStart) as RotationIndex), firstServe }), [oppStart, firstServe]);
   const candidates = useMemo(() => buildCandidates(state.intents, ctx, filter, state.weights), [state.intents, state.weights, ctx, filter]);
   const compat = useMemo(() => checkCompatibility(state.intents, ctx, filter), [state.intents, ctx, filter]);

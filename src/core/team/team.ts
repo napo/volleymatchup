@@ -6,6 +6,7 @@
 // and on the lineup; for now it is a label the coach writes, the counts still follow the 5-1.
 // The role sequence (PSC or PCS) belongs to the lineup.
 
+import type { RoleSource } from './role-source';
 import type { FileLineup } from './infer-roles';
 import { ROTATING_ROLES, rosterRole } from '../roles';
 import type { Role, RoleSequence } from '../roles';
@@ -24,6 +25,8 @@ export interface Player {
   /** Free text: a name, a nickname, a note of the coach ("la bionda", "battuta float corta"). */
   label: string;
   notes: string;
+  /** Where the role comes from: the coach, or deduced from the files (to check). Absent in players saved before: the coach's. */
+  roleSource?: RoleSource;
 }
 
 export interface Team {

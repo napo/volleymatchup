@@ -142,8 +142,8 @@ export function refertoFile(match: RefertoMatch): SideFile {
     sequence: (side, setter) => refertoSequence(match, side, setter),
     players: (side) => players(match, side, false),
     setterChoices: (side) => players(match, side, true),
-    setterGuess: (side) => inferSetters(match, side),
-    roleFacts: (side, setters) => refertoRoleFacts(match, side, setters ?? inferSetters(match, side)?.setters ?? []),
+    setterGuess: (side, sequence) => inferSetters(match, side, sequence),
+    roleFacts: (side, setters, sequence) => refertoRoleFacts(match, side, setters ?? inferSetters(match, side, sequence)?.setters ?? []),
   };
 }
 

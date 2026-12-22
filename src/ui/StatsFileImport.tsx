@@ -1,6 +1,6 @@
 // SPDX-FileCopyrightText: 2026 Maurizio Napolitano <maurizio.napolitano@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { normName, playedOnOf, similarMatch, SOURCE_RANK, type MatchRecord, type MatchSource } from '../core/stats/archive';
 import type { MatchupRotationsData } from '../core/stats/exchange';
 import type { MatchSequence } from '../core/stats/sequence';
@@ -13,7 +13,7 @@ import { DvwError, readDvw, type DvwErrorCode } from '../import/datavolley/rotat
 import type { SetterGuess } from '../import/referto/infer-setters';
 import { fromDvw, type SideFile } from '../import/side-file';
 import { loadKnownSetters, saveKnownSetters } from '../storage/setters';
-import { addMatch, deleteMatch, listMatches, loadAliases, makeRecord, matchName, teamOfName } from '../storage/matches';
+import { addMatch, deleteMatch, filledFrom, listMatches, loadAliases, makeRecord, matchName, saveMatch, teamOfName } from '../storage/matches';
 import type { Translate } from '../i18n/messages';
 import { useApp } from './app-state';
 import { HowToRead } from './HowToRead';
@@ -56,12 +56,13 @@ const numbers = (xs: readonly string[]): string => xs.map((n) => `#${n}`).join('
 function GuessNote({ t, guess }: { t: Translate; guess: SetterGuess | null }) {
   if (!guess) return null;
   if (guess.how === 'marked') return <p role="note" data-setter-guess="marked">{t('advisorSettersMarked', { list: numbers(guess.setters) })}</p>;
-  if (guess.setters.length === 0 && guess.pair) return <p role="note" data-setter-guess="pair">{t('advisorSettersPair', { a: `#${guess.pair[0]}`, b: `#${guess.pair[1]}` })}</p>;
+  if (guess.setters.length === 0 && guess.pair) return <p role="note" data-setter-guess="pair">{t('advisorSettersPair', { a: `#${guess.pair[0]}`, b: `#${guess.pair[1]}` })}{guess.assumed && <> {t('advisorSettersAssumedPsc')}</>}</p>;
   const [first, ...seconds] = guess.setters;
   return (
     <p role="note" data-setter-guess="deduced">
       {t('advisorSettersGuess', { setter: `#${first}` })}
       {seconds.length > 0 && <> {t('advisorSettersGuessSecond', { list: numbers(seconds) })}</>}
+      {guess.assumed && <> {t('advisorSettersAssumedPsc')}</>}
     </p>
   );
 }
@@ -119,13 +120,16 @@ export function StatsFileImport({ onImported }: Props) {
   const [sawPdf, setSawPdf] = useState(false);
   const [nextId, setNextId] = useState(1);
 
-  const findTeamId = async (name: string): Promise<string | undefined> => teamOfName(await loadAliases(), name) ?? roster.teams.find((x) => normName(x.name) === normName(name))?.id;
+  /** Teams made by this import, not yet in the roster state: their names are matched to them already. */
+  const created = useRef(new Set<string>());
+  const findTeamId = async (name: string): Promise<string | undefined> => teamOfName(await loadAliases(), name, new Set([...roster.teams.map((x) => x.id), ...created.current])) ?? roster.teams.find((x) => normName(x.name) === normName(name))?.id;
   const teamIdOf = async (name: string): Promise<string> => {
     const known = await findTeamId(name);
     if (known) return known;
-    const created = newTeam(name.trim() || '-');
-    roster.putTeam(created);
-    return created.id;
+    const made = newTeam(name.trim() || '-');
+    roster.putTeam(made);
+    created.current.add(made.id);
+    return made.id;
   };
 
   /** Counts the job when every team can be read. Returns the job back when a setter is still missing. */
@@ -152,7 +156,7 @@ export function StatsFileImport({ onImported }: Props) {
         if (!job.answered && (q.ask.length > 0 || q.setters.length === 0)) {
           need.push(side); ask[side] = q.ask; known[side] = q.setters;
           // The setters the sheet lets deduce are flagged at first: the coach checks them and can change them.
-          const g = job.file.setterGuess?.(side) ?? null;
+          const g = job.file.setterGuess?.(side, roster.teams.find((x) => x.id === id)?.sequence) ?? null;
           guess[side] = g;
           if (proposed[side] === undefined && g) proposed[side] = g.setters.filter((n) => q.ask.includes(n));
           continue;
@@ -197,8 +201,17 @@ export function StatsFileImport({ onImported }: Props) {
       const twin = twins.get(r.side);
       if (twin && job.same === 'same') {
         // the same match: only the better reading stays (dvw and Tiebreak, then the .zrv archive, then the scoresheet PDF)
-        if (SOURCE_RANK[job.source] >= SOURCE_RANK[twin.source]) { kept += 1; continue; }
+        // and it keeps what the other reading adds (sequence, players, role facts)
+        const record = await recordOf(r, id);
+        if (SOURCE_RANK[job.source] >= SOURCE_RANK[twin.source]) {
+          const enriched = filledFrom(twin, record);
+          if (JSON.stringify(enriched) !== JSON.stringify(twin)) await saveMatch(enriched);
+          kept += 1;
+          continue;
+        }
         await deleteMatch(twin.id);
+        if (await saveMatch(filledFrom(record, twin))) saved += 1;
+        continue;
       }
       const outcome = await addMatch(await recordOf(r, id), 'skip');
       if (outcome === 'saved' || outcome === 'replaced') saved += 1;

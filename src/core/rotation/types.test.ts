@@ -30,7 +30,7 @@ describe('rotation model', () => {
   it('classifies ATT2 / ATT3 in the 5-1 from the setter position', () => {
     const expected: Record<CourtPos, 'ATT2' | 'ATT3'> = { 1: 'ATT3', 6: 'ATT3', 5: 'ATT3', 4: 'ATT2', 3: 'ATT2', 2: 'ATT2' };
     for (const position of [1, 2, 3, 4, 5, 6] as CourtPos[]) expect(attackStructureOf(position)).toBe(expected[position]);
-    expect(ROTATION_INDEXES.map(attackStructureOfRotation)).toEqual(['ATT3', 'ATT3', 'ATT3', 'ATT2', 'ATT2', 'ATT2']);
+    expect(ROTATION_INDEXES.map((r) => attackStructureOfRotation(r))).toEqual(['ATT3', 'ATT3', 'ATT3', 'ATT2', 'ATT2', 'ATT2']);
   });
 
   it('puts players at the net by role and pairs 4 with 2, 3 with 3', () => {

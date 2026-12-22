@@ -2,6 +2,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { useMemo } from 'react';
 import { phasesOf } from '../core/clash/phases';
+import { systemsOf } from '../core/tactics/evaluate';
+import { useTacticsEnv } from './tactics-state';
 import type { RequestReading } from '../core/tactics/evaluate';
 import { useApp } from './app-state';
 import { describeIntent, reasonText } from './tactics-text';
@@ -26,7 +28,8 @@ const countText = (t: ReturnType<typeof useApp>['t'], n: number): string => (n =
  */
 export function RequestSummary({ reading, nameOf, onSelectPhase, selectedPhase }: Props) {
   const { t, settings } = useApp();
-  const phases = useMemo(() => phasesOf(settings.wheel.ra0, settings.wheel.rb0, settings.wheel.aServesFirst), [settings.wheel]);
+  const { ctx } = useTacticsEnv();
+  const phases = useMemo(() => phasesOf(settings.wheel.ra0, settings.wheel.rb0, settings.wheel.aServesFirst, systemsOf(ctx)), [settings.wheel, ctx]);
   const { intent, result, parts } = reading;
   const mark = intent.preference === 'want' ? '✓' : '!';
   const state = t(intent.preference === 'want' ? 'stateWant' : 'stateAvoid');

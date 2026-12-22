@@ -352,3 +352,15 @@ describe('the counts a matchup can really have', () => {
     expect(matchupCountOptions('opposite', ['outside1'], 1).every((o) => o.receive + o.serve <= 1)).toBe(true);
   });
 });
+
+describe('a 4-2 team', () => {
+  it('has two front-row attackers in every phase, and the structure requests read it', () => {
+    const s = { ra0: 0 as const, rb0: 3 as const, aServesFirst: true };
+    const phases = phasesOf(s.ra0, s.rb0, s.aServesFirst, { b: '4-2' });
+    expect(phases.every((p) => p.B.structure === 'ATT2')).toBe(true);
+    expect(phases.some((p) => p.A.structure === 'ATT3')).toBe(true);
+    const theirAtt3 = mk({ kind: 'structure', mine: null, theirs: 'ATT3' });
+    expect(measureIntent(theirAtt3, s, phasesFor(s), ctx).count).toBeGreaterThan(0);
+    expect(evaluateStart(s, [theirAtt3], { ...ctx, oppSystem: '4-2' }).items[0]!.count).toBe(0);
+  });
+});

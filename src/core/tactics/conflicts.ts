@@ -12,7 +12,7 @@
 import { phasesOf } from '../clash/phases';
 import type { MatchupStart } from '../clash/phases';
 import { ROTATION_INDEXES } from '../rotation/types';
-import { maxCountsOf, measureIntent } from './evaluate';
+import { maxCountsOf, measureIntent, systemsOf } from './evaluate';
 import type { Filter, TacticsContext } from './evaluate';
 import type { Intent, MatchupIntent, ServeIntent } from './types';
 
@@ -54,7 +54,7 @@ export function analyzeMatchups(intents: readonly Intent[], ctx: TacticsContext,
   const starts: MatchupStart[] = [];
   for (const aServesFirst of serves) for (const ra0 of ROTATION_INDEXES) for (const rb0 of opps) starts.push({ ra0, rb0, aServesFirst });
   const all = intents.filter(isCompared);
-  const list = all.filter((i) => measureIntent(i, starts[0]!, phasesOf(starts[0]!.ra0, starts[0]!.rb0, starts[0]!.aServesFirst), ctx).resolved);
+  const list = all.filter((i) => measureIntent(i, starts[0]!, phasesOf(starts[0]!.ra0, starts[0]!.rb0, starts[0]!.aServesFirst, systemsOf(ctx)), ctx).resolved);
   if (list.length < 2) return null;
 
   // Phases (by start and index) where each request happens, and how each start does.
@@ -65,7 +65,7 @@ export function analyzeMatchups(intents: readonly Intent[], ctx: TacticsContext,
   const held = new Set<string>();
   for (const a of list) for (const b of list) if (a !== b) inside.set(key(a.id, b.id), true);
   for (const start of starts) {
-    const phases = phasesOf(start.ra0, start.rb0, start.aServesFirst);
+    const phases = phasesOf(start.ra0, start.rb0, start.aServesFirst, systemsOf(ctx));
     const results = list.map((i) => measureIntent(i, start, phases, ctx));
     const seen: MatchupOption['seen'] = {}; const shortfall: MatchupOption['shortfall'] = {};
     list.forEach((intent, n) => {

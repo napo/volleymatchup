@@ -1,5 +1,6 @@
 // SPDX-FileCopyrightText: 2026 Maurizio Napolitano <maurizio.napolitano@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later
+import { FourTwoNote } from './FourTwoNote';
 import { useMemo, useState } from 'react';
 import { downloadBytes } from '../platform/download';
 import { buildBoardScenes, buildInnerPage, buildOuterPage } from '../render/print/board';
@@ -22,7 +23,9 @@ export function PrintView() {
   const { own, opp } = sidesOf(roster, null, 1);
   const sequenceA = sequenceOf(own.lineup);
   const sequenceB = sequenceOf(opp.lineup);
-  const options = useMemo(() => ({ t, palette: settings.palette, blackAndWhite: bw, sequenceA, sequenceB }), [t, settings.palette, bw, sequenceA, sequenceB]);
+  const systemA = own.lineup?.system ?? own.team?.system ?? '5-1';
+  const systemB = opp.lineup?.system ?? opp.team?.system ?? '5-1';
+  const options = useMemo(() => ({ t, palette: settings.palette, blackAndWhite: bw, sequenceA, sequenceB, systemA, systemB }), [t, settings.palette, bw, sequenceA, sequenceB, systemA, systemB]);
   const pages = useMemo(() => buildBoardScenes(options).map((scene) => sceneToSvg(scene, { physicalSize: false })), [options]);
 
   const pdf = async () => {
@@ -43,6 +46,7 @@ export function PrintView() {
     <>
     <section className="card" aria-labelledby="print-title" data-view="print">
       <h2 id="print-title">{t('printTitle')}</h2>
+      <FourTwoNote />
       <p>{t('printIntro')}</p>
       <div className="controls">
         <label>{t('printPalette')}
@@ -56,7 +60,7 @@ export function PrintView() {
         <button type="button" className="primary" onClick={() => void pdf()} disabled={state === 'working'} data-download="pdf">{state === 'working' ? t('printWorking') : t('printPdf')}</button>
         <button type="button" onClick={() => svg('outer-hexagon', sceneToSvg(buildOuterPage(options), { standalone: true }))}>{t('printSvgOuter')}</button>
         <button type="button" onClick={() => svg('inner-hexagon', sceneToSvg(buildInnerPage(options), { standalone: true }))}>{t('printSvgInner')}</button>
-        <button type="button" onClick={() => svg('wheel', sceneToSvg(buildWheelScene({ start: settings.wheel, palette: bw ? 'mono' : settings.palette, structureLabel: (s) => t(s === 'ATT2' ? 'att2' : 'att3'), kindLabel: sliceKindLabel(t), rolesLabel: (pos, team) => frontRowLabel(t, team === 'A' ? sequenceA : sequenceB)(pos), title: t('wheelTitle'), description: t('wheelDescription') }), { standalone: true }))}>{t('printSvgWheel')}</button>
+        <button type="button" onClick={() => svg('wheel', sceneToSvg(buildWheelScene({ start: settings.wheel, systemA, systemB, palette: bw ? 'mono' : settings.palette, structureLabel: (s) => t(s === 'ATT2' ? 'att2' : 'att3'), kindLabel: sliceKindLabel(t), rolesLabel: (pos, team) => frontRowLabel(t, team === 'A' ? sequenceA : sequenceB)(pos), title: t('wheelTitle'), description: t('wheelDescription') }), { standalone: true }))}>{t('printSvgWheel')}</button>
       </div>
       {state === 'error' && <p role="alert" className="error">{t('printError')}</p>}
       <div className="pages">

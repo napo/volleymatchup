@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { useEffect, useState } from 'react';
 import { ROSTER_ROLES, rosterRole, sequenceOf } from '../core/roles';
+import { roleSourceOf } from '../core/team/role-source';
 import type { Role, RoleSequence } from '../core/roles';
 import { demoSetup } from '../core/team/demo';
 import { newPlayer, newTeam } from '../core/team/team';
@@ -47,7 +48,7 @@ function TeamEditor({ team, known, onChange }: { team: Team; known: KnownSetters
         </label>
         <label>{t('teamNotes')}<input value={team.notes} onChange={(e) => edit({ ...team, notes: e.target.value })} /></label>
         <HowToRead label={t('systemHelpLabel')} text={t('systemHelp')} />
-        {!draft && <button type="button" onClick={() => removeTeam(team.id)}>{t('teamDelete')}</button>}
+        {!draft && <button type="button" onClick={() => { if (window.confirm(t('teamDeleteConfirm', { name: team.name }))) removeTeam(team.id); }}>{t('teamDelete')}</button>}
       </div>
       {team.players.length === 0 && <p>{t('playerNone')}</p>}
       {reGuessable.length > 0 && (
@@ -70,9 +71,15 @@ function TeamEditor({ team, known, onChange }: { team: Team; known: KnownSetters
               <tr key={p.id}>
                 <td><input type="number" min={0} max={99} className="narrow" aria-label={t('playerJersey')} value={p.jersey} onChange={(e) => patchPlayer(team, p.id, { jersey: Math.max(0, Math.min(99, Number(e.target.value) || 0)) })} /></td>
                 <td>
-                  <select aria-label={t('playerRole')} value={rosterRole(p.role)} onChange={(e) => patchPlayer(team, p.id, { role: e.target.value as Role })}>
+                  <select aria-label={t('playerRole')} value={rosterRole(p.role)} onChange={(e) => patchPlayer(team, p.id, { role: e.target.value as Role, roleSource: 'coach' })}>
                     {ROSTER_ROLES.map((r) => <option key={r} value={r}>{t(`rosterRole.${r}`)}</option>)}
                   </select>
+                  {roleSourceOf(p) !== 'coach' && (
+                    <span className="muted" data-role-source={roleSourceOf(p)}>
+                      {' '}{t(roleSourceOf(p) === 'deduced' ? 'playerRoleDeduced' : 'playerRoleToCheck')}{' '}
+                      <button type="button" onClick={() => patchPlayer(team, p.id, { roleSource: 'coach' })}>{t('playerRoleConfirm')}</button>
+                    </span>
+                  )}
                 </td>
                 <td><input aria-label={t('playerLabel')} value={p.label} onChange={(e) => patchPlayer(team, p.id, { label: e.target.value })} /></td>
                 <td><input aria-label={t('playerNotes')} value={p.notes} onChange={(e) => patchPlayer(team, p.id, { notes: e.target.value })} /></td>

@@ -12,7 +12,12 @@ import type { PlayingSystem } from './team';
 /** One set of one match: the six numbers of the lineup in columns I..VI and the number of the setter, when known. */
 export interface LineupFact { six: readonly string[]; setter: string | null }
 /** What one match says about a team: the lineups of its sets and the numbers the libero went in for (one entry per change). */
-export interface MatchRoleFacts { lineups: readonly LineupFact[]; liberoFor: readonly string[] }
+export interface MatchRoleFacts {
+  lineups: readonly LineupFact[];
+  liberoFor: readonly string[];
+  /** Roles written in the file by whoever scouted the match (Data Volley, Tiebreak), by jersey: a strong hint, not a fact. */
+  declared?: Readonly<Record<string, Exclude<Role, 'libero'>>>;
+}
 
 /** The roles after the setter, in the order of the lineup (columns after his), for each system and sequence. */
 const AFTER_SETTER: Record<PlayingSystem, Record<RoleSequence, readonly Role[]>> = {
@@ -42,6 +47,7 @@ export function inferRoles(matches: readonly MatchRoleFacts[], sequence: RoleSeq
   };
   const liberoCount = new Map<string, number>();
   for (const match of matches) {
+    for (const [n, r] of Object.entries(match.declared ?? {})) vote(n, r, 3);
     for (const n of match.liberoFor) liberoCount.set(n, (liberoCount.get(n) ?? 0) + 1);
     for (const set of match.lineups) {
       const c = set.setter ? set.six.indexOf(set.setter) : -1;

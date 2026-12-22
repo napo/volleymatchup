@@ -5,7 +5,7 @@ import 'fake-indexeddb/auto';
 import { afterEach, describe, expect, it } from 'vitest';
 import { sample } from '../core/stats/test-data';
 import { closeDatabase, DB_NAME, writeSetting, readSetting } from './db';
-import { addMatch, deleteMatch, listMatches, loadAliases, makeRecord, matchName, saveMatch, teamOfName, unmatchName } from './matches';
+import { addMatch, deleteMatch, listMatches, loadAliases, makeRecord, matchName, releaseTeam, saveMatch, teamOfName, unmatchName } from './matches';
 import { loadStats, savePeriod } from './stats';
 
 afterEach(async () => { await closeDatabase(); indexedDB.deleteDatabase(DB_NAME); });
@@ -93,5 +93,52 @@ describe('names of the files matched to teams', () => {
     await unmatchName('Pallavolo Trento');
     expect(teamOfName(await loadAliases(), 'Pallavolo Trento')).toBeNull();
     expect((await listMatches()).every((m) => m.teamId === null)).toBe(true);
+  });
+});
+
+describe('the same match from two formats', () => {
+  const data = sample('Trento', 0.6, 0.4, 10);
+  const facts = { lineups: [{ six: ['1', '2', '3', '4', '5', '6'], setter: '1' }], liberoFor: ['3'] };
+  const seqA = { sets: [] } as never;
+  it('a scoresheet after the scout keeps the scout record, with its players and role facts', async () => {
+    await addMatch(makeRecord('t1', data, 'dvw', { playedOn: '2026-01-10', players: [{ number: '1', name: 'A' }], roleFacts: facts }), 'skip');
+    expect(await addMatch(makeRecord('t1', data, 'referto', { playedOn: '2026-01-10', sequence: seqA }), 'skip')).toBe('replaced');
+    const [m, ...rest] = await listMatches();
+    expect(rest).toHaveLength(0);
+    expect(m!.source).toBe('dvw');
+    expect(m!.roleFacts).toEqual(facts);
+    expect(m!.players).toHaveLength(1);
+  });
+  it('the scout after the scoresheet takes its place and keeps what only the scoresheet had', async () => {
+    await addMatch(makeRecord('t1', data, 'referto', { playedOn: '2026-01-10', championship: 'Serie C' }), 'skip');
+    expect(await addMatch(makeRecord('t1', data, 'dvw', { playedOn: '2026-01-10', roleFacts: facts }), 'skip')).toBe('replaced');
+    const [m, ...rest] = await listMatches();
+    expect(rest).toHaveLength(0);
+    expect(m!.source).toBe('dvw');
+    expect(m!.roleFacts).toEqual(facts);
+    expect(m!.championship).toBe('Serie C');
+  });
+  it('the same file twice changes nothing', async () => {
+    await addMatch(makeRecord('t1', data, 'dvw', { playedOn: '2026-01-10' }), 'skip');
+    expect(await addMatch(makeRecord('t1', data, 'dvw', { playedOn: '2026-01-10' }), 'skip')).toBe('skipped');
+  });
+});
+
+describe('deleting a team', () => {
+  it('sends its imported matches back to waiting, drops its typed counts and the names matched to it', async () => {
+    await matchName('Trento', 't1');
+    await saveMatch(rec('t1', 'Trento', '2026-01-10'));
+    await saveMatch(makeRecord('t1', sample('Trento', 0.6, 0.4, 10), 'manual'));
+    expect(await releaseTeam('t1')).toBe(1);
+    const all = await listMatches();
+    expect(all).toHaveLength(1);
+    expect(all[0]!.teamId).toBeNull();
+    expect(teamOfName(await loadAliases(), 'Trento')).toBeNull();
+    await matchName('Trento', 't2');
+    expect((await listMatches())[0]!.teamId).toBe('t2');
+  });
+  it('an alias to a team that is gone counts as no match', () => {
+    expect(teamOfName({ trento: 'gone' }, 'Trento', new Set(['t1']))).toBeNull();
+    expect(teamOfName({ trento: 't1' }, 'Trento', new Set(['t1']))).toBe('t1');
   });
 });

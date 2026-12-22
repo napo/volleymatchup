@@ -8,6 +8,7 @@ import type { Lineup, Team } from '../core/team/team';
 import type { SideModel } from './court-model';
 import { readSetting, writeSetting } from '../storage/db';
 import { lineupFromRoster } from '../core/team/team';
+import { releaseTeam } from '../storage/matches';
 import { deleteLineup, deleteScheme, deleteTeam, listLineups, listSchemes, listTeams, saveLineup, saveScheme, saveTeam } from '../storage/roster';
 
 /** Teams and lineups chosen for the match: shared by the court of the wheel and the Lineups section. */
@@ -84,7 +85,7 @@ export function RosterProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const putTeam = useCallback((team: Team) => { setTeams((c) => upsert(c, team)); void saveTeam(team); }, []);
-  const removeTeam = useCallback((id: string) => { setTeams((c) => c.filter((x) => x.id !== id)); setLineups((c) => c.filter((x) => x.teamId !== id)); void deleteTeam(id); }, []);
+  const removeTeam = useCallback((id: string) => { setTeams((c) => c.filter((x) => x.id !== id)); setLineups((c) => c.filter((x) => x.teamId !== id)); void deleteTeam(id).then(() => releaseTeam(id)); }, []);
   const putLineup = useCallback((lineup: Lineup) => { setLineups((c) => upsert(c, lineup)); void saveLineup(lineup); }, []);
   const removeLineup = useCallback((id: string) => { setLineups((c) => c.filter((x) => x.id !== id)); void deleteLineup(id); }, []);
   const putScheme = useCallback((scheme: CustomScheme) => { setSchemes((c) => upsert(c, scheme)); void saveScheme(scheme); }, []);

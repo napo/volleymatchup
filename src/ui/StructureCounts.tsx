@@ -3,6 +3,7 @@
 import type { Phase } from '../core/clash/phases';
 import { STRUCTURE_CLASHES } from '../core/clash/phases';
 import { useApp } from './app-state';
+import { FourTwoNote } from './FourTwoNote';
 
 interface Props { phases: readonly Phase[]; selectedPhase: number; onSelectPhase: (index: number) => void }
 
@@ -17,6 +18,7 @@ export function StructureCounts({ phases, selectedPhase, onSelectPhase }: Props)
     <section data-view="structure-counts" aria-labelledby="structure-counts-title">
       <h3 id="structure-counts-title">{t('structureTitle')}</h3>
       <p className="muted">{t('strCountsHelp')}</p>
+      <FourTwoNote />
       <ul className="clashes">
         {STRUCTURE_CLASHES.map((clash) => {
           const where = phases.filter((p) => p.clash === clash);

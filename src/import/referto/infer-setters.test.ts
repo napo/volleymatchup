@@ -32,7 +32,7 @@ describe('setters deduced from the scoresheet', () => {
       { lineup: ['1', '2', '3', '4', '5', '6'], libero: ['3', '6'] },
       { lineup: ['6', '1', '2', '3', '4', '5'], libero: ['6', '3'] },
     ]);
-    expect(inferSetters(m, 'home')).toEqual({ setters: ['1'], pair: ['1', '4'], how: 'deduced' });
+    expect(inferSetters(m, 'home')).toEqual({ setters: ['1'], pair: ['1', '4'], how: 'deduced', assumed: true });
   });
 
   it('adds the second setter: in the setter\'s column, or in the opposite\'s column in a double change', () => {
@@ -47,7 +47,7 @@ describe('setters deduced from the scoresheet', () => {
       { lineup: ['1', '2', '3', '4', '5', '6'], libero: ['3'] },
       { lineup: ['4', '5', '6', '1', '2', '3'], libero: ['6'] },
     ]);
-    expect(inferSetters(m, 'home')).toEqual({ setters: [], pair: ['1', '4'], how: 'deduced' });
+    expect(inferSetters(m, 'home')).toEqual({ setters: [], pair: ['1', '4'], how: 'deduced', assumed: true });
   });
 
   it('says nothing without libero exchanges, and trusts the "p" mark of the roster first', () => {
@@ -57,14 +57,25 @@ describe('setters deduced from the scoresheet', () => {
   });
 
   it('on the demo sheet proposes the setter and the second setter who came in with a double change', () => {
-    expect(inferSetters(demo, 'home')).toEqual({ setters: ['17', '15'], pair: ['17', '5'], how: 'deduced' });
-    expect(inferSetters(demo, 'away')).toEqual({ setters: ['17', '44'], pair: ['17', '12'], how: 'deduced' });
+    expect(inferSetters(demo, 'home')).toEqual({ setters: ['17', '15'], pair: ['17', '5'], how: 'deduced', assumed: true });
+    expect(inferSetters(demo, 'away')).toEqual({ setters: ['17', '44'], pair: ['17', '12'], how: 'deduced', assumed: true });
   });
 
   it('reads the start of every set from the setter\'s column in the lineup', () => {
     const starts = refertoSequence(demo, 'home', '17,15')?.starts.map((s) => s.setterPosition);
     // lineups: 17 in column I in sets 1, 3, 5 and in column II in sets 2 and 4
     expect(starts).toEqual([1, 2, 1, 2, 1]);
+  });
+
+  it('reads the diagonal by the role order of the team: PSC after the middles, PCS before them', () => {
+    // P C1 S2 O C2 S1: setter 1, middles 2 and 5, opposite 4; outside hitters 3 and 6 follow the middles.
+    const m = sheet([
+      { lineup: ['1', '2', '3', '4', '5', '6'], libero: ['2', '5'] },
+      { lineup: ['1', '2', '3', '4', '5', '6'], libero: ['5', '2'] },
+    ]);
+    expect(inferSetters(m, 'home', 'PCS')).toEqual({ setters: ['1'], pair: ['1', '4'], how: 'deduced' });
+    expect(inferSetters(m, 'home', 'PSC')?.pair?.slice().sort()).toEqual(['3', '6']);
+    expect(inferSetters(m, 'home')?.assumed).toBe(true);
   });
 });
 

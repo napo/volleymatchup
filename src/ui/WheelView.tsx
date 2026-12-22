@@ -1,9 +1,11 @@
 // SPDX-FileCopyrightText: 2026 Maurizio Napolitano <maurizio.napolitano@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later
+import { FourTwoNote } from './FourTwoNote';
 import { useSideNames } from './roster-state';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { KeyboardEvent } from 'react';
 import { phasesOf } from '../core/clash/phases';
+import { systemsOf } from '../core/tactics/evaluate';
 import type { MatchupStart } from '../core/clash/phases';
 import { ROTATION_INDEXES, setterPositionOfRotation } from '../core/rotation/types';
 import type { RotationIndex } from '../core/rotation/types';
@@ -60,13 +62,13 @@ export function WheelView() {
   const setStartRef = useRef<(next: MatchupStart) => void>(() => {});
   const wheelDrag = useWheelDrag(stage, settings.wheel, (next) => setStartRef.current(next));
   const start = wheelDrag.live ?? settings.wheel;
-  const phases = useMemo(() => phasesOf(start.ra0, start.rb0, start.aServesFirst), [start.ra0, start.rb0, start.aServesFirst]);
+  const env = useTacticsEnv();
+  const phases = useMemo(() => phasesOf(start.ra0, start.rb0, start.aServesFirst, systemsOf(env.ctx)), [start.ra0, start.rb0, start.aServesFirst, env.ctx]);
   const alignment = useMemo(() => alignmentOf(start), [start]);
   const phase = phases[selectedPhase] ?? phases[0]!;
 
   // The requests of the coach, read on the 12 phases of this start: the wheel marks where each one happens.
   const { state: tactics } = useTactics();
-  const env = useTacticsEnv();
   const situations = useMemo(() => phaseSituations(tactics.intents, start, env.ctx), [tactics.intents, start, env.ctx]);
   const marks = useMemo(() => situations.map((s) => ({ want: s.want.length, avoid: s.avoid.length })), [situations]);
   const anyMarks = marks.some((m) => m.want > 0 || m.avoid > 0);
@@ -87,13 +89,14 @@ export function WheelView() {
     selectedPhase,
     palette: settings.palette,
     structureLabel: (structure) => t(structure === 'ATT2' ? 'att2' : 'att3'),
+    ...(env.ctx.ownSystem ? { systemA: env.ctx.ownSystem } : {}), ...(env.ctx.oppSystem ? { systemB: env.ctx.oppSystem } : {}),
     kindLabel: sliceKindLabel(t), lineLabel: (slice, team) => frontRowLabel(t, team === 'A' ? env.ctx.ownSequence : env.ctx.oppSequence)(slice.setterPosition),
     title: t('wheelTitle'),
     description: t('wheelDescription'),
     phaseNumbers: true,
     marks,
     ...(edges ? { edges: wheelEdges(edges) } : {}),
-  }), { physicalSize: false }), [start, compact, selectedPhase, settings.palette, t, marks, env.ctx.ownSequence, env.ctx.oppSequence, edges]);
+  }), { physicalSize: false }), [start, compact, selectedPhase, settings.palette, t, marks, env.ctx.ownSequence, env.ctx.oppSequence, env.ctx.ownSystem, env.ctx.oppSystem, edges]);
 
   useInnerTurn(stage, alignment.offset, settings.still);
 
@@ -214,6 +217,7 @@ export function WheelView() {
                 <p><PhaseSentence ownServes={phase.aServes} ownSetter={phase.A.setterPosition} oppSetter={phase.B.setterPosition} /></p>
                 <p>{kindText}</p>
                 <p data-structures={`${phase.A.structure}-${phase.B.structure}`}>{t('clashPlain', { a: phase.A.structure === 'ATT3' ? 3 : 2, b: phase.B.structure === 'ATT3' ? 3 : 2 })}</p>
+                <FourTwoNote />
                 {reasonEdge && <p className="phase-switch"><button type="button" className="link" onClick={() => setPhaseView('data')} data-phase-view="data">{t('phaseShowData')}</button></p>}
               </>
             )}

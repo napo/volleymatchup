@@ -39,3 +39,13 @@ describe('phases read from the data', () => {
     expect(JSON.stringify(buildWheelScene({ start: { ra0: 2, rb0: 4, aServesFirst: false }, structureLabel: () => '' }))).not.toContain('start-phase');
   });
 });
+
+describe('ATT2/ATT3 on the wheel', () => {
+  it('follows the system of each team: a 4-2 hexagon shows ATT2 on every slice', () => {
+    const scene = JSON.stringify(buildWheelScene({ start: { ra0: 0, rb0: 0, aServesFirst: true }, structureLabel: (s) => s, systemB: '4-2' }));
+    const structures = (team: string) => [...scene.matchAll(new RegExp(`"data-team":"${team}"[^}]*"data-structure":"(ATT\\d)"`, 'g'))].map((m) => m[1]);
+    expect(structures('B')).toHaveLength(12);
+    expect(new Set(structures('B'))).toEqual(new Set(['ATT2']));
+    expect(new Set(structures('A'))).toEqual(new Set(['ATT2', 'ATT3']));
+  });
+});

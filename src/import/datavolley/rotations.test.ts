@@ -2,7 +2,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { DvwError, dvwPlayers, dvwRotations, dvwSequence, readDvw } from './rotations';
+import { inferRoles, lineupFromFacts } from '../../core/team/infer-roles';
+import { DvwError, dvwPlayers, dvwRoleFacts, dvwRotations, dvwSequence, readDvw } from './rotations';
 
 // Fictitious demo match (Hollywood Blockers against Melodic Spikers) from OpenVolleyScout: 3 sets, 25-20 25-23 30-28.
 const bytes = new Uint8Array(readFileSync(new URL('./fixtures/demo-hollywood-blockers-melodic-spikers.dvw', import.meta.url)));
@@ -77,5 +78,25 @@ describe('Data Volley file to the order of the rallies', () => {
     const h = dvwSequence(file, 'home')!.starts;
     const a = dvwSequence(file, 'away')!.starts;
     h.forEach((s, i) => expect(s.serving).toBe(!a[i]!.serving));
+  });
+});
+
+describe('roles from a Data Volley file', () => {
+  it('reads the six at the first serve of each set, with the setter of the file', () => {
+    expect(dvwRoleFacts(file, 'home').lineups).toEqual([
+      { six: ['14', '1', '19', '11', '4', '18'], setter: '14' },
+      { six: ['19', '11', '4', '18', '14', '1'], setter: '14' },
+      { six: ['14', '1', '19', '11', '4', '18'], setter: '14' },
+    ]);
+    expect(dvwRoleFacts(file, 'away').lineups[0]).toEqual({ six: ['10', '4', '14', '17', '12', '13'], setter: '10' });
+  });
+  it('gives the roster roles, the liberos and the starting six of the file', () => {
+    const facts = dvwRoleFacts(file, 'home');
+    const roles = inferRoles([facts]);
+    expect(['14', '11', '19', '18', '1', '4'].map((n) => roles.get(n))).toEqual(['setter', 'opposite', 'middle1', 'middle1', 'outside1', 'outside1']);
+    expect(roles.get('6')).toBe('setter');
+    expect(roles.has('10')).toBe(false);
+    expect(dvwPlayers(file, 'home').filter((p) => p.libero).map((p) => p.number)).toEqual(['10', '20']);
+    expect(lineupFromFacts([facts])).toMatchObject({ byRole: { setter: '14', opposite: '11' }, setterPosition: 1 });
   });
 });

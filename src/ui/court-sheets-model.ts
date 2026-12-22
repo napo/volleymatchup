@@ -97,7 +97,7 @@ export function courtPdfScenes(input: CourtPdfInput): Scene[] {
   if (format === 'portrait') return buildCourtSheets(rows, { heading: t('sheets.heading'), note: t('sheets.note'), pageOf, brand });
   if (format === 'landscape') return buildCourtSheets(rows, { heading: t('sheets.heading'), note: t('sheets.note'), pageOf, rowsPerPage: 2, page: SHEET_LANDSCAPE, brand });
   const sides = input.sidesOf(1, 1);
-  const wheel = buildWheelScene({ start: input.start, structureLabel: (s) => t(s === 'ATT2' ? 'att2' : 'att3'), kindLabel: sliceKindLabel(t), rolesLabel: (pos, team) => frontRowLabel(t, sequenceOf(team === 'A' ? sides.own.lineup : sides.opp.lineup))(pos) });
+  const wheel = buildWheelScene({ start: input.start, systemA: sides.own.lineup?.system ?? sides.own.team?.system ?? '5-1', systemB: sides.opp.lineup?.system ?? sides.opp.team?.system ?? '5-1', structureLabel: (s) => t(s === 'ATT2' ? 'att2' : 'att3'), kindLabel: sliceKindLabel(t), rolesLabel: (pos, team) => frontRowLabel(t, sequenceOf(team === 'A' ? sides.own.lineup : sides.opp.lineup))(pos) });
   const pages = buildBookletPages(rows, {
     heading: 'MatchUp',
     brand,

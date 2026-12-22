@@ -5,7 +5,7 @@
 // (github.com/napo/openvolleyscout, commit 9afb5997), model/incastro.ts (phaseSequence),
 // with the same semantics. Changes: standalone, plus the structure classes and the 72 starts.
 
-import { attackStructureOfRotation, nextRotation, ROTATION_INDEXES, setterPositionOfRotation } from '../rotation/types';
+import { attackStructureOfRotation, nextRotation, ROTATION_INDEXES, setterPositionOfRotation, type AttackSystem } from '../rotation/types';
 import type { AttackStructure, CourtPos, RotationIndex } from '../rotation/types';
 
 export const PHASES_PER_CYCLE = 12;
@@ -66,25 +66,28 @@ export type StructureClash = 'ATT2_ATT2' | 'ATT2_ATT3' | 'ATT3_ATT2' | 'ATT3_ATT
 
 export const STRUCTURE_CLASHES: readonly StructureClash[] = ['ATT2_ATT2', 'ATT2_ATT3', 'ATT3_ATT2', 'ATT3_ATT3'];
 
-function teamView(rotation: RotationIndex, serving: boolean): TeamPhaseView {
+function teamView(rotation: RotationIndex, serving: boolean, system: AttackSystem): TeamPhaseView {
   const setterPosition = setterPositionOfRotation(rotation);
   return {
     rotation,
     setterPosition,
     kind: serving ? 'BP' : 'CP',
-    structure: attackStructureOfRotation(rotation),
+    structure: attackStructureOfRotation(rotation, system),
     code: `${serving ? 'S' : 'R'}${setterPosition}`,
   };
 }
 
-export function describePhase(step: PhaseStep): Phase {
-  const A = teamView(step.ra, step.aServes);
-  const B = teamView(step.rb, !step.aServes);
+/** The playing system of each team, for the ATT2/ATT3 counts: 5-1 when not given. */
+export interface PhaseSystems { a?: AttackSystem; b?: AttackSystem }
+
+export function describePhase(step: PhaseStep, systems: PhaseSystems = {}): Phase {
+  const A = teamView(step.ra, step.aServes, systems.a ?? '5-1');
+  const B = teamView(step.rb, !step.aServes, systems.b ?? '5-1');
   return { ...step, A, B, clash: `${A.structure}_${B.structure}` as StructureClash };
 }
 
-export const phasesOf = (ra0: RotationIndex, rb0: RotationIndex, aServesFirst: boolean): Phase[] =>
-  phaseSequence(ra0, rb0, aServesFirst).map(describePhase);
+export const phasesOf = (ra0: RotationIndex, rb0: RotationIndex, aServesFirst: boolean, systems: PhaseSystems = {}): Phase[] =>
+  phaseSequence(ra0, rb0, aServesFirst).map((step) => describePhase(step, systems));
 
 export interface MatchupStart {
   ra0: RotationIndex;

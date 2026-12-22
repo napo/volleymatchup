@@ -12,22 +12,28 @@
 
 import { netPairs } from '../court/netpairs';
 import { phasesOf } from '../clash/phases';
-import type { MatchupStart, Phase } from '../clash/phases';
+import type { MatchupStart, Phase, PhaseSystems } from '../clash/phases';
 import { ROTATING_ROLES, roleAtPosition } from '../roles';
 import type { Role, RoleSequence } from '../roles';
 import { ROTATION_INDEXES, setterPositionOfRotation } from '../rotation/types';
-import type { RotationIndex } from '../rotation/types';
+import type { AttackSystem, RotationIndex } from '../rotation/types';
 import type { Intent, MatchupIntent, Weights } from './types';
 import { DEFAULT_WEIGHTS } from './types';
 
 /** Who plays each role in a lineup (player ids). Null: no lineup chosen for that team. */
 export type RoleMap = Partial<Record<Role, string>> | null;
+/** The systems of the context, as the phases want them. */
+export const systemsOf = (ctx: TacticsContext): PhaseSystems => ({ ...(ctx.ownSystem ? { a: ctx.ownSystem } : {}), ...(ctx.oppSystem ? { b: ctx.oppSystem } : {}) });
+
 export interface TacticsContext {
   own: RoleMap;
   opp: RoleMap;
   /** Role order of each lineup (PSC when absent). */
   ownSequence?: RoleSequence;
   oppSequence?: RoleSequence;
+  /** Playing system of each lineup, for the ATT2/ATT3 counts (5-1 when absent). */
+  ownSystem?: AttackSystem;
+  oppSystem?: AttackSystem;
   /** Optional weight of each of the 12 phases of a start (expected visits, from the data). Absent: all phases count the same. */
   phaseWeight?: (start: MatchupStart) => readonly number[] | null;
 }
@@ -203,7 +209,7 @@ export function measureIntent(intent: Intent, start: MatchupStart, phases: reado
 }
 
 export function evaluateStart(start: MatchupStart, intents: readonly Intent[], ctx: TacticsContext, weights: Weights = DEFAULT_WEIGHTS): StartEvaluation {
-  const phases = phasesOf(start.ra0, start.rb0, start.aServesFirst);
+  const phases = phasesOf(start.ra0, start.rb0, start.aServesFirst, systemsOf(ctx));
   const items = intents.map((i) => measureIntent(i, start, phases, ctx));
   let sum = 0; let total = 0;
   intents.forEach((intent, n) => {
@@ -239,7 +245,7 @@ export function matchupBreakdown(intent: Intent, phases: readonly Phase[], ctx: 
 export interface RequestReading { intent: Intent; result: IntentResult; parts: Array<{ playerId: string; holds: number[] }> | null }
 
 export function readRequests(intents: readonly Intent[], start: MatchupStart, ctx: TacticsContext): RequestReading[] {
-  const phases = phasesOf(start.ra0, start.rb0, start.aServesFirst);
+  const phases = phasesOf(start.ra0, start.rb0, start.aServesFirst, systemsOf(ctx));
   return intents.map((intent) => ({ intent, result: measureIntent(intent, start, phases, ctx), parts: matchupBreakdown(intent, phases, ctx) }));
 }
 
@@ -252,7 +258,7 @@ export function readRequests(intents: readonly Intent[], start: MatchupStart, ct
 export interface PhaseSituation { index: number; want: string[]; avoid: string[] }
 
 export function phaseSituations(intents: readonly Intent[], start: MatchupStart, ctx: TacticsContext): PhaseSituation[] {
-  const phases = phasesOf(start.ra0, start.rb0, start.aServesFirst);
+  const phases = phasesOf(start.ra0, start.rb0, start.aServesFirst, systemsOf(ctx));
   const out: PhaseSituation[] = phases.map((p) => ({ index: p.index, want: [], avoid: [] }));
   for (const intent of intents) {
     if (intent.kind === 'start') continue;
