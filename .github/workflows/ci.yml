@@ -29,6 +29,7 @@ jobs:
       - name: Licences of the dependencies
         run: npm run check:licenses
       - run: npm run typecheck
+        - run: npm run lint
       - run: npm test
       - run: npm run build
       - name: Standard printable board (PDF and SVG), as for a release
