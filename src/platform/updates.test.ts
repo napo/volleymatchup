@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Maurizio Napolitano <maurizio.napolitano@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { describe, expect, it } from 'vitest';
-import { checkForUpdate, compareVersions, mobileDownload, mobilePlatform } from './updates';
+import { checkForUpdate, compareVersions, justUpdated, mobileDownload, mobilePlatform, releasePageOf, swapLastVersion } from './updates';
 
 const release = (tag: string) => ({ tag_name: tag, html_url: `https://example.test/${tag}`, assets: [{ name: 'MatchUp_0.2.0_android-universal-debug.apk', browser_download_url: 'https://example.test/debug.apk' }, { name: 'MatchUp_0.2.0_android-universal.apk', browser_download_url: 'https://example.test/release.apk' }] });
 const fetchOf = (body: unknown, ok = true): typeof fetch => (async () => ({ ok, json: async () => body }) as Response) as typeof fetch;
@@ -35,5 +35,20 @@ describe('update check', () => {
   });
   it('on iPhone falls back to the release page', () => {
     expect(mobileDownload(release('v0.2.0'), 'ios')).toBe('https://example.test/v0.2.0');
+  });
+});
+
+describe('the notice after an update', () => {
+  const memory = () => { const m = new Map<string, string>(); return { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => { m.set(k, v); } }; };
+  it('never on the first start, once per newer version, never after a downgrade', () => {
+    const s = memory();
+    expect(justUpdated(swapLastVersion('0.5.0', s), '0.5.0')).toBe(false);
+    expect(justUpdated(swapLastVersion('0.5.0', s), '0.5.0')).toBe(false);
+    expect(justUpdated(swapLastVersion('0.6.0', s), '0.6.0')).toBe(true);
+    expect(justUpdated(swapLastVersion('0.6.0', s), '0.6.0')).toBe(false);
+    expect(justUpdated(swapLastVersion('0.5.1', s), '0.5.1')).toBe(false);
+  });
+  it('points to the notes of that version', () => {
+    expect(releasePageOf('0.6.0')).toMatch(/\/releases\/tag\/v0\.6\.0$/);
   });
 });

@@ -10,7 +10,7 @@ import type { MatchRoleFacts } from '../core/team/infer-roles';
 import { isIsoDate, isSameMatch, normName, playedOnOf, SOURCE_RANK, type MatchRecord, type MatchSource } from '../core/stats/archive';
 import { sanitizeSequence, type MatchSequence } from '../core/stats/sequence';
 import { validateRotationsData, type MatchupRotationsData } from '../core/stats/exchange';
-import { notifyStorageError, openDatabase, readSetting, writeSetting } from './db';
+import { changeTime, noteDeletion, notifyLocalChange, notifyStorageError, openDatabase, readSetting, writeSetting } from './db';
 
 const ALIASES_KEY = 'teamAliases';
 const SOURCES: readonly MatchSource[] = ['dvw', 'tiebreak', 'referto', 'zrv', 'json', 'manual', 'earlier'];
@@ -38,6 +38,7 @@ export function sanitizeMatch(raw: unknown): MatchRecord | null {
     source: SOURCES.includes(r.source as MatchSource) ? (r.source as MatchSource) : 'json',
     playedOn: isIsoDate(r.playedOn) ? r.playedOn : null,
     importedAt: typeof r.importedAt === 'string' ? r.importedAt : '',
+    ...(typeof r.updatedAt === 'string' && r.updatedAt ? { updatedAt: r.updatedAt } : {}),
     data: checked.data,
     ...(sequence ? { sequence } : {}),
   };
@@ -73,10 +74,10 @@ export async function listMatches(): Promise<MatchRecord[]> {
 }
 
 export async function saveMatch(record: MatchRecord): Promise<boolean> {
-  try { await (await openDatabase()).put('matches', record); return true; } catch { notifyStorageError(); return false; }
+  try { await (await openDatabase()).put('matches', { ...record, updatedAt: changeTime(record.updatedAt ?? record.importedAt) }); notifyLocalChange(); return true; } catch { notifyStorageError(); return false; }
 }
 export async function deleteMatch(id: string): Promise<boolean> {
-  try { await (await openDatabase()).delete('matches', id); return true; } catch { notifyStorageError(); return false; }
+  try { await (await openDatabase()).delete('matches', id); await noteDeletion('match', id); return true; } catch { notifyStorageError(); return false; }
 }
 
 /** The archived match that looks like this one (same day, name and counts), if any. */

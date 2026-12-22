@@ -3,12 +3,14 @@
 import { Suspense, lazy, useCallback, useEffect, useState } from 'react';
 import { APP_VERSION } from '../config';
 import { applyUpdate, registerWorker } from '../platform/pwa';
-import { checkForUpdate, updateChecksEnabled } from '../platform/updates';
+import { checkForUpdate, justUpdated, openExternal, releasePageOf, swapLastVersion, updateChecksEnabled } from '../platform/updates';
+import { DonateButton } from './DonateButton';
+import { resumeSync } from './sync-state';
 import { AppStateProvider, useApp } from './app-state';
 import { LineupsView } from './LineupsView';
 import { NavContext, hashForSection, sectionFromHash } from './nav';
 import type { Section } from './nav';
-import { STORAGE_ERROR_EVENT } from '../storage/db';
+import { REMOTE_CHANGE_EVENT, STORAGE_ERROR_EVENT } from '../storage/db';
 import { Header } from './Header';
 import { CoachProvider } from './coach-state';
 import { RosterProvider } from './roster-state';
@@ -36,6 +38,9 @@ function Shell() {
   const [newVersion, setNewVersion] = useState<string | null>(null);
   const [waitingWorker, setWaitingWorker] = useState<ServiceWorker | null>(null);
   const [storageError, setStorageError] = useState(false);
+  const [remoteChange, setRemoteChange] = useState(false);
+  // the first start after an update (web or app): once per version, never on the first install
+  const [updatedTo, setUpdatedTo] = useState<string | null>(() => (justUpdated(swapLastVersion(APP_VERSION), APP_VERSION) ? APP_VERSION : null));
   const go = useCallback((next: Section) => {
     setSection(next);
     if (window.location.hash !== hashForSection(next)) window.location.hash = hashForSection(next);
@@ -49,6 +54,14 @@ function Shell() {
     const onError = () => setStorageError(true);
     window.addEventListener(STORAGE_ERROR_EVENT, onError);
     return () => window.removeEventListener(STORAGE_ERROR_EVENT, onError);
+  }, []);
+  // Cloud synchronisation: only when the user connected a service on this device; data received from another device is
+  // announced, and the view is refreshed on the user's tap.
+  useEffect(() => {
+    void resumeSync().catch(() => undefined);
+    const onRemote = () => setRemoteChange(true);
+    window.addEventListener(REMOTE_CHANGE_EVENT, onRemote);
+    return () => window.removeEventListener(REMOTE_CHANGE_EVENT, onRemote);
   }, []);
   // Web/PWA only, production build: offline worker; a new version waits for the user's choice.
   useEffect(() => {
@@ -70,7 +83,23 @@ function Shell() {
         <div className="update-notice" role="status" data-update-notice="true">
           <span>{t('upd.notice', { v: newVersion })}</span>
           <button type="button" onClick={() => { go('info'); setNewVersion(null); }}>{t('upd.details')}</button>
+          <DonateButton />
           <button type="button" onClick={() => setNewVersion(null)}>{t('upd.later')}</button>
+        </div>
+      )}
+      {updatedTo && (
+        <div className="update-notice" role="status" data-updated-notice={updatedTo}>
+          <span>{t('upd.updated', { v: updatedTo })} {t('upd.support')}</span>
+          <button type="button" onClick={() => openExternal(releasePageOf(updatedTo))}>{t('upd.whatsNew')}</button>
+          <DonateButton />
+          <button type="button" onClick={() => setUpdatedTo(null)}>{t('close')}</button>
+        </div>
+      )}
+      {remoteChange && (
+        <div className="update-notice" role="status" data-remote-change="true">
+          <span>{t('sync.remoteChanged')}</span>
+          <button type="button" onClick={() => window.location.reload()}>{t('sync.reload')}</button>
+          <button type="button" onClick={() => setRemoteChange(false)}>{t('close')}</button>
         </div>
       )}
       {storageError && (
@@ -83,6 +112,7 @@ function Shell() {
         <div className="update-notice" role="status" data-pwa-update="true">
           <span>{t('upd.pwaNotice')}</span>
           <button type="button" onClick={() => applyUpdate(waitingWorker)}>{t('upd.pwaApply')}</button>
+          <DonateButton />
           <button type="button" onClick={() => setWaitingWorker(null)}>{t('upd.later')}</button>
         </div>
       )}

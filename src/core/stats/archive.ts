@@ -29,6 +29,8 @@ export interface MatchRecord {
   playedOn: string | null;
   importedAt: string;
   data: MatchupRotationsData;
+  /** Time of the last change on any device (ISO), for the cloud synchronisation; absent in records saved before: importedAt. */
+  updatedAt?: string;
   /** Set starts, service turns and serves in a row, when the file had the rallies one by one (every format but the typed counts and the JSON). */
   sequence?: MatchSequence;
 }

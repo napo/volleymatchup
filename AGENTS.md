@@ -9,7 +9,7 @@ Instructions for AI coding agents working on MatchUp.
 
 ## What MatchUp is
 
-A standalone, local-first app to study rotations and matchups in volleyball. It must work offline, without account, server, telemetry or external AI services. It does not depend on OpenVolleyScout, Referto Volley or any other app at run time.
+A standalone, local-first app to study rotations and matchups in volleyball. It must work offline, without account, server, telemetry or external AI services. The one allowed exception for team data is the optional cloud sync (`src/sync`, `docs/cloud-sync.md`): off by default, turned on by the coach after a confirmation screen, it goes straight from the device to the coach's own Google Drive, Dropbox or OneDrive with the smallest permission (own files or app folder only). Never add a server of the project, never sync without that choice, and every feature must keep working without it. It does not depend on OpenVolleyScout, Referto Volley or any other app at run time.
 
 Guiding principle: **MatchUp does not decide for the coach. It lets the coach see, understand, compare and justify the tactical choices.**
 

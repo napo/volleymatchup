@@ -33,3 +33,30 @@ export function externalUrl(url: string): string | null {
     return null;
   }
 }
+
+/*
+ * OAuth clients of MatchUp for the cloud synchronisation chosen by the user (Google Drive, Dropbox, OneDrive). One client per
+ * platform, as the services require; none of these is a secret (an installed app cannot keep one, RFC 8252). They are read at
+ * build time (.env.local, GitHub secrets); an empty value hides that service on that platform, and with none the synchronisation
+ * is not offered. How to create them: docs/cloud-sync.md.
+ */
+const env = (name: string): string => {
+  const v = (import.meta as { env?: Record<string, unknown> }).env?.[name];
+  return typeof v === 'string' ? v.trim() : '';
+};
+
+export const GOOGLE_OAUTH = {
+  /** "Web application" client, origin https://matchup.volleyserve.it (and localhost for development). */
+  web: env('VITE_GOOGLE_WEB_CLIENT_ID'),
+  /** "Desktop app" client: sign-in in the system browser, back to 127.0.0.1; its "secret" is public by design but kept out of git. */
+  desktop: { clientId: env('VITE_GOOGLE_DESKTOP_CLIENT_ID'), clientSecret: env('VITE_GOOGLE_DESKTOP_CLIENT_SECRET') },
+  /** "Android" client: package io.github.napo.volleymatchup and SHA-1 of the signing certificate. Play services finds it alone. */
+  android: env('VITE_GOOGLE_ANDROID_CLIENT_ID'),
+  ios: '',
+} as const;
+
+/** App key of the MatchUp Dropbox app (App folder, public client). */
+export const DROPBOX_OAUTH: { readonly appKey: string } = { appKey: env('VITE_DROPBOX_APP_KEY') };
+
+/** Client id of the MatchUp Microsoft app (personal accounts, public client). */
+export const ONEDRIVE_OAUTH: { readonly clientId: string } = { clientId: env('VITE_ONEDRIVE_CLIENT_ID') };

@@ -120,3 +120,34 @@ export async function openInSystemBrowser(url: string) {
   const { openUrl } = await import('@tauri-apps/plugin-opener');
   await openUrl(safe);
 }
+
+const LAST_VERSION = 'matchup.last-version';
+type KeyValue = Pick<Storage, 'getItem' | 'setItem'>;
+
+/**
+ * The version this device ran last time, then the current one is remembered. Null on the first start (or when nothing can be
+ * stored): the "updated" notice is shown only when the previous version is known and older, once per version.
+ */
+export function swapLastVersion(current: string, storage: KeyValue | undefined = globalThis.localStorage): string | null {
+  try {
+    const previous = storage?.getItem(LAST_VERSION) ?? null;
+    if (previous !== current) storage?.setItem(LAST_VERSION, current);
+    return previous;
+  } catch {
+    return null;
+  }
+}
+
+/** True when the app was just updated: a known previous version older than the current one. */
+export const justUpdated = (previous: string | null, current: string): boolean => previous !== null && compareVersions(current, previous) > 0;
+
+/** The page of one version (its notes) among the releases. */
+export const releasePageOf = (version: string): string => `${RELEASES_URL}/tag/v${version.replace(/^v/i, '')}`;
+
+/** Opens an http(s) link outside the app: the system browser in the installed apps, a new tab on the web. Anything else is ignored. */
+export function openExternal(url: string): void {
+  const safe = externalUrl(url);
+  if (!safe) return;
+  if (isTauriApp()) void openInSystemBrowser(safe);
+  else globalThis.open?.(safe, '_blank', 'noopener,noreferrer');
+}

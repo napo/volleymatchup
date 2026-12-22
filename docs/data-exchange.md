@@ -41,7 +41,7 @@ Pasted text and typed counts are shown to the user before they are stored. Files
 
 ## Archive of matches (implemented)
 
-Every import is stored as one **match record per team**, in the `matches` store of the local database (IndexedDB, version 3). Nothing leaves the device.
+Every import is stored as one **match record per team**, in the `matches` store of the local database (IndexedDB, version 3). Nothing leaves the device, unless the coach turns on cloud sync (`docs/cloud-sync.md`).
 
 - Record: team of MatchUp (empty while the name is not matched), the team name as written in the file, the opponent name, the source (`dvw`, `tiebreak`, `referto`, `zrv`, `json`, `manual`, `earlier`), the date of the match (or unknown), the import time and the counts in the contract above. No data about single players.
 - **Sum, not average.** The counts of the matches of a team are summed (`sumRotations`); a rate is always won / rallies of the sum. The sample (matches, sets, rallies) always travels with the data. The user can limit the sum to the latest 3, 5 or 10 matches; matches without a date come after the dated ones. Pairings are summed only when every record has them.
@@ -86,3 +86,14 @@ A Tiebreak Tech database can hold several games: each game is read as a match, w
 ## Data Volley files (.dvw)
 
 A .dvw scout file (Data Volley, also written by OpenVolleyScout) holds two teams: both are read, with the championship (league) written in the file. A rally opens with a serve and closes with the next point row; for each team it is a break point (BP) rally when that team served and a side-out (CP) rally when it received, counted per setter position at the serve, and won when the point is its own. A rally whose setter position is unknown is left out and counted as excluded. Only rallies are counted: no individual efficiency is read. The players of each team (number and name) go to the roster, as for the other formats. One file is one match; several files can be loaded at once.
+
+## Full backup (.json)
+
+Information (About) has a "Backup" panel (`src/ui/BackupPanel.tsx`, `src/storage/backup.ts`). Saving writes one JSON file, `matchup-backup-YYYY-MM-DD.json`, with everything MatchUp keeps on the device: the stores `teams`, `lineups`, `schemes` and `matches`, and the `settings` store as `[key, value]` pairs (it also holds the names matched to teams, the remembered setters, the tactical requests, the coach's history and preferences and the interface settings). The file carries `format: "matchup-backup"`, `version: 1` (database v3), the app version and the date.
+
+Opening a backup reads and validates every record with the same checks used when the stores are read (teams, lineups and schemes in `src/storage/roster.ts`, matches in `src/storage/matches.ts`): a record that cannot be used is dropped and counted, never guessed. Before anything is written the screen shows what the file holds, how many items were dropped and how many are already on the device. A file that is not a backup is refused; a backup of a newer format version is refused with a message to update the app. Then the coach chooses:
+
+- **Merge:** teams, lineups, schemes and matches of the file are added, and on the same id the file wins. The settings of the device stay, the missing ones come from the file, and the names matched to teams are joined.
+- **Replace everything:** after a confirmation, every store is emptied and the file is written.
+
+Both are one transaction (all or nothing); the app then reloads. Older versions of the records are brought up to date by the same readers (for example the old role notes become `roleSource`).

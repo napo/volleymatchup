@@ -35,7 +35,7 @@ describe('roster storage', () => {
   it('keeps custom schemes in the archive for reuse', async () => {
     const scheme = { id: 's1', name: 'Mia ricezione', view: 'reception' as const, layouts: { 1: standardLayout({ view: 'reception' }, 1) }, updatedAt: '2026-01-01' };
     await saveScheme(scheme);
-    expect(await listSchemes()).toEqual([scheme]);
+    expect(await listSchemes()).toMatchObject([{ ...scheme, updatedAt: expect.any(String) }]);
     await deleteScheme('s1');
     expect(await listSchemes()).toEqual([]);
   });

@@ -1,0 +1,21 @@
+# SPDX-FileCopyrightText: 2026 Maurizio Napolitano <maurizio.napolitano@gmail.com>
+# SPDX-License-Identifier: AGPL-3.0-or-later
+#
+# From VolleyReport (src-tauri/plugins/google-auth, https://github.com/napo/volleyreportxls at 9f16211, same author and licence).
+
+# Google sign-in on Android for the Drive synchronisation: the Authorization API
+# of Google Play services, called from Kotlin. Nothing to do on the other platforms.
+[package]
+name = "tauri-plugin-google-auth"
+version = "0.1.0"
+authors = ["Maurizio Napolitano <maurizio.napolitano@gmail.com>"]
+license = "AGPL-3.0-or-later"
+edition = "2021"
+publish = false
+links = "tauri-plugin-google-auth"
+
+[dependencies]
+tauri = { version = "=2.11.6" }
+
+[build-dependencies]
+tauri-plugin = { version = "=2.6.3", features = ["build"] }

@@ -104,7 +104,7 @@ describe('tactics section', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Evita' }));
     addStructure('ATT3', '', first);
     tab('Confronto');
-    await waitFor(() => expect(screen.getByRole('alert').textContent).toMatch(/obbligatorie non si possono rispettare/));
+    await waitFor(() => expect(screen.getAllByRole('alert').some((a) => /obbligatorie non si possono rispettare/.test(a.textContent ?? ''))).toBe(true));
     expect(screen.getByText(/Nessuna partenza rispetta insieme/)).toBeTruthy();
   });
 

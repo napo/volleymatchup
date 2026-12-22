@@ -11,6 +11,7 @@ import { loadPeriod, PERIOD_CHOICES, savePeriod, type StatsPeriod } from '../sto
 import { StatsArchive } from './StatsArchive';
 import { useApp } from './app-state';
 import { StatsFileImport } from './StatsFileImport';
+import { SyncCard } from './SyncCard';
 import { TeamDataTable } from './TeamDataTable';
 import { useArchive } from './use-archive';
 import { useRoster } from './roster-state';
@@ -269,6 +270,7 @@ export function StatsView() {
         </>
       )}
 
+      {tab === 'archive' && <SyncCard />}
       {tab === 'archive' && (
         <StatsArchive records={records} aliases={aliases} teams={roster.teams} focus={[roster.pick.ownTeamId, roster.pick.oppTeamId]} onDelete={removeMatch} onDeleteMany={removeMatches} onMatch={match} onUnmatch={unmatch} />
       )}

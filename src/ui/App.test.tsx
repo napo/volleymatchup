@@ -32,3 +32,26 @@ describe('app shell', () => {
     expect(document.querySelector('[data-storage-error]')).toBeNull();
   });
 });
+
+describe('the notice after an update', () => {
+  afterEach(() => { localStorage.clear(); });
+  it('thanks once with the donation and the notes, not on the first start', async () => {
+    localStorage.clear();
+    render(<App />);
+    await screen.findByRole('button', { name: 'FAQ' });
+    expect(document.querySelector('[data-updated-notice]')).toBeNull();
+    cleanup();
+    localStorage.setItem('matchup.last-version', '0.0.1');
+    render(<App />);
+    await waitFor(() => expect(document.querySelector('[data-updated-notice]')).toBeTruthy());
+    const notice = document.querySelector('[data-updated-notice]') as HTMLElement;
+    expect(notice.textContent).toContain('donazione');
+    expect(notice.querySelector('[data-donate]')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Chiudi' }));
+    expect(document.querySelector('[data-updated-notice]')).toBeNull();
+    cleanup();
+    render(<App />);
+    await screen.findByRole('button', { name: 'FAQ' });
+    expect(document.querySelector('[data-updated-notice]')).toBeNull();
+  });
+});

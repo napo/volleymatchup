@@ -21,6 +21,16 @@ concurrency:
   group: pages
   cancel-in-progress: false
 
+# Cloud sync clients (docs/cloud-sync.md). Ids are public; the Google desktop secret is a repository secret. When they are
+# missing the build simply has no sync.
+env:
+  VITE_GOOGLE_WEB_CLIENT_ID: ${{ vars.GOOGLE_WEB_CLIENT_ID }}
+  VITE_GOOGLE_DESKTOP_CLIENT_ID: ${{ vars.GOOGLE_DESKTOP_CLIENT_ID }}
+  VITE_GOOGLE_DESKTOP_CLIENT_SECRET: ${{ secrets.GOOGLE_DESKTOP_CLIENT_SECRET }}
+  VITE_GOOGLE_ANDROID_CLIENT_ID: ${{ vars.GOOGLE_ANDROID_CLIENT_ID }}
+  VITE_DROPBOX_APP_KEY: ${{ vars.DROPBOX_APP_KEY }}
+  VITE_ONEDRIVE_CLIENT_ID: ${{ vars.ONEDRIVE_CLIENT_ID }}
+
 jobs:
   build:
     runs-on: ubuntu-latest
