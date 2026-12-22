@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Maurizio Napolitano <maurizio.napolitano@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { describe, expect, it } from 'vitest';
-import { firstPhaseOf, isFinishedScore, isOver, newTodayMatch, nextFirstServe, nextSetNumber, oppStarts, sanitizeToday, setsWon, sufferedRotations, targetOf, withSet, withoutLastSet } from './today';
+import { decisionsOf, firstPhaseOf, isFinishedScore, withPlan, isOver, newTodayMatch, nextFirstServe, nextSetNumber, oppStarts, sanitizeToday, setsWon, sufferedRotations, targetOf, withSet, withoutLastSet } from './today';
 
 const base = () => newTodayMatch('m1', '2026-12-22', { id: 'a', name: 'Melodic Spikers' }, { id: 'b', name: 'Hollywood Blockers' });
 const start = (ra0: 0 | 1 | 2 | 3 | 4 | 5, rb0: 0 | 1 | 2 | 3 | 4 | 5, aServesFirst: boolean) => ({ ra0, rb0, aServesFirst });
@@ -60,5 +60,22 @@ describe('today match', () => {
     expect(sanitizeToday({ id: 'x' })).toBeNull();
     expect(sanitizeToday({ id: 'x', sets: [{ own: 1 }] })).toBeNull();
     expect(withoutLastSet(m).sets).toHaveLength(0);
+  });
+
+  it('keeps what was prepared with the set, and turns the sets into choices of the history', () => {
+    let m = withSet(base(), { own: 25, opp: 20, start: start(0, 3, true), suffered: [] });
+    m = withPlan(m, { recommended: { ra0: 2, aServesFirst: false }, chosen: { ra0: 1, aServesFirst: false }, proposals: [{ ra0: 2, aServesFirst: false, statWin: 0.6 }, { ra0: 1, aServesFirst: false, statWin: 0.55 }] });
+    m = withSet(m, { own: 22, opp: 25, start: start(4, 3, false), suffered: [1] });
+    expect(m.plan).toBeUndefined();
+    expect(m.sets[1]!.plan?.chosen.ra0).toBe(1);
+    expect(sanitizeToday(JSON.parse(JSON.stringify(m)))).toEqual(m);
+    let n = 0;
+    const ds = decisionsOf(m, 'p1', () => `d${++n}`, (s) => `set ${s.n}`);
+    expect(ds).toHaveLength(2);
+    expect(ds[0]).toMatchObject({ criterion: 'today', recommended: null, chosen: { ra0: 0, aServesFirst: true }, used: { ra0: 0, aServesFirst: true }, outcome: 'won', proposals: [] });
+    // set 2: data recommended P3 (index 2), the coach prepared index 1 and the team played index 4 (they changed at the last moment)
+    expect(ds[1]).toMatchObject({ recommended: { ra0: 2, aServesFirst: false }, chosen: { ra0: 1, aServesFirst: false }, used: { ra0: 4, aServesFirst: false }, outcome: 'lost', reason: 'set 2' });
+    expect(ds[1]!.proposals.map((p) => p.statWin)).toEqual([0.6, 0.55]);
+    expect(ds[0]!.date < ds[1]!.date).toBe(true);
   });
 });

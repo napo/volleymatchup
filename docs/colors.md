@@ -11,13 +11,33 @@ Three kinds of colour carry three different meanings and must never be mixed. Co
 |---|---|---|---|
 | Rotation identity | WHICH rotation (P1..P6) | S slices of the wheel and of the printed board | Neutral set: blue, indigo, violet, yellow, sand, grey (light tints, different in lightness as well as hue) |
 | Structure | ATT2 or ATT3 | Two small squares (light blue / light rose) before each combination in the structure counts, and the ATT text | Very light tints; the word ATT2 / ATT3 is the information. No meaning of good or bad |
-| Evaluation | Favourable or unfavourable, from the data or from the coach's requests | Data: each phase of the wheel is painted with the estimate for my team against the opponent, on the five-step scale of OpenVolleyScout's evaluations (`edge` in `src/render/wheel/palette.ts`): ++ strong advantage (green), + advantage (light green), = even (pale yellow), - disadvantage (orange), -- strong disadvantage (red), with the sign (`EDGE_SIGN` in `src/core/stats/profile.ts`) and the estimated share of rallies won written next to the phase number. A phase with fewer than 8 rallies has a dashed outline and stops at + or -. Requests: ✓ in teal, ! in orange-red (see below) | Not shown until there is data for both teams or a request to show |
+| Evaluation | Favourable or unfavourable, from the data or from the coach's requests | Data: each phase of the wheel is painted with the estimate for my team against the opponent, on a five-step scale of the same family as OpenVolleyScout's evaluations (`edge` in `src/render/wheel/palette.ts`), moved to the Okabe-Ito bluish green and vermilion and desaturated: ++ strong advantage (bluish green), + advantage (light bluish green), = even (pale cream), - disadvantage (light orange), -- strong disadvantage (vermilion), with the sign (`EDGE_SIGN` in `src/core/stats/profile.ts`) and the estimated share of rallies won written next to the phase number. A phase with fewer than 8 rallies has a dashed outline and stops at + or -. Requests: ✓ in teal, ! in orange-red (see below) | Not shown until there is data for both teams or a request to show |
 
 ## Why the default rotation colours are neutral
 
 With the data of both teams the wheel is painted with the evaluation colours. If the rotations were already red and green, the two meanings would collide. So the default rotation palette avoids the green, orange and red hues of the evaluation scale (its yellow is close to the pale yellow of "even": the sign = says it). The original pastel colours of the paper board (which include red and green) stay available as the "classic" palette, and a grey one for black and white printing.
 
-The neutral palette was chosen by hue and lightness; it has not yet been checked with a colour-vision-deficiency simulator or a contrast tool. Doing so is part of the accessibility pass of Phase 6.
+## Measured (2026-12-22)
+
+Every palette is measured by `src/render/wheel/color-check.ts`: colour-vision deficiency simulated with the matrices of Machado, Oliveira and Fernandes (2009, severity 1.0, in linear RGB), distance between colours as CIE76 in CIELAB (about 2 is barely visible, above 10 clearly different), text contrast as the WCAG 2 ratio of the ink on the colour (for the evaluation scale, on the tint as drawn: 45% over white and over every rotation colour). `npm run check:colors` prints the table; `src/render/wheel/palette.test.ts` fails if a change breaks the thresholds.
+
+The columns Normal to Tritanopia give the smallest distance between any two colours of the set, as seen with that vision.
+
+| Palette | Set | Normal | Protanopia | Deuteranopia | Tritanopia | Lowest text contrast |
+|---|---|---|---|---|---|---|
+| neutral | Evaluation scale | 25.1 | 15.7 | 18.2 | 29.0 | 5.6 |
+| neutral | Rotations + receive | 14.4 | 7.6 | 6.0 | 6.0 | 8.0 |
+| classic | Evaluation scale | 25.1 | 15.7 | 18.2 | 29.0 | 5.7 |
+| classic | Rotations + receive | 19.8 | 4.0 | 2.6 | 6.0 | 8.1 |
+| mono | Evaluation scale | 10.8 | 10.8 | 10.8 | 10.8 | 4.8 |
+| mono | Rotations + receive | 4.9 | 4.9 | 4.9 | 4.9 | 6.5 |
+
+What it means:
+
+- **Evaluation scale**: the five steps stay at least 15 apart with every kind of colour vision, and the text on a tinted phase keeps at least 4.5:1. The earlier pure green and red (`#00ff00`, `#ff0000`) were closer with protanopia (11.6) and the text on red was 3.9:1; they were replaced.
+- **Neutral rotation palette** (default): clearly different with normal vision (14.4); with a deficiency two rotations come close (6.0), so the rotation is always written in the slice (B1, R3...) and the palette never carries a meaning on its own. This is the palette suitable for colour-blind users.
+- **Classic palette** (the colours of the paper board): with deuteranopia two rotations look almost the same (2.6). It is offered for its familiarity, **not** as a colour-blind palette, and the interface says so.
+- **Black and white**: the grey steps of the evaluation are about 11 apart; they were lightened (the darkest was black) so that the text on a tinted phase stays at 4.8:1. The signs ++ + = - -- carry the meaning on paper.
 
 ## Semantic rules
 

@@ -60,6 +60,8 @@ jobs:
       - run: npm ci
       # The Rust crate embeds the web build: it must exist before cargo runs.
       - run: npm run build
+      - name: Licences of the Rust crates
+        run: npm run check:licenses:cargo
       - name: Compile the desktop app (cargo check)
         working-directory: src-tauri
         run: cargo check --locked

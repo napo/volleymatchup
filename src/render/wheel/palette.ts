@@ -23,15 +23,16 @@ export interface WheelPalette {
   /** Evaluation colours of the marks drawn from the coach's requests (never the colour of a rotation or of a structure): the situation asked for / the one to avoid. A symbol always goes with them. */
   good: string;
   bad: string;
-  /** Fill of a phase read from the data, five steps from strong advantage to strong disadvantage for my team: the colours of the
-   *  evaluation scale of OpenVolleyScout (EVALUATION_SCALE_COLORS, src/domain/touch/evaluation-scale.ts, commit dbba7efd), without the
-   *  third one (yellow-green, too close to light green). A sign (++ + = - --) always goes with them. */
+  /** Fill of a phase read from the data, five steps from strong advantage to strong disadvantage for my team. The family of the
+   *  evaluation scale of OpenVolleyScout (green for good, red for bad), moved to the Okabe-Ito bluish green and vermilion and
+   *  desaturated, so that the steps stay apart with protanopia, deuteranopia and tritanopia (measured in palette.test.ts, table in
+   *  docs/colors.md). A sign (++ + = - --) always goes with them. */
   edge: Record<EdgeTone, string>;
   /** Text of the same steps on white: darker, since the light fills cannot be read as text. */
   edgeInk: Record<EdgeTone, string>;
 }
 
-const BASE = { receive: '#FFFFFF', ink: '#19242c', muted: '#4b5a65', line: '#163b59', accent: '#163b59', selected: '#D9730D', start: '#1E8E3E', paper: '#FFFFFF', good: '#0B6F69', bad: '#B23B08', edge: { strongAdvantage: '#00ff00', advantage: '#90ee90', even: '#ffff99', disadvantage: '#f79646', strongDisadvantage: '#ff0000' },
+const BASE = { receive: '#FFFFFF', ink: '#19242c', muted: '#4b5a65', line: '#163b59', accent: '#163b59', selected: '#D9730D', start: '#1E8E3E', paper: '#FFFFFF', good: '#0B6F69', bad: '#B23B08', edge: { strongAdvantage: '#009E73', advantage: '#A6DCC8', even: '#F2EDC4', disadvantage: '#F5B98A', strongDisadvantage: '#D55E00' },
   edgeInk: { strongAdvantage: '#00664b', advantage: '#2f6b2f', even: '#5c5c00', disadvantage: '#9a3f00', strongDisadvantage: '#a40000' } } as const;
 
 export const PALETTES: Record<PaletteName, WheelPalette> = {
@@ -43,5 +44,5 @@ export const PALETTES: Record<PaletteName, WheelPalette> = {
   // The pastel colours of the author's paper board (they include reds and greens).
   classic: { ...BASE, rotation: ['#F3A5A6', '#AFC9F2', '#D6B9EE', '#A7D3BF', '#F8D38B', '#C4DDA0'] },
   // Steps of grey for black and white printing.
-  mono: { ...BASE, selected: '#000000', start: '#555555', good: '#000000', bad: '#000000', edge: { strongAdvantage: '#ffffff', advantage: '#dcdcdc', even: '#b8b8b8', disadvantage: '#595959', strongDisadvantage: '#000000' }, edgeInk: { strongAdvantage: '#000000', advantage: '#000000', even: '#444444', disadvantage: '#000000', strongDisadvantage: '#000000' }, rotation: ['#F0F0F0', '#E2E2E2', '#D3D3D3', '#C4C4C4', '#B5B5B5', '#A6A6A6'] },
+  mono: { ...BASE, selected: '#000000', start: '#555555', good: '#000000', bad: '#000000', edge: { strongAdvantage: '#ffffff', advantage: '#e0e0e0', even: '#c0c0c0', disadvantage: '#9a9a9a', strongDisadvantage: '#6e6e6e' }, edgeInk: { strongAdvantage: '#000000', advantage: '#000000', even: '#444444', disadvantage: '#000000', strongDisadvantage: '#000000' }, rotation: ['#F0F0F0', '#E2E2E2', '#D3D3D3', '#C4C4C4', '#B5B5B5', '#A6A6A6'] },
 };

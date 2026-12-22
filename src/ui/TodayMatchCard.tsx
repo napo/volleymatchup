@@ -2,11 +2,12 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { useEffect, useMemo, useState } from 'react';
 import { type MatchupStart, phaseSequence } from '../core/clash/phases';
-import { firstPhaseOf, isFinishedScore, isOver, isTieBreak, newTodayMatch, nextFirstServe, nextSetNumber, setsWon, sufferedRotations, targetOf, type TodayMatch, withSet, withoutLastSet } from '../core/match/today';
+import { decisionsOf, firstPhaseOf, isFinishedScore, isOver, isTieBreak, newTodayMatch, nextFirstServe, nextSetNumber, setsWon, sufferedRotations, targetOf, type SetPlan, type TodayMatch, withPlan, withSet, withoutLastSet } from '../core/match/today';
 import { ROTATION_INDEXES, setterPositionOfRotation, type RotationIndex } from '../core/rotation/types';
 import { estimateStarts } from '../core/stats/profile';
 import { loadToday, saveToday } from '../storage/today';
 import { useApp } from './app-state';
+import { makeId, useCoach } from './coach-state';
 import { useRoster } from './roster-state';
 import { Switch } from './Switch';
 import type { DataEdges } from './use-data-edges';
@@ -43,6 +44,7 @@ function Score({ label, value, onChange }: { label: string; value: number; onCha
 export function TodayMatchCard({ start, onStart, data }: Props) {
   const { t } = useApp();
   const roster = useRoster();
+  const coach = useCoach();
   const [match, setMatch] = useState<TodayMatch | null>(null);
   const [loaded, setLoaded] = useState(false);
   useEffect(() => { void loadToday().then((m) => { setMatch(m); setLoaded(true); }); }, []);
@@ -93,6 +95,17 @@ export function TodayMatchCard({ start, onStart, data }: Props) {
   const toggle = (i: number) => setSuffered((s) => (s.includes(i) ? s.filter((x) => x !== i) : [...s, i]));
   const close = () => { store(withSet(match, { own, opp, start, suffered })); setOwn(0); setOpp(0); setSuffered([]); };
   const prepared = serve === null ? null : { ra0: start.ra0, rb0, aServesFirst: serve };
+  // What the coach prepares is remembered with the set: later it becomes a choice of the history (recommended, chosen, used, outcome).
+  const planFor = (chosen: MatchupStart): SetPlan => ({
+    recommended: best ? { ra0: best.ra0, aServesFirst: best.aServesFirst } : null,
+    chosen: { ra0: chosen.ra0, aServesFirst: chosen.aServesFirst },
+    proposals: rows.map((r) => ({ ra0: r.ra0, aServesFirst: r.aServesFirst, statWin: r.setWin })),
+  });
+  const prepare = (next: MatchupStart) => { store(withPlan(match, planFor(next))); onStart(next); };
+  const toHistory = () => {
+    coach.addDecisions(decisionsOf(match, coach.profile.id, makeId, (s) => t('today.historyReason', { n: s.n, own: s.own, opp: s.opp, list: s.suffered.length ? t('today.setSuffered', { list: s.suffered.map((i) => i + 1).join(', ') }) : '' }).trim()));
+    store({ ...match, inHistory: true });
+  };
 
   return (
     <section className="today" data-today="on" aria-labelledby="today-title">
@@ -158,7 +171,7 @@ export function TodayMatchCard({ start, onStart, data }: Props) {
                     <ol className="today-ladder">{rows.slice(0, 3).map((r) => <li key={r.ra0}>{pos(r.ra0)} {pctOf(r.setWin)}%</li>)}</ol>
                     {best.reliability === 'low' && <p className="muted">{t('synthLowData', { n: best.minRallies })}</p>}
                     {A && B && <UncertaintyNote A={A} B={B} first={best.ra0} second={rows[1]?.ra0 ?? null} rb0={rb0} aServesFirst={serve} target={target} />}
-                    <button type="button" onClick={() => onStart({ ra0: best.ra0, rb0, aServesFirst: serve })} data-today-apply="best">{t('today.applyBest', { rot: pos(best.ra0) })}</button>
+                    <button type="button" onClick={() => prepare({ ra0: best.ra0, rb0, aServesFirst: serve })} data-today-apply="best">{t('today.applyBest', { rot: pos(best.ra0) })}</button>
                   </>
                 )}
             </section>
@@ -177,11 +190,14 @@ export function TodayMatchCard({ start, onStart, data }: Props) {
               )}
             </section>
           </div>
-          {prepared && <button type="button" className="primary" onClick={() => onStart(prepared)} data-today-prepare="true">{t('today.prepare', { rot: pos(prepared.ra0), opp: pos(rb0) })}</button>}
+          {prepared && <button type="button" className="primary" onClick={() => prepare(prepared)} data-today-prepare="true">{t('today.prepare', { rot: pos(prepared.ra0), opp: pos(rb0) })}</button>}
         </div>
       )}
 
       {over && <p role="status" data-today-over="true">{t('today.over', { own: won.own, opp: won.opp })}</p>}
+      {over && match.sets.length > 0 && (match.inHistory
+        ? <p className="muted" data-today-in-history="true">{t('today.inHistory')}</p>
+        : <p><button type="button" className="primary" onClick={toHistory} data-today-history="true">{t('today.toHistory', { n: match.sets.length })}</button> <span className="muted">{t('today.toHistoryHint')}</span></p>)}
       <div className="buttons">
         {match.sets.length > 0 && <button type="button" onClick={() => store(withoutLastSet(match))} data-today-undo="true">{t('today.undo')}</button>}
         {!over && <button type="button" onClick={() => store({ ...match, closed: true })} data-today-end="true">{t('today.end')}</button>}

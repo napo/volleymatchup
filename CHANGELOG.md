@@ -16,12 +16,15 @@ SPDX-License-Identifier: CC-BY-4.0
 - Bilingual slide tutorial with the wheel animated, from FAQ and About.
 - Today's match above the wheel: close a set in a few taps and prepare the next one, with the coach's sensations kept apart from the data and the tie-break to 15.
 - How uncertain the estimate is, on request, in the synthesis and in today's match: a help, not an oracle.
+- Today's sets go into the choice history (recommended, prepared, played, outcome); a match imported later is pointed out, not duplicated.
+- Licence check of the Rust crates (`npm run check:licenses:cargo`, in CI).
 
 ### Changed
 
 - Roles corrected by the coach are never overwritten by a new deduction; roles read from Data Volley and Tiebreak files.
 - The same match from two formats keeps the better reading; deleting a team asks first and keeps its matches.
 - The positional-fault list is no longer shown under the lineups (it had stayed after 0.5.0).
+- Evaluation colours measured for colour blindness and contrast: Okabe-Ito bluish green and vermilion instead of pure green and red, lighter greys in black and white (`docs/colors.md`, `npm run check:colors`); the classic palette is labelled as not suitable for colour blindness.
 
 ## 0.5.0 - 2026-12-21
 

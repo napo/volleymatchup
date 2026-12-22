@@ -7,6 +7,8 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { newProfile, type DecisionRecord } from '../core/coach/coach';
 import { loadCoach, saveHistory, saveProfiles } from '../storage/coach';
 import { DB_NAME, closeDatabase } from '../storage/db';
+import { makeRecord, saveMatch } from '../storage/matches';
+import { sample } from '../core/stats/test-data';
 import { App } from './App';
 
 beforeEach(() => { Object.defineProperty(navigator, 'language', { value: 'it-IT', configurable: true }); });
@@ -225,5 +227,16 @@ describe('recording a choice and the personal criterion', () => {
     expect(panel('hv-prefs-panel').hidden).toBe(false);
     expect(panel('hv-prefs-panel').querySelector('[data-view="coach-prefs"]')).toBeTruthy();
     expect(panel('hv-history-panel').hidden).toBe(true);
+  });
+
+  it('points out a set of today\'s match whose match was imported later, without merging it', async () => {
+    await saveProfiles([newProfile('p1', 'Coach')]);
+    await saveHistory([{ ...record(1), criterion: 'today', date: '2026-02-01T00:00:01.000Z', reason: 'Partita di oggi, set 1: 25-20.' }]);
+    await saveMatch(makeRecord('a', sample('Squadra A', 0.6, 0.4, 10), 'dvw', { playedOn: '2026-02-01', opponentName: 'Squadra B' }));
+    render(<App />);
+    await go('Storico');
+    await waitFor(() => expect(document.querySelector('[data-decision-imported]')).toBeTruthy());
+    expect(document.querySelector('[data-decision-imported]')!.textContent).toMatch(/Data Volley/);
+    expect(screen.getByText(/partita di oggi \(set registrato in panchina\)/)).toBeTruthy();
   });
 });

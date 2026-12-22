@@ -7,6 +7,7 @@ import { downloadBytes } from '../platform/download';
 import type { MessageKey } from '../i18n/messages';
 import { useApp } from './app-state';
 import { useCoach } from './coach-state';
+import { useArchive } from './use-archive';
 
 const HABITS: ReadonlyArray<{ id: 'followsTactics' | 'followsData' | 'followsRecommendation' | 'startsServing'; fixable: keyof HabitOverrides | null }> = [
   { id: 'followsTactics', fixable: 'followsTactics' },
@@ -20,6 +21,14 @@ const SHARES = [0, 0.25, 0.5, 0.75, 1];
 export function HistoryView() {
   const { t, settings } = useApp();
   const c = useCoach();
+  const archive = useArchive();
+  /** A set of today's match whose match was imported later: same team, same day, same opponent. Pointed out, never merged. */
+  const importedMatch = (d: DecisionRecord) => {
+    if (d.criterion !== 'today' || !d.ownTeamId) return null;
+    const day = d.date.slice(0, 10);
+    const opp = d.oppTeamName.trim().toLowerCase();
+    return archive.recordsOf(d.ownTeamId).find((r) => r.playedOn === day && (!r.opponentName || r.opponentName.trim().toLowerCase() === opp)) ?? null;
+  };
   const [newName, setNewName] = useState('');
   const [confirm, setConfirm] = useState<'profile' | 'history' | null>(null);
   const [notice, setNotice] = useState('');
@@ -27,7 +36,7 @@ export function HistoryView() {
 
   const startText = (s: StartKey): string => t('startText', { n: setterPositionOfRotation(s.ra0), who: s.aServesFirst ? t('firstOwn') : t('firstOpp') });
   const criterionLabel = (c: string): string => {
-    const keys: Record<string, MessageKey> = { tactics: 'cr.c.tactics', stats: 'cr.c.stats', compromise: 'cr.c.compromise', robust: 'cr.c.robust', personal: 'cr.c.personal' };
+    const keys: Record<string, MessageKey> = { tactics: 'cr.c.tactics', stats: 'cr.c.stats', compromise: 'cr.c.compromise', robust: 'cr.c.robust', personal: 'cr.c.personal', today: 'coach.c.today' };
     const key = keys[c];
     return key ? t(key) : c;
   };
@@ -89,6 +98,7 @@ export function HistoryView() {
                   {d.discarded.length > 0 && (<><dt>{t('coach.f.discarded')}</dt><dd>{d.discarded.map(startText).join('; ')}</dd></>)}
                   <dt>{t('coach.f.reason')}</dt><dd>{d.reason || '-'}</dd>
                 </dl>
+                {(() => { const m = importedMatch(d); return m ? <p className="muted" data-decision-imported={m.id}>{t('coach.todayImported', { src: t(`st.src.${m.source}`) })}</p> : null; })()}
                 <p className="muted">
                   {t('coach.criterionUsed', { c: criterionLabel(d.criterion) })}. {t('coach.intentsCount', { n: d.intents.length })}. {t('coach.statsAtTime', { own: d.statsAvailable.own ? t('yes') : t('no'), opp: d.statsAvailable.opp ? t('yes') : t('no') })}. {t('coach.engine', { coach: d.engineVersion.coach || '-', stats: d.engineVersion.stats || '-' })}.
                 </p>

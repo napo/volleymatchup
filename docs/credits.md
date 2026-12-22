@@ -31,7 +31,7 @@ The Phase 3 tactical engine (`src/core/tactics`) is written for MatchUp. It foll
 
 ## Dependencies
 
-React, idb, pdf-lib (MIT), Tauri (MIT or Apache-2.0), Vite, Vitest, TypeScript and others, each under its own licence. `npm run check:licenses` fails on any licence that is not compatible with AGPL-3.0-or-later.
+React, idb, pdf-lib (MIT), Tauri (MIT or Apache-2.0), Vite, Vitest, TypeScript and others, each under its own licence. `npm run check:licenses` fails on any npm licence that is not compatible with AGPL-3.0-or-later, and `npm run check:licenses:cargo` does the same for the Rust crates of the native app (run by CI in the `tauri` job).
 
 ## Graphics
 

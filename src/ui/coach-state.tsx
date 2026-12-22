@@ -20,6 +20,8 @@ interface CoachState {
   patchProfile: (patch: Partial<CoachProfile>) => void;
   removeProfile: () => void;
   addDecision: (d: DecisionRecord) => void;
+  /** Several choices at once (the sets of today's match), in one write. */
+  addDecisions: (ds: DecisionRecord[]) => void;
   patchDecision: (id: string, patch: Partial<DecisionRecord>) => void;
   removeDecision: (id: string) => void;
   clearHistory: () => void;
@@ -73,11 +75,12 @@ export function CoachProvider({ children }: { children: ReactNode }) {
     setActive(rest[0]?.id ?? '');
   }, [profiles, profile.id, history, commitProfiles, commitHistory, setActive, withDefault]);
 
-  const addDecision = useCallback((d: DecisionRecord) => {
+  const addDecisions = useCallback((ds: DecisionRecord[]) => {
     // The default profile is written the first time something is attached to it.
-    if (!profiles.some((p) => p.id === d.profileId)) commitProfiles([...profiles, profile]);
-    commitHistory([...history, d]);
+    if (ds.some((d) => !profiles.some((p) => p.id === d.profileId))) commitProfiles([...profiles, profile]);
+    commitHistory([...history, ...ds]);
   }, [profiles, profile, history, commitProfiles, commitHistory]);
+  const addDecision = useCallback((d: DecisionRecord) => addDecisions([d]), [addDecisions]);
   const patchDecision = useCallback((id: string, patch: Partial<DecisionRecord>) => commitHistory(history.map((h) => (h.id === id ? { ...h, ...patch, id: h.id } : h))), [history, commitHistory]);
   const removeDecision = useCallback((id: string) => commitHistory(history.filter((h) => h.id !== id)), [history, commitHistory]);
   const clearHistory = useCallback(() => commitHistory(history.filter((h) => h.profileId !== profile.id)), [history, profile.id, commitHistory]);
@@ -87,7 +90,7 @@ export function CoachProvider({ children }: { children: ReactNode }) {
   const inferred = useMemo(() => infer(history, profile), [history, profile]);
   const personal = useMemo(() => personalWeights(profile, inferred), [profile, inferred]);
 
-  const value: CoachState = { loaded, profiles: profileList, profile, history, mine, inferred, personal, setActive, addProfile, patchProfile, removeProfile, addDecision, patchDecision, removeDecision, clearHistory, resetLearning };
+  const value: CoachState = { loaded, profiles: profileList, profile, history, mine, inferred, personal, setActive, addProfile, patchProfile, removeProfile, addDecision, addDecisions, patchDecision, removeDecision, clearHistory, resetLearning };
   return <Context.Provider value={value}>{children}</Context.Provider>;
 }
 

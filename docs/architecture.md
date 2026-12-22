@@ -102,7 +102,7 @@ conferma del maintainer. Dettagli in docs/builds.md.
 
 ## Accessibilita' e i18n
 
-Attributi `data-*` su `:root`: tema chiaro/scuro/alto contrasto, palette daltonici, dimensione testo, movimento ridotto. Nessuna informazione solo a colore (testo, forma, tratteggio). Lingue it ed en, chiavi tipizzate, test di parita'.
+Attributi `data-*` su `:root`: tema chiaro/scuro/alto contrasto, palette della rotellina (neutra, misurata anche per il daltonismo: `docs/colors.md`), dimensione testo, movimento ridotto. Nessuna informazione solo a colore (testo, forma, tratteggio). Lingue it ed en, chiavi tipizzate, test di parita'.
 
 ## Dipendenze
 

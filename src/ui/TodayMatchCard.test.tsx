@@ -4,6 +4,7 @@
 import 'fake-indexeddb/auto';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { loadCoach } from '../storage/coach';
 import { DB_NAME, closeDatabase } from '../storage/db';
 import { App } from './App';
 
@@ -51,5 +52,11 @@ describe("today's match", () => {
     expect(q('.today-score output')?.textContent).toBe('15');
     fireEvent.click(q('[data-today-close]')!);
     await waitFor(() => expect(q('[data-today-over]')?.textContent).toMatch(/3-2/));
+    // after the match the sets go into the choice history, once
+    fireEvent.click(q('[data-today-history]')!);
+    await waitFor(() => expect(q('[data-today-in-history]')).toBeTruthy());
+    await waitFor(async () => expect((await loadCoach()).history.filter((d) => d.criterion === 'today')).toHaveLength(5));
+    const outcomes = (await loadCoach()).history.map((d) => d.outcome);
+    expect(outcomes).toEqual(['won', 'lost', 'won', 'lost', 'won']);
   }, 30000);
 });
