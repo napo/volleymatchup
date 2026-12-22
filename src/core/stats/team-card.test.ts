@@ -38,3 +38,14 @@ describe('teamCard', () => {
     expect(c.setsReceiveFirst).toBe(2);
   });
 });
+
+describe('team card ranking', () => {
+  it('does not put a rotation with one rally won above one with many', async () => {
+    const { teamCard } = await import('./team-card');
+    const rot = (p: number, won: number, rallies: number) => ({ setterPosition: p, cp: { won, rallies }, bp: { won: 0, rallies: 0 } });
+    const record = { data: { sample: { rallies: 101 }, rotations: [rot(1, 1, 1), rot(2, 60, 100)] } } as unknown as Parameters<typeof teamCard>[0][number];
+    const card = teamCard([record]);
+    expect(card.bestReceive[0]!.setterPosition).toBe(2);
+    expect(card.bestReceive[1]!.rate).toBe(1);
+  });
+});

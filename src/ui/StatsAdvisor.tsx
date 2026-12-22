@@ -42,6 +42,9 @@ export function StatsAdvisor({ onApply, onBack }: Props) {
   const { archive, A, B, ready, ownName, oppName } = data;
   const [step, setStep] = useState<'data' | 'synthesis'>('data');
   const [serveFirst, setServeFirst] = useState(true);
+  // The fifth set goes to 15: the estimate is computed for the set the coach is preparing, never silently to 25.
+  const [tieBreak, setTieBreak] = useState(false);
+  const target = tieBreak ? 15 : 25;
   const [oppPick, setOppPick] = useState<CourtPos | null>(null);
   const ownId = roster.pick.ownTeamId;
   const oppId = roster.pick.oppTeamId;
@@ -52,7 +55,7 @@ export function StatsAdvisor({ onApply, onBack }: Props) {
   const usualTotal = oppCard ? (serveFirst ? oppCard.setsReceiveFirst : oppCard.setsServeFirst) : 0;
   const oppPos: CourtPos = oppPick ?? (usual?.setterPosition as CourtPos | undefined) ?? 1;
   const rb0 = rotationIndexFromSetterPosition(oppPos) as RotationIndex;
-  const rows = useMemo(() => (ready && A && B ? estimateStarts(A, B, rb0, serveFirst) : []), [ready, A, B, rb0, serveFirst]);
+  const rows = useMemo(() => (ready && A && B ? estimateStarts(A, B, rb0, serveFirst, target) : []), [ready, A, B, rb0, serveFirst, target]);
   // my six starts against this start of the opponent, most competitive first
   const ranked = useMemo(() => [...rows].sort((a, b) => b.setWin - a.setWin), [rows]);
   const best = ranked[0] ?? null;
@@ -103,6 +106,7 @@ export function StatsAdvisor({ onApply, onBack }: Props) {
       <div className="synth-layout">
       <div className="synth-side">
       <Switch checked={serveFirst} onChange={(v) => { setServeFirst(v); setOppPick(null); setOwnTurn(null); }} label={t('synthServeLabel')} yes={t('synthServeYes')} no={t('synthServeNo')} />
+      <Switch checked={tieBreak} onChange={setTieBreak} label={t('synthSetLength')} yes={t('synthTieBreak')} no={t('synthSet25')} />
       <h4 id="synth-opp-label">{t('synthOppStart', { opp: oppName })}</h4>
       {usual && (
         <p className="synth-usual" data-synth-usual={usual.setterPosition}>
@@ -140,9 +144,9 @@ export function StatsAdvisor({ onApply, onBack }: Props) {
               </li>
             ))}
           </ol>
-          <p className="muted">{t('synthEstimateNote')}</p>
+          <p className="muted" data-synth-target={target}>{t('synthEstimateNote')} {t('synthTarget', { target })}</p>
           {best.reliability === 'low' && <p role="note" className="muted" data-synth-low="true">{t('synthLowData', { n: best.minRallies })}</p>}
-          {A && B && <UncertaintyNote A={A} B={B} first={(view ?? best).ra0} second={(view ?? best).ra0 === best.ra0 ? ranked[1]?.ra0 ?? null : best.ra0} rb0={rb0} aServesFirst={serveFirst} target={25} />}
+          {A && B && <UncertaintyNote A={A} B={B} first={(view ?? best).ra0} second={(view ?? best).ra0 === best.ra0 ? ranked[1]?.ra0 ?? null : best.ra0} rb0={rb0} aServesFirst={serveFirst} target={target} />}
         </section>
       )}
       </div>

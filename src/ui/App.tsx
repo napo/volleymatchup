@@ -5,7 +5,6 @@ import { APP_VERSION } from '../config';
 import { applyUpdate, registerWorker } from '../platform/pwa';
 import { checkForUpdate, justUpdated, openExternal, releasePageOf, swapLastVersion, updateChecksEnabled } from '../platform/updates';
 import { DonateButton } from './DonateButton';
-import { resumeSync } from './sync-state';
 import { AppStateProvider, useApp } from './app-state';
 import { LineupsView } from './LineupsView';
 import { NavContext, hashForSection, sectionFromHash } from './nav';
@@ -58,7 +57,8 @@ function Shell() {
   // Cloud synchronisation: only when the user connected a service on this device; data received from another device is
   // announced, and the view is refreshed on the user's tap.
   useEffect(() => {
-    void resumeSync().catch(() => undefined);
+    // The sync code is loaded only here, after the first screen.
+    void import('./sync-state').then((m) => m.resumeSync()).catch(() => undefined);
     const onRemote = () => setRemoteChange(true);
     window.addEventListener(REMOTE_CHANGE_EVENT, onRemote);
     return () => window.removeEventListener(REMOTE_CHANGE_EVENT, onRemote);

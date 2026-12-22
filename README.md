@@ -30,7 +30,7 @@ See [docs/roadmap.md](docs/roadmap.md) and [CHANGELOG.md](CHANGELOG.md).
 | Combined criteria (requests, data, compromise, worst case) and coach history and preferences, kept on the device | |
 | "Build your own MatchUp board": two-page A4 vector PDF with assembly instructions, colour / colour-blind / black and white, editable SVG; courts booklet PDF | |
 | Italian and English, light / dark / high contrast, text size, offline (PWA: each section is cached the first time it is opened with a connection), settings and data saved on the device | |
-| Native apps for Windows, macOS, Linux and Android (Tauri 2), with signed desktop updates; web version at https://matchup.volleyserve.it | |
+| Native apps for Windows, macOS, Linux and Android (Tauri 2), with signed desktop updates; web version at https://matchup.volleyserve.it. The macOS app is not notarised by Apple: the first time, right click > Open (or System Settings > Privacy and Security > Open anyway); it reaches a new release a little after the other systems | |
 
 ## Run
 

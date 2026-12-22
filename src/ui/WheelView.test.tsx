@@ -353,7 +353,7 @@ describe('tactics advisor, statistical analysis', () => {
     // the synthesis: switch serve / receive, the opponent start, the best start on the wheel with the phases read from the data
     fireEvent.click(document.querySelector('[data-stats-advisor-analyse]')!);
     await waitFor(() => expect(document.querySelector('[data-stats-advisor="synthesis"]')).toBeTruthy());
-    const synthSwitch = () => within(document.querySelector('[data-stats-advisor="synthesis"]') as HTMLElement).getByRole('switch');
+    const synthSwitch = () => within(document.querySelector('[data-stats-advisor="synthesis"]') as HTMLElement).getAllByRole('switch')[0]!;
     expect(document.querySelector('[data-synth-usual]')!.getAttribute('data-synth-usual')).toBe('none');
     expect(synthSwitch().getAttribute('aria-checked')).toBe('true');
     expect(document.querySelector('[data-synth-best]')).toBeTruthy();
@@ -375,6 +375,10 @@ describe('tactics advisor, statistical analysis', () => {
     expect(document.querySelectorAll('.synth-wheel [data-edge]').length).toBe(12);
     fireEvent.click(document.querySelector('[data-synth-turn="best"]')!);
     expect(document.querySelector('[data-synth-shown]')).toBeNull();
+    // the fifth set is estimated to 15, and says so
+    expect(document.querySelector('[data-synth-target]')!.getAttribute('data-synth-target')).toBe('25');
+    fireEvent.click(within(document.querySelector('[data-stats-advisor="synthesis"]') as HTMLElement).getAllByRole('switch')[1]!);
+    expect(document.querySelector('[data-synth-target]')!.getAttribute('data-synth-target')).toBe('15');
     // the estimate is a help, not an oracle: how uncertain it is, on request
     expect(document.querySelector('.uncertainty')!.textContent).toMatch(/non un oracolo/);
     fireEvent.click(document.querySelector('[data-uncertainty-run]')!);

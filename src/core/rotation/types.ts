@@ -53,7 +53,7 @@ export const facingNetPosition = (position: NetPosition): NetPosition => (6 - po
  * Where a front-row player goes after the exchange, by ROLE: outside hitter in 4, middle in 3,
  * opposite or setter in 2. Null for a libero or an unknown role (never guessed).
  */
-export function netPositionOfRole(role: RoleGroup | null): NetPosition | null {
+export function netPositionOfGroup(role: RoleGroup | null): NetPosition | null {
   if (role === 'outside') return 4;
   if (role === 'middle') return 3;
   if (role === 'opposite' || role === 'setter') return 2;

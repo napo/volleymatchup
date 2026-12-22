@@ -5,7 +5,7 @@
 // each with its sample: nothing here is an estimate or a rally win probability. Pure TypeScript.
 
 import type { MatchRecord } from './archive';
-import { reliabilityOf, type Reliability } from './profile';
+import { DEFAULT_SHRINKAGE_K, reliabilityOf, shrunkRate, type Reliability } from './profile';
 import type { SetterPosition } from './sequence';
 
 /** How many rotations are listed as best in receive and worst in serve. */
@@ -15,7 +15,11 @@ export const CARD_TOP = 3;
 /** Fewest service turns for a server to be ranked by serves in a row: with fewer the average says little. */
 export const MIN_SERVER_TURNS = 3;
 
-export interface RotationRate { setterPosition: SetterPosition; rallies: number; won: number; rate: number; reliability: Reliability }
+export interface RotationRate {
+  setterPosition: SetterPosition; rallies: number; won: number; rate: number; reliability: Reliability;
+  /** The rate pulled toward the team average (same shrinkage as the engine): used to rank, so 1 of 1 does not beat 60 of 100. */
+  adjusted: number;
+}
 export interface ServerRun { number: string; turns: number; serves: number; average: number }
 export interface StartCount { setterPosition: SetterPosition; sets: number }
 
@@ -43,16 +47,22 @@ export interface TeamCard {
 const POS: readonly SetterPosition[] = [1, 2, 3, 4, 5, 6];
 
 function rates(records: readonly MatchRecord[], kind: 'cp' | 'bp'): RotationRate[] {
-  return POS.map((p) => {
+  const list = POS.map((p) => {
     let rallies = 0;
     let won = 0;
     for (const r of records) {
       const row = r.data.rotations.find((x) => x.setterPosition === p);
       if (row) { rallies += row[kind].rallies; won += row[kind].won; }
     }
-    return { setterPosition: p, rallies, won, rate: rallies > 0 ? won / rallies : 0, reliability: reliabilityOf(rallies) };
+    return { setterPosition: p, rallies, won, rate: rallies > 0 ? won / rallies : 0, reliability: reliabilityOf(rallies), adjusted: 0 };
   }).filter((x) => x.rallies > 0);
+  const all = list.reduce((a, x) => ({ won: a.won + x.won, rallies: a.rallies + x.rallies }), { won: 0, rallies: 0 });
+  const average = all.rallies > 0 ? all.won / all.rallies : 0;
+  return list.map((x) => ({ ...x, adjusted: shrunkRate(x.won, x.rallies, average, DEFAULT_SHRINKAGE_K) }));
 }
+
+/** Rotations with too few rallies (low reliability) come after the others, whatever their rate. */
+const lowLast = (a: RotationRate, b: RotationRate): number => Number(a.reliability === 'low') - Number(b.reliability === 'low');
 
 function topStarts(counts: Map<SetterPosition, number>): StartCount[] {
   return [...counts.entries()].map(([setterPosition, sets]) => ({ setterPosition, sets }))
@@ -88,8 +98,8 @@ export function teamCard(records: readonly MatchRecord[]): TeamCard {
     matches: records.reduce((n, r) => n + r.data.sample.matches, 0),
     sets: records.reduce((n, r) => n + r.data.sample.sets, 0),
     rallies: records.reduce((n, r) => n + r.data.sample.rallies, 0),
-    bestReceive: [...cp].sort((a, b) => b.rate - a.rate || b.rallies - a.rallies).slice(0, CARD_ROTATIONS),
-    worstServe: [...bp].sort((a, b) => a.rate - b.rate || b.rallies - a.rallies).slice(0, CARD_ROTATIONS),
+    bestReceive: [...cp].sort((a, b) => lowLast(a, b) || b.adjusted - a.adjusted || b.rallies - a.rallies).slice(0, CARD_ROTATIONS),
+    worstServe: [...bp].sort((a, b) => lowLast(a, b) || a.adjusted - b.adjusted || b.rallies - a.rallies).slice(0, CARD_ROTATIONS),
     withSequence: seq.length,
     lapsPerMatch: seq.length > 0 ? turns / 6 / seq.length : null,
     servers: [...servers.entries()].map(([number, c]) => ({ number, ...c, average: c.serves / c.turns }))

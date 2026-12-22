@@ -354,22 +354,37 @@ button.danger { border-color: #a40000; color: #a40000; font-weight: 600; }
 .reset-all-ask { border: 1px solid currentColor; border-radius: .5rem; padding: .5rem .75rem; margin-top: .5rem; }
 .reset-all-ask p { margin: 0 0 .5rem; }
 
-/* Tutorial: the real wheel, a short text, a slow motion that can be paused (and none when the user asked for stillness). */
-.modal:has(.tutorial) { width: min(36rem, 100%); }
-.tutorial h3 { margin: .2rem 0 .5rem; }
-.tutorial-figure { margin: 0; }
-.tutorial-wheel svg { display: block; width: 100%; max-height: 50vh; }
+/* Tutorial: the real wheel, a short text, a slow motion that can be paused (and none when the user asked for stillness).
+   Fixed sizes: the window never changes height from one slide to the next, so nothing scrolls. */
+.modal:has(.tutorial) { width: min(64rem, 100%); }
+.tutorial-body { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 1.25rem; height: min(30rem, 68vh); }
+.tutorial-visual { min-height: 0; display: flex; align-items: center; justify-content: center; }
+.tutorial-words { min-height: 0; display: flex; flex-direction: column; }
+.tutorial-words h3 { margin: .2rem 0 .5rem; }
+.tutorial-text { margin: 0; line-height: 1.5; }
+.tutorial-motion { display: flex; gap: .5rem; flex-wrap: wrap; margin-top: auto; }
+.tutorial-figure { margin: 0; width: 100%; height: 100%; display: flex; flex-direction: column; gap: .4rem; }
+.tutorial-wheel, .tutorial-board { flex: 1; min-height: 0; display: flex; justify-content: center; }
+.tutorial-wheel svg, .tutorial-board svg { display: block; width: 100%; height: 100%; }
+.tutorial-board svg { border: 1px solid var(--line); background: #fff; }
 .tutorial-wheel [data-wheel-part] { transition: opacity .4s; }
 .tutorial-wheel[data-focus='inner'] [data-wheel-part='outer'], .tutorial-wheel[data-focus='outer'] [data-wheel-part='inner'] { opacity: .25; }
-.tutorial-teams { display: flex; flex-wrap: wrap; gap: .3rem .9rem; font-size: .85rem; color: var(--muted); }
+.tutorial-teams { display: flex; flex-wrap: wrap; gap: .3rem .9rem; align-items: center; font-size: .85rem; color: var(--muted); }
 .tutorial-teams .is-lit { color: var(--ink); font-weight: 700; text-decoration: underline; }
-.tutorial-sections { display: flex; flex-wrap: wrap; gap: .5rem; list-style: none; padding: 1.2rem 0; margin: 0; justify-content: center; }
-.tutorial-chip { display: inline-block; padding: .5rem .9rem; border: 2px solid var(--line); border-radius: 999px; font-weight: 700; }
-.tutorial-motion { display: flex; gap: .5rem; flex-wrap: wrap; }
+.tutorial-sections { display: flex; flex-wrap: wrap; gap: .5rem; list-style: none; padding: 0; margin: 0; justify-content: center; }
+.tutorial-chip { display: inline-block; padding: .6rem 1.1rem; border: 2px solid var(--line); border-radius: 999px; font-weight: 700; font-size: 1.1rem; }
+.tutorial-ladder ol { list-style: none; margin: 0; padding: 0; display: grid; gap: .45rem; flex: 1; align-content: center; }
+.tutorial-ladder li { display: grid; grid-template-columns: 3.5rem 1fr 7rem; align-items: center; gap: .5rem; }
+.tutorial-ladder li.is-best strong::after { content: ' \2605'; }
+.tutorial-bar { display: block; height: .9rem; border-radius: .3rem; background: var(--ink); opacity: .55; }
+.tutorial-ladder li.is-best .tutorial-bar { opacity: 1; }
 .tutorial-nav { display: flex; align-items: center; justify-content: space-between; gap: .5rem; margin-top: .75rem; }
-.tutorial-dots { display: flex; gap: .3rem; }
+.tutorial-dots { display: flex; gap: .3rem; flex-wrap: wrap; justify-content: center; }
 .tutorial-dots span { width: .45rem; height: .45rem; border-radius: 50%; background: var(--line); }
 .tutorial-dots span.is-active { background: var(--ink); }
+@media (max-width: 44rem) {
+  .tutorial-body { grid-template-columns: 1fr; grid-template-rows: 15rem 1fr; height: min(36rem, 78vh); }
+}
 
 /* Today's match, on the bench: big targets, nothing to type. */
 .today { margin: .5rem 0; padding: .6rem .75rem; border: 1px solid var(--line); border-radius: .6rem; }

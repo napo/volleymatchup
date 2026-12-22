@@ -11,7 +11,7 @@
 import type { LineupFact, MatchRoleFacts } from '../core/team/infer-roles';
 import { validateRotationsData, type MatchupRotationsData, type RallyCount } from '../core/stats/exchange';
 import { isoDateOf } from '../core/stats/archive';
-import { sequenceOf, type MatchSequence, type SequenceRally } from '../core/stats/sequence';
+import { matchSequenceOf, type MatchSequence, type SequenceRally } from '../core/stats/sequence';
 import { listEntries, readEntry, ZipError } from './zip';
 
 export type ZrvSide = 'own' | 'other';
@@ -195,7 +195,7 @@ function sequenceOfRows(r: Table, rows: readonly string[][], side: ZrvSide): Mat
   if (sc < 0 || servC < 0 || pc < 0) return null;
   const mine = side === 'own' ? 'squadra' : 'avversaria';
   const ordered = [...rows].sort((a, b) => Number(a[sc]) - Number(b[sc]) || (rc >= 0 ? Number(a[rc]) - Number(b[rc]) : 0));
-  return sequenceOf(ordered.map((row): SequenceRally => {
+  return matchSequenceOf(ordered.map((row): SequenceRally => {
     const serving = row[servC] === mine;
     const number = numC >= 0 ? (row[numC] ?? '').trim() : '';
     return { set: Number(row[sc]), P: isPos(row[pc]) ? Number(row[pc]) : null, serving, server: serving && /^\d{1,3}$/.test(number) ? String(Number(number)) : null };

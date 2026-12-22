@@ -45,16 +45,18 @@ export function sanitizeMatch(raw: unknown): MatchRecord | null {
 }
 
 /** Before the archive the counts were one entry per team under the setting "stats": they become one match each, with the date
- *  unknown, and the old entry is removed. A failure leaves the old entry where it is. */
+ *  unknown, and the old entry is removed; what cannot be read is kept under "stats.unreadable". A failure leaves the old entry where it is. */
 async function migrateEarlier(): Promise<void> {
   const old = await readSetting<unknown>('stats');
   if (old === undefined) return;
   const db = await openDatabase();
+  // Entries that cannot be read stay under the old key (renamed, so the migration does not run again): nothing is lost silently.
+  const skipped: Record<string, unknown> = {};
   if (typeof old === 'object' && old !== null) {
     for (const [teamId, e] of Object.entries(old as Record<string, unknown>)) {
       const entry = (typeof e === 'object' && e !== null ? e : {}) as { data?: unknown; origin?: unknown; savedAt?: unknown };
       const checked = validateRotationsData(entry.data);
-      if (!checked.ok) continue;
+      if (!checked.ok) { skipped[teamId] = e; continue; }
       const manual = entry.origin === 'manual';
       await db.put('matches', {
         id: manual ? manualId(teamId) : newMatchId(), teamId, teamName: checked.data.team.name, opponentName: null,
@@ -62,6 +64,7 @@ async function migrateEarlier(): Promise<void> {
       });
     }
   }
+  if (Object.keys(skipped).length > 0 || typeof old !== 'object' || old === null) await db.put('settings', Object.keys(skipped).length > 0 ? skipped : old, 'stats.unreadable');
   await db.delete('settings', 'stats');
 }
 

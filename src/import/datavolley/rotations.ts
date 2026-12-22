@@ -9,7 +9,7 @@
 // counted as excluded. Nothing is invented.
 
 import { validateRotationsData, type MatchupRotationsData, type RallyCount } from '../../core/stats/exchange';
-import { sequenceOf, type MatchSequence, type SequenceRally } from '../../core/stats/sequence';
+import { matchSequenceOf, type MatchSequence, type SequenceRally } from '../../core/stats/sequence';
 import type { ArchivePlayer } from '../../exchange/zrv';
 import type { LineupFact, MatchRoleFacts } from '../../core/team/infer-roles';
 import type { Role } from '../../core/roles';
@@ -94,7 +94,7 @@ export function dvwSequence(file: DvwFile, side: TeamSide): MatchSequence | null
       open = null;
     }
   }
-  return sequenceOf(rallies);
+  return matchSequenceOf(rallies);
 }
 
 /** Players of one team of the file (number and name): only for the user's check, no statistic is read from them. */

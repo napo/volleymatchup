@@ -16,7 +16,13 @@ export type WheelMotion = 'none' | 'focus' | 'turn' | 'phases' | 'marks';
 
 export type TutorialVisual =
   | { kind: 'wheel'; motion: WheelMotion; codeOnly?: boolean; start?: MatchupStart }
-  | { kind: 'sections'; sections: readonly Section[] };
+  | { kind: 'sections'; sections: readonly Section[] }
+  /** The wheel coloured with what the demo file really observed, turning through the starts of my team. */
+  | { kind: 'dataWheel' }
+  /** The six starts of my team ranked by the estimate from the demo file. */
+  | { kind: 'dataLadder' }
+  /** The printable board, as it comes out of "Build it", with its download. */
+  | { kind: 'board' };
 
 export interface TutorialSlide {
   id: string;
@@ -34,7 +40,10 @@ export const TUTORIAL_SLIDES: readonly TutorialSlide[] = [
   { id: 'att', title: 'tut.att.title', text: 'tut.att.text', visual: { kind: 'wheel', motion: 'none' } },
   { id: 'teams', title: 'tut.teams.title', text: 'tut.teams.text', visual: { kind: 'sections', sections: ['teams', 'lineups'] } },
   { id: 'data', title: 'tut.data.title', text: 'tut.data.text', visual: { kind: 'sections', sections: ['stats'] } },
+  { id: 'dataWheel', title: 'tut.dataWheel.title', text: 'tut.dataWheel.text', visual: { kind: 'dataWheel' } },
+  { id: 'dataLadder', title: 'tut.dataLadder.title', text: 'tut.dataLadder.text', visual: { kind: 'dataLadder' } },
   { id: 'tactics', title: 'tut.tactics.title', text: 'tut.tactics.text', visual: { kind: 'wheel', motion: 'marks' } },
+  { id: 'diy', title: 'tut.diy.title', text: 'tut.diy.text', visual: { kind: 'board' } },
   { id: 'print', title: 'tut.print.title', text: 'tut.print.text', visual: { kind: 'sections', sections: ['print', 'history'] } },
   { id: 'credit', title: 'tut.credit.title', text: 'tut.credit.text', visual: { kind: 'wheel', motion: 'none' } },
 ];

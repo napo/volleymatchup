@@ -63,3 +63,11 @@ The workflows check that the tag matches the version in `package.json`, `tauri.c
 ## PWA and offline cache
 
 `scripts/pwa-plugin.ts` writes `dist/sw.js` at the end of the web build from `scripts/sw-template.js`: it precaches only the shell (page, manifest, icons, logo and the main chunk, which holds the wheel, teams and lineups) and names the cache `matchup-<version>-<hash of the files>`, so any change makes a new cache and the old ones are deleted on activation. The other sections load lazily on first opening, and the service worker caches them, the PDF worker, the SQLite engine and the fonts at first use, so they work offline afterwards without weighing on the first opening; the social preview is never cached. The worker never calls `skipWaiting()` by itself: `src/platform/pwa.ts` shows the "Update now" notice only when the page is already controlled by an older worker (the first install is not an update), then asks the waiting worker to take over and reloads. Not registered in the Tauri apps or in development.
+
+## Checks before a tag
+
+- **CI on every push and pull request** (`ci.yml`): besides the web checks, the job `tauri` builds the web app and runs `cargo check --locked` on the desktop crate on Ubuntu, so a change that breaks the native app is seen at once.
+- **Android, by hand before the tag**: CI does not build Android (too slow). Before tagging, run `build-apps.yml` from Actions ("Run workflow" on `main`): nothing is published, and the Android job must end green. With the signing secrets a failed release build fails the job; without them the APK is labelled `-debug`, a warning and the run summary say so.
+- **Updates**: without `TAURI_SIGNING_PRIVATE_KEY` there are no `.sig` files and no `latest.json`; the release job writes a warning and a line in the run summary, because the installed desktop apps would not see the version as an update.
+- **macOS**: the app has an ad hoc signature, not Apple notarisation, so Gatekeeper asks for confirmation the first time (right click > Open, or System Settings > Privacy and Security > Open anyway). It is added to the release when its own job ends, after Windows, Linux and Android. README and FAQ say both things.
+

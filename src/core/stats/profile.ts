@@ -221,6 +221,8 @@ export function rotationReading(team: TeamStats, rotation: RotationIndex, servin
   const count = serving ? r.bp : r.cp;
   const rate = serving ? r.rawBp : r.rawCp;
   const average = serving ? team.averageBp : team.averageCp;
-  const level = rate === null ? null : average === null ? 'average' : rate - average >= EDGE_THRESHOLD ? 'good' : average - rate >= EDGE_THRESHOLD ? 'poor' : 'average';
+  // The level is read on the rate pulled toward the team average, as the engine does: 1 of 1 is not a strong rotation.
+  const judged = rate === null || average === null ? rate : shrunkRate(count.won, count.rallies, average, DEFAULT_SHRINKAGE_K);
+  const level = judged === null ? null : average === null ? 'average' : judged - average >= EDGE_THRESHOLD ? 'good' : average - judged >= EDGE_THRESHOLD ? 'poor' : 'average';
   return { rate, rallies: count.rallies, average, level, lowData: reliabilityOf(count.rallies) === 'low' };
 }

@@ -10,7 +10,7 @@
 // Only rallies are counted; nothing is read as individual efficiency. Valid for the Italian (FIPAV) scoresheets.
 
 import { isoDateOf } from '../../core/stats/archive';
-import { sequenceOf, type MatchSequence, type SequenceRally, type SetterPosition } from '../../core/stats/sequence';
+import { matchSequenceOf, type MatchSequence, type SequenceRally, type SetterPosition } from '../../core/stats/sequence';
 import { validateRotationsData, type MatchupRotationsData, type RallyCount } from '../../core/stats/exchange';
 import type { ArchivePlayer } from '../../exchange/zrv';
 import type { RefertoMatch, RefertoTeam } from '../../vendor/referto/parser-api';
@@ -117,7 +117,7 @@ export function refertoSequence(match: RefertoMatch, side: TeamSide, setter: str
       rallies.push({ set: state.set, P: mine.P, serving, server: server === null || server === undefined || server === '' ? null : String(server) });
     }
   });
-  const sequence = sequenceOf(rallies);
+  const sequence = matchSequenceOf(rallies);
   if (!sequence) return null;
   // The start of a set is written on the sheet: the setter's column in the lineup (column I is P1, column II is P2...). It wins
   // over the court state of the first rally, which can be uncertain. Only one of the setters must be in the lineup.

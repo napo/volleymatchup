@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { describe, expect, it } from 'vitest';
 import {
-  ROTATION_INDEXES, ROTATION_SETTER_POSITIONS, attackStructureOf, attackStructureOfRotation, facingNetPosition, netPositionOfRole,
+  ROTATION_INDEXES, ROTATION_SETTER_POSITIONS, attackStructureOf, attackStructureOfRotation, facingNetPosition, netPositionOfGroup,
   nextRotation, rotationIndexFromSetterPosition, setterPositionOfRotation, shiftRotation,
 } from './types';
 import type { CourtPos, RotationIndex } from './types';
@@ -34,12 +34,12 @@ describe('rotation model', () => {
   });
 
   it('puts players at the net by role and pairs 4 with 2, 3 with 3', () => {
-    expect(netPositionOfRole('outside')).toBe(4);
-    expect(netPositionOfRole('middle')).toBe(3);
-    expect(netPositionOfRole('opposite')).toBe(2);
-    expect(netPositionOfRole('setter')).toBe(2);
-    expect(netPositionOfRole('libero')).toBeNull();
-    expect(netPositionOfRole(null)).toBeNull();
+    expect(netPositionOfGroup('outside')).toBe(4);
+    expect(netPositionOfGroup('middle')).toBe(3);
+    expect(netPositionOfGroup('opposite')).toBe(2);
+    expect(netPositionOfGroup('setter')).toBe(2);
+    expect(netPositionOfGroup('libero')).toBeNull();
+    expect(netPositionOfGroup(null)).toBeNull();
     expect([4, 3, 2].map((p) => facingNetPosition(p as 4 | 3 | 2))).toEqual([2, 3, 4]);
   });
 });

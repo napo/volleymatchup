@@ -16,7 +16,7 @@ const SHELL = [
   /^apple-touch-icon\.png$/,
   /^icon-.*$/,
   /^logo.*\.svg$/,
-  /^assets\/index-[^/]+\.(js|css)$/,
+  /^assets\/(index|react|messages)-[^/]+\.(js|css)$/,
 ];
 
 export function precacheList(files: readonly string[]): string[] {

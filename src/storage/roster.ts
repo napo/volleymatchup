@@ -80,6 +80,6 @@ export async function deleteTeam(id: string): Promise<boolean> {
   });
 }
 
-export const listSchemes = (): Promise<CustomScheme[]> => safe([], async () => (await openDatabase()).getAll('schemes'));
+export const listSchemes = (): Promise<CustomScheme[]> => safe([], async () => ((await (await openDatabase()).getAll('schemes')) as unknown[]).map(sanitizeScheme).filter((x): x is CustomScheme => x !== null));
 export const saveScheme = (scheme: CustomScheme): Promise<boolean> => safeWrite(async () => { await (await openDatabase()).put('schemes', { ...scheme, updatedAt: changeTime(scheme.updatedAt) }); notifyLocalChange(); return true; });
 export const deleteScheme = (id: string): Promise<boolean> => safeWrite(async () => { await (await openDatabase()).delete('schemes', id); await noteDeletion('scheme', id); return true; });

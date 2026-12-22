@@ -2,7 +2,8 @@
 // SPDX-FileCopyrightText: 2026 Maurizio Napolitano <maurizio.napolitano@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import 'fake-indexeddb/auto';
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { readFileSync } from 'node:fs';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { en, it as itMessages } from '../i18n/messages';
 import { DB_NAME, closeDatabase } from '../storage/db';
@@ -57,5 +58,24 @@ describe('tutorial', () => {
     const paused = innerOffset();
     act(() => { vi.advanceTimersByTime(5000); });
     expect(innerOffset()).toBe(paused);
+  });
+
+  it('reads the demo file for the data slides, and shows the paper board with its download', async () => {
+    const bytes = readFileSync(`${process.cwd()}/src/import/datavolley/fixtures/demo-hollywood-blockers-melodic-spikers.dvw`);
+    const fetchMock = vi.fn(async () => new Response(bytes));
+    vi.stubGlobal('fetch', fetchMock);
+    try {
+      await openTutorial();
+      const to = (id: string) => { while (slideId() !== id) fireEvent.click(screen.getByRole('button', { name: 'Avanti' })); };
+      to('dataWheel');
+      await waitFor(() => expect(document.querySelector('[data-tutorial-data]')?.getAttribute('data-tutorial-data')).toBe('ready'));
+      expect(document.querySelectorAll('.tutorial-wheel [data-edge]')).toHaveLength(12);
+      expect(screen.getByText(/Dati osservati nel file di prova/)).toBeTruthy();
+      to('dataLadder');
+      await waitFor(() => expect(document.querySelector('[data-tutorial-ladder]')?.getAttribute('data-tutorial-ladder')).toBe('6'));
+      to('diy');
+      expect(document.querySelector('[data-tutorial-board] svg')).toBeTruthy();
+      expect(document.querySelector('[data-tutorial-download="board"]')).toBeTruthy();
+    } finally { vi.unstubAllGlobals(); }
   });
 });

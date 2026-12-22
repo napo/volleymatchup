@@ -37,7 +37,7 @@ const isPos = (v: unknown): v is SetterPosition => typeof v === 'number' && Numb
 const isCount = (v: unknown): v is number => typeof v === 'number' && Number.isInteger(v) && v >= 0 && v <= 1_000_000;
 
 /** The sequence of one team from its rallies in playing order. Null when there are no rallies. */
-export function sequenceOf(rallies: readonly SequenceRally[]): MatchSequence | null {
+export function matchSequenceOf(rallies: readonly SequenceRally[]): MatchSequence | null {
   if (rallies.length === 0) return null;
   const starts: SetStart[] = [];
   const servers = new Map<string, ServerCount>();

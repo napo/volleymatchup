@@ -67,6 +67,7 @@ describe('archive of matches', () => {
     const all = await listMatches();
     expect(all.map((m) => `${m.teamId}:${m.source}:${m.playedOn}`).sort()).toEqual(['t1:earlier:null', 't2:manual:null']);
     expect(await readSetting('stats')).toBeUndefined();
+    expect(await readSetting('stats.unreadable')).toEqual({ bad: { data: { x: 1 } } });
     expect(await listMatches()).toHaveLength(2);
   });
   it('drops a damaged record when reading', async () => {

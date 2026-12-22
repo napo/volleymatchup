@@ -9,7 +9,7 @@
 // PSC puts the outside next to the setter, PCS puts the middle there. The number 1 is the
 // player next to the setter, the number 2 the one facing him in the pair.
 
-import type { CourtPos, NetPosition, RoleGroup } from './rotation/types';
+import { netPositionOfGroup, type CourtPos, type NetPosition, type RoleGroup } from './rotation/types';
 
 export type Role = 'setter' | 'opposite' | 'outside1' | 'outside2' | 'middle1' | 'middle2' | 'libero';
 
@@ -61,6 +61,5 @@ export function frontRowRoles(setterPosition: CourtPos, sequence: RoleSequence =
 
 /** Where a front-row role goes at the net after the exchange (4 outside, 3 middle, 2 opposite or setter). */
 export function netPositionOfRole(role: Role): NetPosition | null {
-  const g = roleGroup(role);
-  return g === 'outside' ? 4 : g === 'middle' ? 3 : g === 'opposite' || g === 'setter' ? 2 : null;
+  return netPositionOfGroup(roleGroup(role));
 }

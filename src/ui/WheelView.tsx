@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { SystemNote } from './SystemNote';
 import { useSideNames } from './roster-state';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { KeyboardEvent } from 'react';
 import { phasesOf } from '../core/clash/phases';
 import { systemsOf } from '../core/tactics/evaluate';
@@ -20,7 +20,8 @@ import { PhaseSentence } from './PhaseSentence';
 import { PhaseCourt } from './PhaseCourt';
 import { frontRowLabel, sliceKindLabel } from '../render/wheel/roles-label';
 import { TacticsPanel } from './TacticsPanel';
-import { TacticsAdvisor } from './TacticsAdvisor';
+// The advisor (with the file loader and its parsers) is loaded when it is opened: the first screen stays light.
+const TacticsAdvisor = lazy(() => import('./TacticsAdvisor').then((m) => ({ default: m.TacticsAdvisor })));
 import { describeIntent } from './tactics-text';
 import { phaseSituations } from '../core/tactics/evaluate';
 import { useTactics, useTacticsEnv } from './tactics-state';
@@ -155,7 +156,7 @@ export function WheelView() {
           </p>
         )}
         <TodayMatchCard start={settings.wheel} onStart={setStart} data={data} />
-        {advisorOpen && <TacticsAdvisor onApply={(next) => { setStart(next); setNotice(next); }} onClose={closeAdvisor} />}
+        {advisorOpen && <Suspense fallback={null}><TacticsAdvisor onApply={(next) => { setStart(next); setNotice(next); }} onClose={closeAdvisor} /></Suspense>}
         <div className="controls">
           <label>{names.ownPicked ? t('startOwnNamed', { team: names.own }) : t('startOwn')}
             <select value={settings.wheel.ra0} onChange={(e) => setStart({ ...settings.wheel, ra0: Number(e.target.value) as RotationIndex })} data-start-select="A">{rotationOptions('ra0')}</select>

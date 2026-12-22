@@ -7,13 +7,16 @@ describe('pwa service worker', () => {
   it('precaches only the shell, not the lazy chunks or the heavy assets', () => {
     const list = precacheList([
       'index.html', 'sw.js', 'CNAME', 'manifest.webmanifest', 'favicon.svg', 'icon-192.png', 'logo.svg',
-      'assets/index-AbC123.js', 'assets/index-AbC123.css', 'assets/StatsView-XyZ.js', 'assets/pdf-worker-XyZ.js',
+      'assets/index-AbC123.js', 'assets/index-AbC123.css', 'assets/react-Rx1.js', 'assets/messages-Mx1.js', 'assets/StatsView-XyZ.js', 'assets/pdf-worker-XyZ.js',
       'assets/sql-wasm-XyZ.wasm', 'standard_fonts/LiberationSans-Regular.ttf', 'social-preview.png',
     ]);
     expect(list).toContain('./');
     expect(list).toContain('./index.html');
     expect(list).toContain('./assets/index-AbC123.js');
     expect(list).toContain('./assets/index-AbC123.css');
+    // the shell split in three files: all of them are needed to start offline
+    expect(list).toContain('./assets/react-Rx1.js');
+    expect(list).toContain('./assets/messages-Mx1.js');
     expect(list).toContain('./manifest.webmanifest');
     expect(list).toContain('./logo.svg');
     expect(list.some((f) => /StatsView|pdf-worker|sql-wasm|standard_fonts|social-preview|sw\.js|CNAME/.test(f))).toBe(false);

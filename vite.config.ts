@@ -11,6 +11,21 @@ export default defineConfig({
   base: process.env.VITE_BASE_PATH ?? '/',
   plugins: [react(), pwaPlugin(pkg.version)],
   define: { __APP_VERSION__: JSON.stringify(pkg.version) },
+  build: {
+    // Only pdf.js (read when a scoresheet PDF is opened, loaded on demand) is above 500 kB; the first screen is far below.
+    chunkSizeWarningLimit: 1300,
+    rolldownOptions: {
+      output: {
+        // React and the texts change less often than the app: separate files, cached by the browser and the PWA between versions.
+        codeSplitting: {
+          groups: [
+            { name: 'react', test: /node_modules[\\/](react|react-dom|scheduler)[\\/]/ },
+            { name: 'messages', test: /src[\\/]i18n[\\/]messages\.ts$/ },
+          ],
+        },
+      },
+    },
+  },
   test: {
     include: ['src/**/*.test.ts', 'src/**/*.test.tsx', 'scripts/**/*.test.ts'],
     globals: true,

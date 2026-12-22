@@ -18,10 +18,13 @@ import { useArchive } from './use-archive';
 /** What the imported files say about the roster of one team: numbers missing from it, and the roles proposed from lineups and libero. */
 export function useFilesRoster(team: Team, known: KnownSettersByTeam) {
   const archive = useArchive();
-  const imported = useMemo(() => archive.importedPlayersOf(team.id), [archive, team.id]);
+  const { pick } = useRoster();
+  // the championships chosen for this team in the statistics, when it is one of the two picked
+  const champs = team.id === pick.ownTeamId ? pick.ownChampionships : team.id === pick.oppTeamId ? pick.oppChampionships : undefined;
+  const imported = useMemo(() => archive.importedPlayersOf(team.id, champs), [archive, team.id, champs]);
   const missing = useMemo(() => imported.filter((p) => Number.isFinite(Number(p.number)) && !team.players.some((x) => String(x.jersey) === p.number)), [imported, team.players]);
   // The roles are not written in the files: proposed from the lineups (setter, then the sequence and the system of the team) and the libero changes.
-  const guessed = useMemo(() => inferRoles(archive.roleFactsOf(team.id), sequenceOf(team), team.system), [archive, team]);
+  const guessed = useMemo(() => inferRoles(archive.roleFactsOf(team.id, champs), sequenceOf(team), team.system), [archive, team, champs]);
   // the libero is written in the file and the setters are the coach's answer at the import: both are facts, not deductions
   const roleOf = (number: string, libero: boolean): { role: Role; roleSource: RoleSource } => {
     if (libero) return { role: 'libero', roleSource: 'coach' };

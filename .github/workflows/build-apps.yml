@@ -150,6 +150,8 @@ jobs:
     runs-on: ubuntu-22.04
     env:
       NDK_VERSION: '27.2.12479018'
+      # 'true' when the signing secrets exist: the steps cannot read secrets in their conditions.
+      ANDROID_SIGNED: ${{ secrets.ANDROID_KEYSTORE_BASE64 != '' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
@@ -189,8 +191,9 @@ jobs:
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
       - name: APK debug, installabile senza firma
         run: npm run android:build -- --debug --apk --target aarch64 armv7 x86_64 --ci -- --locked
+      # With the signing secrets a failed release build fails the job: a debug APK cannot update the installed app.
       - name: APK release (se firmato)
-        continue-on-error: true
+        if: env.ANDROID_SIGNED == 'true'
         run: npm run android:build -- --apk --target aarch64 armv7 x86_64 --ci -- --locked
         env:
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
@@ -206,10 +209,13 @@ jobs:
           mkdir -p android-dist
           release_apk=$(find "$out" -path '*/release/*' -name '*.apk' | head -n 1)
           debug_apk=$(find "$out" -path '*/debug/*' -name '*.apk' | head -n 1)
-          if [ "$SIGNED" = "true" ] && [ -n "$release_apk" ]; then
+          if [ "$SIGNED" = "true" ]; then
+            if [ -z "$release_apk" ]; then echo "::error::Firma Android configurata ma nessun APK release"; exit 1; fi
             cp "$release_apk" "android-dist/${base}.apk"
           else
             cp "$debug_apk" "android-dist/${base}-debug.apk"
+            echo "::warning::Nessuna firma Android: la release contiene solo l'APK debug (nome con -debug), che non aggiorna un'app installata da un APK firmato."
+            echo "- Android: solo APK **debug** (firma non configurata)." >> "$GITHUB_STEP_SUMMARY"
           fi
           ls -lah android-dist
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
@@ -245,7 +251,8 @@ jobs:
           if ls release-files/*.sig >/dev/null 2>&1; then
             node scripts/updater-manifest.mjs release-files "${GITHUB_REF_NAME}"
           else
-            echo "Nessuna firma degli aggiornamenti: latest.json non generato."
+            echo "::warning::Nessuna firma degli aggiornamenti: latest.json non generato, le app desktop non vedranno questa versione come aggiornamento."
+            echo "- Aggiornamenti desktop: **latest.json non generato** (manca TAURI_SIGNING_PRIVATE_KEY)." >> "$GITHUB_STEP_SUMMARY"
           fi
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
         with:
