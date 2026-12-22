@@ -5,6 +5,7 @@ import type { MatchupStart } from '../core/clash/phases';
 import { hasStats, phaseVisits, referenceCpOf, teamStatsFromData } from '../core/stats/profile';
 import { useRoster } from './roster-state';
 import { useArchive } from './use-archive';
+import { useWeights } from './weights-state';
 
 export interface StatsWeighting {
   /** Reads the archive again (after an import). */
@@ -24,10 +25,11 @@ export function useStatsWeighting(phaseWeighting: 'equal' | 'visits'): StatsWeig
   const roster = useRoster();
   // the same matches as every other analysis: the championships chosen for each team
   const archive = useArchive();
+  const { k } = useWeights();
   const { reload, statsByTeam } = archive;
   const { ownTeamId, oppTeamId, ownChampionships, oppChampionships } = roster.pick;
-  const teamA = useMemo(() => { const e = ownTeamId ? archive.statsFor(ownTeamId, ownChampionships) : null; return e ? teamStatsFromData(e.data) : null; }, [archive, ownTeamId, ownChampionships]);
-  const teamB = useMemo(() => { const e = oppTeamId ? archive.statsFor(oppTeamId, oppChampionships) : null; return e ? teamStatsFromData(e.data) : null; }, [archive, oppTeamId, oppChampionships]);
+  const teamA = useMemo(() => { const e = ownTeamId ? archive.statsFor(ownTeamId, ownChampionships) : null; return e ? teamStatsFromData(e.data, k) : null; }, [archive, ownTeamId, ownChampionships, k]);
+  const teamB = useMemo(() => { const e = oppTeamId ? archive.statsFor(oppTeamId, oppChampionships) : null; return e ? teamStatsFromData(e.data, k) : null; }, [archive, oppTeamId, oppChampionships, k]);
   const canWeigh = hasStats(teamA) && hasStats(teamB);
   const weighByVisits = phaseWeighting === 'visits' && canWeigh;
   const phaseWeight = useMemo(() => {

@@ -46,7 +46,7 @@ export interface TeamCard {
 
 const POS: readonly SetterPosition[] = [1, 2, 3, 4, 5, 6];
 
-function rates(records: readonly MatchRecord[], kind: 'cp' | 'bp'): RotationRate[] {
+function rates(records: readonly MatchRecord[], kind: 'cp' | 'bp', k: number): RotationRate[] {
   const list = POS.map((p) => {
     let rallies = 0;
     let won = 0;
@@ -58,7 +58,7 @@ function rates(records: readonly MatchRecord[], kind: 'cp' | 'bp'): RotationRate
   }).filter((x) => x.rallies > 0);
   const all = list.reduce((a, x) => ({ won: a.won + x.won, rallies: a.rallies + x.rallies }), { won: 0, rallies: 0 });
   const average = all.rallies > 0 ? all.won / all.rallies : 0;
-  return list.map((x) => ({ ...x, adjusted: shrunkRate(x.won, x.rallies, average, DEFAULT_SHRINKAGE_K) }));
+  return list.map((x) => ({ ...x, adjusted: shrunkRate(x.won, x.rallies, average, k) }));
 }
 
 /** Rotations with too few rallies (low reliability) come after the others, whatever their rate. */
@@ -70,9 +70,9 @@ function topStarts(counts: Map<SetterPosition, number>): StartCount[] {
 }
 
 /** The card of a team from its records (the ones chosen for the analysis). */
-export function teamCard(records: readonly MatchRecord[]): TeamCard {
-  const cp = rates(records, 'cp');
-  const bp = rates(records, 'bp');
+export function teamCard(records: readonly MatchRecord[], k = DEFAULT_SHRINKAGE_K): TeamCard {
+  const cp = rates(records, 'cp', k);
+  const bp = rates(records, 'bp', k);
   const seq = records.map((r) => r.sequence).filter((s) => s !== undefined);
   const servers = new Map<string, { turns: number; serves: number }>();
   const serveFirst = new Map<SetterPosition, number>();

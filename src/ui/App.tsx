@@ -18,6 +18,7 @@ import { TacticsProvider } from './tactics-state';
 import { TeamsView } from './TeamsView';
 import { WheelView } from './WheelView';
 import './app.css';
+import { WeightsProvider } from './weights-state';
 
 // The wheel, teams and lineups are the first screen and stay in the main chunk;
 // the other sections load on first opening (and are then cached by the PWA).
@@ -134,5 +135,5 @@ function Shell() {
 }
 
 export function App() {
-  return <AppStateProvider><RosterProvider><TacticsProvider><CoachProvider><Shell /></CoachProvider></TacticsProvider></RosterProvider></AppStateProvider>;
+  return <AppStateProvider><RosterProvider><TacticsProvider><WeightsProvider><CoachProvider><Shell /></CoachProvider></WeightsProvider></TacticsProvider></RosterProvider></AppStateProvider>;
 }

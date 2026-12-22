@@ -29,7 +29,7 @@ export function TacticsView() {
   const { t, settings, update } = useApp();
   const roster = useRoster();
   const goTo = useNav();
-  const { state, change } = useTactics();
+  const { state } = useTactics();
   const env = useTacticsEnv();
   const [oppStart, setOppStart] = useState<'' | CourtPos>('');
   const [firstServe, setFirstServe] = useState<Filter['firstServe']>('both');
@@ -96,25 +96,7 @@ export function TacticsView() {
       <section className="card">
         <h2>{t('tacticsRequestsTitle')}</h2>
         <RequestsEditor extra={(
-        <details>
-          <summary>{t('weightsTitle')}</summary>
-          <p className="muted">{t('weightsHelp')}</p>
-          <div className="controls">
-            {([1, 2, 3] as const).map((p) => (
-              <label key={p}>{t('priorityLabel')}: {t(p === 1 ? 'priorityHigh' : p === 2 ? 'priorityMid' : 'priorityLow')}
-                <input type="number" min={0} max={10} className="narrow" value={state.weights[p]} onChange={(e) => change({ ...state, weights: { ...state.weights, [p]: Math.max(0, Math.min(10, Number(e.target.value) || 0)) } })} />
-              </label>
-            ))}
-          </div>
-          <h4>{t('phaseWeightTitle')}</h4>
-          <p className="muted">{t('phaseWeightHelp')}</p>
-          <div role="group" aria-label={t('phaseWeightTitle')} className="buttons">
-            <button type="button" aria-pressed={state.phaseWeighting === 'equal'} onClick={() => change({ ...state, phaseWeighting: 'equal' })}>{t('phaseWeightEqual')}</button>
-            <button type="button" aria-pressed={state.phaseWeighting === 'visits'} disabled={!canWeigh} onClick={() => change({ ...state, phaseWeighting: 'visits' })}>{t('phaseWeightVisits')}</button>
-          </div>
-          {!canWeigh && <p className="muted">{t('phaseWeightNeedStats')}</p>}
-          {state.phaseWeighting === 'visits' && !canWeigh && <p className="muted">{t('phaseWeightFellBack')}</p>}
-        </details>
+        <p className="muted" data-weights-moved="true">{t('weights.moved')} <button type="button" onClick={() => goTo('info')}>{t('weights.open')}</button></p>
         )} />
       </section>
 

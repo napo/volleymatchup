@@ -7,6 +7,7 @@ import { BackupPanel } from './BackupPanel';
 import { PaypalButton } from './PaypalButton';
 import { Tutorial } from './Tutorial';
 import { UpdatePanel } from './UpdatePanel';
+import { WeightsPanel } from './WeightsPanel';
 
 export function InfoView() {
   const { t } = useApp();
@@ -24,6 +25,7 @@ export function InfoView() {
       {tutorial && <Tutorial onClose={() => setTutorial(false)} />}
       <p>{t('infoLocal')}</p>
       <p className="muted">{t('infoUpdates')}</p>
+      <WeightsPanel />
       <BackupPanel />
       <UpdatePanel />
       <h3>{t('infoCreditsTitle')}</h3>

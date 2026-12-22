@@ -15,6 +15,10 @@ export type Reliability = 'low' | 'medium' | 'high';
 
 export const STATS_ENGINE_VERSION = 'ovs-9afb5997/1';
 export const DEFAULT_SHRINKAGE_K = 10;
+
+/** How cautious the reading of few rallies is: the k of the shrinkage, chosen by the coach. Medium is the default. */
+export type Prudence = 'low' | 'medium' | 'high';
+export const PRUDENCE_K: Record<Prudence, number> = { low: 5, medium: DEFAULT_SHRINKAGE_K, high: 20 };
 export const RELIABILITY = { mediumFrom: 8, highFrom: 20 } as const;
 export const DEFAULT_REFERENCE_CP = 0.6;
 
@@ -54,6 +58,8 @@ export interface TeamStats {
   rotations: RotationStat[];
   totalCpRallies: number;
   totalBpRallies: number;
+  /** The shrinkage k these rates were built with (the prudence). */
+  shrinkage: number;
 }
 
 const rate = (c: RallyCount): number | null => (c.rallies > 0 ? c.won / c.rallies : null);
@@ -80,7 +86,7 @@ export function teamStatsFromData(data: MatchupRotationsData, k = DEFAULT_SHRINK
       reliabilityCp: reliabilityOf(e.cp.rallies), reliabilityBp: reliabilityOf(e.bp.rallies),
     };
   });
-  return { name: data.team.name, source: data.source.app, averageCp, averageBp, rotations, totalCpRallies: tcp.rallies, totalBpRallies: tbp.rallies };
+  return { name: data.team.name, source: data.source.app, averageCp, averageBp, rotations, totalCpRallies: tcp.rallies, totalBpRallies: tbp.rallies, shrinkage: k };
 }
 
 export const engineTeamOf = (t: TeamStats): EngineTeam => ({ rot: t.rotations.map((r) => ({ cp: r.adjCp, bp: r.adjBp })) });
@@ -222,7 +228,7 @@ export function rotationReading(team: TeamStats, rotation: RotationIndex, servin
   const rate = serving ? r.rawBp : r.rawCp;
   const average = serving ? team.averageBp : team.averageCp;
   // The level is read on the rate pulled toward the team average, as the engine does: 1 of 1 is not a strong rotation.
-  const judged = rate === null || average === null ? rate : shrunkRate(count.won, count.rallies, average, DEFAULT_SHRINKAGE_K);
+  const judged = rate === null || average === null ? rate : shrunkRate(count.won, count.rallies, average, team.shrinkage ?? DEFAULT_SHRINKAGE_K);
   const level = judged === null ? null : average === null ? 'average' : judged - average >= EDGE_THRESHOLD ? 'good' : average - judged >= EDGE_THRESHOLD ? 'poor' : 'average';
   return { rate, rallies: count.rallies, average, level, lowData: reliabilityOf(count.rallies) === 'low' };
 }

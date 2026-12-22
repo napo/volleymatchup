@@ -8,6 +8,7 @@ import type { StatsEntry } from '../storage/stats';
 import { useApp } from './app-state';
 import { TeamCardView } from './TeamCardView';
 import { SortHeader, TableFilter, TablePager, useTableView } from './table-view';
+import { useWeights } from './weights-state';
 
 export interface TeamPick { ownTeamId?: string; oppTeamId?: string; ownChampionships?: string[]; oppChampionships?: string[] }
 
@@ -58,6 +59,7 @@ export function TeamDataTable(props: Props) {
 
 function TeamTable({ rows, championships, recordsFor, ownId = '', oppId = '', ownChampionships, oppChampionships, onPick, caption, detail, openTeamId }: Props & { rows: Row[] }) {
   const { t } = useApp();
+  const { k } = useWeights();
   const [open, setOpen] = useState<string | null>(null);
   // biome-ignore lint/correctness/useExhaustiveDependencies: open the row of a team just made, once
   useEffect(() => { if (openTeamId) setOpen(rows.find((r) => r.team.id === openTeamId)?.key ?? null); }, [openTeamId]);
@@ -133,7 +135,7 @@ function TeamTable({ rows, championships, recordsFor, ownId = '', oppId = '', ow
                   <tr className="team-card-row">
                     <td colSpan={pickable ? 6 : 4}>
                       {detail?.(r.team)}
-                      {r.entry && <TeamCardView id={cardId} team={r.team} card={teamCard(recordsFor(r.team.id, [r.championship]))} />}
+                      {r.entry && <TeamCardView id={cardId} team={r.team} card={teamCard(recordsFor(r.team.id, [r.championship]), k)} />}
                     </td>
                   </tr>
                 )}

@@ -53,7 +53,7 @@ export function beta(a: number, b: number, rng: Rng): number {
 }
 
 /** One imagined set of rates for a team: every rotation's CP and BP drawn from its Beta. */
-export function sampleTeam(t: TeamStats, rng: Rng, k = DEFAULT_SHRINKAGE_K): EngineTeam {
+export function sampleTeam(t: TeamStats, rng: Rng, k = t.shrinkage ?? DEFAULT_SHRINKAGE_K): EngineTeam {
   const avCp = t.averageCp ?? DEFAULT_REFERENCE_CP, avBp = t.averageBp ?? 1 - DEFAULT_REFERENCE_CP;
   return {
     rot: t.rotations.map((r) => ({

@@ -107,7 +107,8 @@ describe('phase weighting by expected visits', () => {
   it('is off by default, is unavailable without data, and changes the index when chosen with data', async () => {
     await withDemo();
     tab('Richieste');
-    fireEvent.click(screen.getByText('Pesi delle priorità'));
+    fireEvent.click(screen.getByRole('button', { name: 'Apri i pesi' }));
+    fireEvent.click(await screen.findByText('Pesi delle priorità'));
     expect((screen.getByRole('button', { name: 'Per frequenza attesa (dai dati)' }) as HTMLButtonElement).disabled).toBe(true);
     expect(screen.getByText(/servono i dati di entrambe le squadre/)).toBeTruthy();
     cleanup(); await closeDatabase(); indexedDB.deleteDatabase(DB_NAME);
@@ -123,9 +124,11 @@ describe('phase weighting by expected visits', () => {
     const scores = () => [...document.querySelectorAll('table.starts tbody tr')].map((r) => r.querySelectorAll('td')[0]!.textContent);
     const before = scores();
     tab('Richieste');
-    fireEvent.click(screen.getByText('Pesi delle priorità'));
+    fireEvent.click(screen.getByRole('button', { name: 'Apri i pesi' }));
+    fireEvent.click(await screen.findByText('Pesi delle priorità'));
     await waitFor(() => expect((screen.getByRole('button', { name: 'Per frequenza attesa (dai dati)' }) as HTMLButtonElement).disabled).toBe(false));
     fireEvent.click(screen.getByRole('button', { name: 'Per frequenza attesa (dai dati)' }));
+    await go('Tattica');
     tab('Confronto');
     await waitFor(() => expect(scores()).not.toEqual(before));
     expect(scores().every((x) => /\d/.test(x ?? ''))).toBe(true);

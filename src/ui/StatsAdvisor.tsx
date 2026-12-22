@@ -20,6 +20,7 @@ import { useDataEdges, wheelEdges } from './use-data-edges';
 import { useWheelDrag } from './use-wheel-drag';
 import { useInnerTurn } from './use-inner-turn';
 import { UncertaintyNote } from './UncertaintyNote';
+import { useWeights } from './weights-state';
 
 const POSITIONS: readonly CourtPos[] = [1, 2, 3, 4, 5, 6];
 
@@ -37,6 +38,7 @@ interface Props {
  */
 export function StatsAdvisor({ onApply, onBack }: Props) {
   const { t, settings, update } = useApp();
+  const { k } = useWeights();
   const roster = useRoster();
   const data = useDataEdges();
   const { archive, A, B, ready, ownName, oppName } = data;
@@ -49,7 +51,7 @@ export function StatsAdvisor({ onApply, onBack }: Props) {
   const ownId = roster.pick.ownTeamId;
   const oppId = roster.pick.oppTeamId;
   const oppChamp = roster.pick.oppChampionships;
-  const oppCard = useMemo(() => (oppId ? teamCard(archive.recordsFor(oppId, oppChamp)) : null), [archive, oppId, oppChamp]);
+  const oppCard = useMemo(() => (oppId ? teamCard(archive.recordsFor(oppId, oppChamp), k) : null), [archive, oppId, oppChamp, k]);
   // When my team serves first the opponent receives first: its usual start is the one of the sets it received first.
   const usual = oppCard ? (serveFirst ? oppCard.startsReceive : oppCard.startsServe)[0] ?? null : null;
   const usualTotal = oppCard ? (serveFirst ? oppCard.setsReceiveFirst : oppCard.setsServeFirst) : 0;

@@ -18,6 +18,7 @@ SPDX-License-Identifier: CC-BY-4.0
 - How uncertain the estimate is, on request, in the synthesis and in today's match: a help, not an oracle.
 - Today's sets go into the choice history (recommended, prepared, played, outcome); a match imported later is pointed out, not duplicated.
 - Licence check of the Rust crates (`npm run check:licenses:cargo`, in CI).
+- Weights in Informazioni: requests against data (saved, no longer reset at every reload), priorities of the requests and weight of the phases (moved from Tattica), caution with few rallies (low 5, medium 10, high 20), with a button to restore the defaults. They travel with the backup and the sync.
 
 ### Changed
 

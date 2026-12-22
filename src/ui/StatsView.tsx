@@ -15,6 +15,7 @@ import { SyncCard } from './SyncCard';
 import { TeamDataTable } from './TeamDataTable';
 import { useArchive } from './use-archive';
 import { useRoster } from './roster-state';
+import { useWeights } from './weights-state';
 
 type Tab = 'data' | 'archive';
 const POSITIONS: CourtPos[] = [1, 2, 3, 4, 5, 6];
@@ -44,6 +45,7 @@ export function draftToData(d: Draft, name: string): MatchupRotationsData | null
 
 export function StatsView() {
   const { t } = useApp();
+  const { k } = useWeights();
   const roster = useRoster();
   const [tab, setTab] = useState<Tab>('data');
   const [records, setRecords] = useState<MatchRecord[]>([]);
@@ -224,7 +226,7 @@ export function StatsView() {
                     <h4>{t('st.verify')}</h4>
                     <p>{t('st.verifyTeam', { name: preview.team.name, ours: team.name })}{nameDiffers ? ` ${t('st.nameDiffers')}` : ''}</p>
                     <p>{t('st.originImport', { src: `${preview.source.app} ${preview.source.version}` })} - {t('st.sample', { rallies: preview.sample.rallies, sets: preview.sample.sets, matches: preview.sample.matches })}</p>
-                    {table(teamStatsFromData(preview))}
+                    {table(teamStatsFromData(preview, k))}
                     <label>{t('st.playedOn')}
                       <input type="date" value={playedOn} onChange={(e) => setPlayedOnEdit(e.target.value)} />
                     </label>

@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { sequenceOf } from '../core/roles';
 import { useEffect, useMemo, useState } from 'react';
-import { combine, CRITERIA, DEFAULT_CRITERIA_WEIGHTS, ranksOf, sortBy, type CombinedRow, type Criterion } from '../core/combined/combine';
+import { combine, CRITERIA, ranksOf, sortBy, type CombinedRow, type Criterion } from '../core/combined/combine';
 import { COACH_ENGINE_VERSION, MIN_DECISIONS, sameStart, type DecisionRecord, type StartKey } from '../core/coach/coach';
 import { setterPositionOfRotation } from '../core/rotation/types';
 import { estimateStarts, hasStats, teamStatsFromData } from '../core/stats/profile';
@@ -15,6 +15,7 @@ import { useApp } from './app-state';
 import { makeId, useCoach } from './coach-state';
 import { useNav } from './nav';
 import { useRoster } from './roster-state';
+import { useWeights } from './weights-state';
 
 const pct = (v: number | null): string => (v === null ? '-' : `${Math.round(v * 100)}%`);
 const key = (r: { ra0: number; aServesFirst: boolean }): string => `${r.ra0}-${r.aServesFirst}`;
@@ -29,13 +30,15 @@ export function CriteriaPanel({ candidates, hasIntents, filter, intents = [] }: 
   const go = useNav();
   const [stats, setStats] = useState<StatsByTeam>({});
   const [criterion, setCriterion] = useState<Criterion>('compromise');
-  const [wT, setWT] = useState(DEFAULT_CRITERIA_WEIGHTS.tactics);
-  const [wS, setWS] = useState(DEFAULT_CRITERIA_WEIGHTS.stats);
+  const weights = useWeights();
+  const { tactics: wT, stats: wS } = weights.criteria;
+  const setWT = (n: number) => weights.change({ ...weights, criteria: { ...weights.criteria, tactics: n } });
+  const setWS = (n: number) => weights.change({ ...weights, criteria: { ...weights.criteria, stats: n } });
   const [chosen, setChosen] = useState<string | null>(null);
   useEffect(() => { let c = false; void loadStats().then((s) => { if (!c) setStats(s); }); return () => { c = true; }; }, []);
 
-  const A = stats[roster.pick.ownTeamId] ? teamStatsFromData(stats[roster.pick.ownTeamId]!.data) : null;
-  const B = stats[roster.pick.oppTeamId] ? teamStatsFromData(stats[roster.pick.oppTeamId]!.data) : null;
+  const A = stats[roster.pick.ownTeamId] ? teamStatsFromData(stats[roster.pick.ownTeamId]!.data, weights.k) : null;
+  const B = stats[roster.pick.oppTeamId] ? teamStatsFromData(stats[roster.pick.oppTeamId]!.data, weights.k) : null;
   const haveStats = hasStats(A) && hasStats(B);
   const statRows = useMemo(
     () => (hasStats(A) && hasStats(B) ? estimateStarts(A, B, filter.oppStart, filter.firstServe === 'both' ? 'both' : filter.firstServe === 'own') : null),
