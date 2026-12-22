@@ -41,4 +41,4 @@ Fatto: un solo caricatore per piu' file (dvw, Tiebreak, referto PDF, zrv) con en
 ## Fase 6 - Distribuzione (in corso)
 Workflow di build e release, PWA con avviso di aggiornamento, updater firmato (chiavi nuove), Android, pagina Informazioni, tutorial. Pubblicazione solo dopo autorizzazione.
 
-Fatto: workflow CI (REUSE, versione, licenze, typecheck, lint, test, build, lavagna standard), build e Release sui tag `v*` per Windows, macOS, Linux e Android, versione web e PWA su matchup.volleyserve.it, updater desktop firmato, pagina Informazioni. Le release arrivano alla 0.5.0 (2026-12-21). Restano: tutorial, build iOS.
+Fatto: workflow CI (REUSE, versione, licenze, typecheck, lint, test, build, lavagna standard), build e Release sui tag `v*` per Windows, macOS, Linux e Android, versione web e PWA su matchup.volleyserve.it, updater desktop firmato, pagina Informazioni. Le release arrivano alla 0.5.0 (2026-12-21). Fatto anche il tutorial (successivo alla 0.5.0). Resta: build iOS.
