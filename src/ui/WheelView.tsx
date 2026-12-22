@@ -31,6 +31,7 @@ import { useDataEdges, wheelEdges } from './use-data-edges';
 import { EDGE_SIGN, rotationReading, type TeamStats } from '../core/stats/profile';
 import { useWheelDrag } from './use-wheel-drag';
 import { useInnerTurn } from './use-inner-turn';
+import { TodayMatchCard } from './TodayMatchCard';
 
 const DEFAULT_START: MatchupStart = { ra0: 0, rb0: 0, aServesFirst: true };
 
@@ -153,6 +154,7 @@ export function WheelView() {
             {' '}<button type="button" onClick={() => setNotice(null)}>{t('advisorDoneClose')}</button>
           </p>
         )}
+        <TodayMatchCard start={settings.wheel} onStart={setStart} data={data} />
         {advisorOpen && <TacticsAdvisor onApply={(next) => { setStart(next); setNotice(next); }} onClose={closeAdvisor} />}
         <div className="controls">
           <label>{names.ownPicked ? t('startOwnNamed', { team: names.own }) : t('startOwn')}

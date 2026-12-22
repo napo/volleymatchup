@@ -35,7 +35,7 @@ export function notifyLocalChange(): void {
  * requests, the coach's profiles, history and active profile, the period of the statistics. The interface settings, the teams
  * open on the court and the state of the synchronisation belong to the device and stay here.
  */
-export const SYNCED_SETTINGS: readonly string[] = ['teamAliases', 'knownSetters', 'tactics', 'coach.profiles', 'coach.history', 'coach.active', 'statsPeriod'];
+export const SYNCED_SETTINGS: readonly string[] = ['teamAliases', 'knownSetters', 'tactics', 'coach.profiles', 'coach.history', 'coach.active', 'statsPeriod', 'today.match'];
 /** Time of the last change of each synced setting (key -> ISO time). */
 export const SETTING_STAMPS = 'sync.settingStamps';
 /** Records deleted on this device, so that the deletion reaches the other devices: [{ kind, id, deletedAt }]. */

@@ -370,3 +370,18 @@ button.danger { border-color: #a40000; color: #a40000; font-weight: 600; }
 .tutorial-dots { display: flex; gap: .3rem; }
 .tutorial-dots span { width: .45rem; height: .45rem; border-radius: 50%; background: var(--line); }
 .tutorial-dots span.is-active { background: var(--ink); }
+
+/* Today's match, on the bench: big targets, nothing to type. */
+.today { margin: .5rem 0; padding: .6rem .75rem; border: 1px solid var(--line); border-radius: .6rem; }
+.today h3 { margin: 0 0 .4rem; font-size: 1rem; }
+.today-sets { margin: 0 0 .5rem; padding-left: 1.2rem; }
+.today-scores { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; margin: .4rem 0; }
+.today-score { display: flex; align-items: center; gap: .35rem; }
+.today-score button { min-width: 2.75rem; min-height: 2.75rem; font-size: 1.2rem; }
+.today-score output { min-width: 2ch; text-align: center; font-size: 1.3rem; font-weight: 700; }
+.today-phases { display: grid; grid-template-columns: repeat(6, 1fr); gap: .3rem; }
+.today-phases button { min-height: 2.75rem; }
+.today-phases button[aria-pressed='true'] { font-weight: 700; outline: 2px solid currentColor; }
+.today-two { display: grid; gap: .75rem; grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); margin: .5rem 0; }
+.today-two h5 { margin: 0 0 .2rem; font-size: .95rem; }
+.today .tag { display: inline-block; margin: 0 0 .3rem; padding: .05rem .4rem; border: 1px dashed var(--line); border-radius: .3rem; font-size: .8rem; }
