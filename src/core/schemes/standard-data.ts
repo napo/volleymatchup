@@ -1,5 +1,6 @@
 // SPDX-FileCopyrightText: 2026 Maurizio Napolitano <maurizio.napolitano@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later
+// SPDX-FileCopyrightText: Andy Edwards (VBRotations, reception positions)
+// SPDX-License-Identifier: AGPL-3.0-or-later AND Apache-2.0
 //
 // Standard reception and defence schemes: where each ROLE stands for each setter position (P1..P6).
 //
@@ -8,6 +9,8 @@
 // same author, AGPL-3.0-or-later. Changes: converted to a compact table by role, the DataVolley zone
 // names are dropped, roles renamed (see Role in ../roles.ts). Coordinates are unchanged: percentages
 // of a half court, x from zone 4 (0, left) to zone 2 (100, right), y from the net (0) to the end line (100).
+// The OpenVolleyScout numbers come from RotazioniVolley (rotazioni.volleyserve.it, same author), whose reception
+// positions derive from VBRotations by Andy Edwards (github.com/monkeysppp/VBRotations, Apache-2.0, LICENSES/Apache-2.0.txt).
 // These are STANDARD schemes: they are not observed data and are never presented as such.
 
 import type { Role } from '../roles';

@@ -10,6 +10,7 @@ import { useApp } from './app-state';
 import { useRoster } from './roster-state';
 import { Switch } from './Switch';
 import type { DataEdges } from './use-data-edges';
+import { UncertaintyNote } from './UncertaintyNote';
 
 interface Props {
   /** The start on the wheel now: the set just played is read from it. */
@@ -156,6 +157,7 @@ export function TodayMatchCard({ start, onStart, data }: Props) {
                     <p data-today-best={setterPositionOfRotation(best.ra0)}>{t('today.best', { rot: pos(best.ra0), pct: pctOf(best.setWin), target })}</p>
                     <ol className="today-ladder">{rows.slice(0, 3).map((r) => <li key={r.ra0}>{pos(r.ra0)} {pctOf(r.setWin)}%</li>)}</ol>
                     {best.reliability === 'low' && <p className="muted">{t('synthLowData', { n: best.minRallies })}</p>}
+                    {A && B && <UncertaintyNote A={A} B={B} first={best.ra0} second={rows[1]?.ra0 ?? null} rb0={rb0} aServesFirst={serve} target={target} />}
                     <button type="button" onClick={() => onStart({ ra0: best.ra0, rb0, aServesFirst: serve })} data-today-apply="best">{t('today.applyBest', { rot: pos(best.ra0) })}</button>
                   </>
                 )}

@@ -79,15 +79,14 @@ describe('lineups and court', () => {
     expect(court().querySelectorAll('[data-highlight="true"]')).toHaveLength(0);
   });
 
-  it('flags a positional fault in reception and keeps the setter ring', async () => {
+  it('keeps the setter ring and shows no positional fault list (removed on request)', async () => {
     render(<App />);
     await go('Moduli di gioco');
-    // Seed by editing: pointer events have no geometry in jsdom, so check the fault display with the standard scheme.
     expect(document.querySelector('[role="alert"]')).toBeNull();
     expect(court().querySelectorAll('[data-setter-ring]').length).toBeGreaterThan(0);
   });
 
-  it('drags a player to make a custom scheme, reports the fault and saves the scheme in the archive', async () => {
+  it('drags a player to make a custom scheme, with no fault warning, and saves the scheme in the archive', async () => {
     // 1 px = 1 mm: the court is 122 x 212 in the vertical orientation.
     const original = Element.prototype.getBoundingClientRect;
     Element.prototype.getBoundingClientRect = () => ({ left: 0, top: 0, width: 122, height: 212, right: 122, bottom: 212, x: 0, y: 0, toJSON: () => ({}) });
@@ -101,8 +100,8 @@ describe('lineups and court', () => {
       fireEvent.pointerDown(token, { pointerId: 1, clientX: 60, clientY: 150 });
       fireEvent.pointerMove(court(), { pointerId: 1, clientX: 100, clientY: 200 });
       fireEvent.pointerUp(court(), { pointerId: 1 });
-      await waitFor(() => expect(screen.getByRole('alert').textContent).toMatch(/più vicino alla rete/));
-      expect(court().querySelector('[data-role="outside1"] circle[stroke-dasharray]')).toBeTruthy();
+      await waitFor(() => expect(screen.getByLabelText('Nome dello schema')).toBeTruthy());
+      expect(screen.queryByRole('alert')).toBeNull();
       fireEvent.change(screen.getByLabelText('Nome dello schema'), { target: { value: 'La mia ricezione' } });
       fireEvent.click(screen.getByRole('button', { name: 'Salva lo schema' }));
       await waitFor(async () => expect((await listSchemes()).map((x) => x.name)).toEqual(['La mia ricezione']));

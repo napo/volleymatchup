@@ -19,6 +19,7 @@ import { sliceKindLabel } from '../render/wheel/roles-label';
 import { useDataEdges, wheelEdges } from './use-data-edges';
 import { useWheelDrag } from './use-wheel-drag';
 import { useInnerTurn } from './use-inner-turn';
+import { UncertaintyNote } from './UncertaintyNote';
 
 const POSITIONS: readonly CourtPos[] = [1, 2, 3, 4, 5, 6];
 
@@ -141,6 +142,7 @@ export function StatsAdvisor({ onApply, onBack }: Props) {
           </ol>
           <p className="muted">{t('synthEstimateNote')}</p>
           {best.reliability === 'low' && <p role="note" className="muted" data-synth-low="true">{t('synthLowData', { n: best.minRallies })}</p>}
+          {A && B && <UncertaintyNote A={A} B={B} first={(view ?? best).ra0} second={(view ?? best).ra0 === best.ra0 ? ranked[1]?.ra0 ?? null : best.ra0} rb0={rb0} aServesFirst={serveFirst} target={25} />}
         </section>
       )}
       </div>

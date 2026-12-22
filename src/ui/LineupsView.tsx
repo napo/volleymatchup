@@ -264,11 +264,6 @@ export function LineupsView() {
             {saved && <p role="status">{t('schemeSaved')}</p>}
           </>
         ) : <p className="muted">{t('schemeOnlyEditable')}</p>}
-        {ownChoice.view === 'reception' && built.faults.length > 0 && (
-          <ul role="alert">
-            {built.faults.map((f, n) => <li key={n}>{t(f.kind === 'frontBack' ? 'faultFrontBack' : 'faultLeftRight', { a: nameA(f.roleA), pa: f.a, b: nameA(f.roleB), pb: f.b })}</li>)}
-          </ul>
-        )}
       </section>
 
       <section className="card">

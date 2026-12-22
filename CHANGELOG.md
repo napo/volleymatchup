@@ -5,6 +5,24 @@ SPDX-License-Identifier: CC-BY-4.0
 
 # Changelog
 
+## Unreleased
+
+### Added
+
+- Full backup in About: save one file, open it with a preview, merge or replace everything.
+- Optional cloud sync with Google Drive, Dropbox or OneDrive (Data > Archive), off by default; privacy page.
+- Notice after an update with what's new, and donation links.
+- The 6-2 playing system (always ATT3); ATT2/ATT3 follow the 4-2 (always ATT2) everywhere.
+- Bilingual slide tutorial with the wheel animated, from FAQ and About.
+- Today's match above the wheel: close a set in a few taps and prepare the next one, with the coach's sensations kept apart from the data and the tie-break to 15.
+- How uncertain the estimate is, on request, in the synthesis and in today's match: a help, not an oracle.
+
+### Changed
+
+- Roles corrected by the coach are never overwritten by a new deduction; roles read from Data Volley and Tiebreak files.
+- The same match from two formats keeps the better reading; deleting a team asks first and keeps its matches.
+- The positional-fault list is no longer shown under the lineups (it had stayed after 0.5.0).
+
 ## 0.5.0 - 2026-12-21
 
 ### Added

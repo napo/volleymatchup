@@ -375,6 +375,13 @@ describe('tactics advisor, statistical analysis', () => {
     expect(document.querySelectorAll('.synth-wheel [data-edge]').length).toBe(12);
     fireEvent.click(document.querySelector('[data-synth-turn="best"]')!);
     expect(document.querySelector('[data-synth-shown]')).toBeNull();
+    // the estimate is a help, not an oracle: how uncertain it is, on request
+    expect(document.querySelector('.uncertainty')!.textContent).toMatch(/non un oracolo/);
+    fireEvent.click(document.querySelector('[data-uncertainty-run]')!);
+    await waitFor(() => expect(document.querySelector('[data-uncertainty="done"]')).toBeTruthy(), { timeout: 15000 });
+    const [lo, hi] = document.querySelector('[data-uncertainty-range]')!.getAttribute('data-uncertainty-range')!.split('-').map(Number);
+    expect(lo!).toBeLessThanOrEqual(hi!);
+    expect(document.querySelector('[data-uncertainty-better]')).toBeTruthy();
     fireEvent.click(document.querySelector('[data-stats-advisor-apply]')!);
     await waitFor(() => expect(document.querySelector('[data-view="tactics-advisor"]')).toBeNull());
     expect(document.querySelector('.wheel-stage')!.textContent).toContain(`R${best}`);

@@ -12,7 +12,7 @@ import type { Lineup, Player, Team } from '../core/team/team';
 import type { CourtPair, CourtToken, Orientation, Side } from '../render/court/scene';
 import { buildCourtScene } from '../render/court/scene';
 import type { Scene } from '../render/scene';
-import { faultsOfLayout, planOfMoment, resolveScheme } from '../core/schemes/schemes';
+import { planOfMoment, resolveScheme } from '../core/schemes/schemes';
 import type { CustomScheme, Moment, SchemeChoice } from '../core/schemes/schemes';
 
 export interface SideModel { team: Team | null; lineup: Lineup | null; setterPosition: CourtPos }
@@ -121,7 +121,6 @@ export interface CourtBuild {
   ownLayout: Layout;
   ownSource: 'standard' | 'custom';
   ownSchemeName: string | null;
-  faults: ReturnType<typeof faultsOfLayout>;
 }
 
 /** The court of one moment: both teams from their scheme, the pairs on the net, the selection. */
@@ -133,7 +132,6 @@ export function buildCourt(input: CourtBuildInput): CourtBuild {
   const rA = resolveScheme({ ...plan.A, custom: input.custom ?? null }, own.setterPosition, sequenceA);
   const ownLayout = input.draft ?? rA.layout;
   const layoutB = opp ? resolveScheme({ ...plan.B, custom: null }, opp.setterPosition, sequenceB).layout : null;
-  const faults = plan.A.view === 'reception' ? faultsOfLayout(ownLayout, own.setterPosition, sequenceA) : [];
   const pairs = opp ? netPairs(own.setterPosition, opp.setterPosition, sequenceA, sequenceB) : [];
   const showPairs = opp !== null && input.pairsOn;
   const pairedA = new Set<string>(showPairs ? pairs.map((p) => p.a.role) : []);
@@ -147,7 +145,7 @@ export function buildCourt(input: CourtBuildInput): CourtBuild {
     orientation: input.orientation,
     a: {
       name: labels.ownName, tag: labels.tag(own.setterPosition), action: labels.action(plan.A),
-      tokens: tokensOf({ ...base, side: 'A', model: own, layout: ownLayout, serverAtLine: plan.serverAtLine && input.aServes, facing: facing.A, paired: pairedA, faultRoles: new Set(faults.flatMap((f) => [f.roleA, f.roleB])) }),
+      tokens: tokensOf({ ...base, side: 'A', model: own, layout: ownLayout, serverAtLine: plan.serverAtLine && input.aServes, facing: facing.A, paired: pairedA, faultRoles: new Set() }),
     },
     b: opp && layoutB ? {
       name: labels.oppName, tag: labels.tag(opp.setterPosition), action: labels.action(plan.B),
@@ -157,7 +155,7 @@ export function buildCourt(input: CourtBuildInput): CourtBuild {
     title: labels.title,
     description: labels.description,
   });
-  return { scene, plan, ownLayout, ownSource: rA.source, ownSchemeName: rA.name, faults };
+  return { scene, plan, ownLayout, ownSource: rA.source, ownSchemeName: rA.name };
 }
 
 /** Text of a pair tag: the jersey number, or the role code when there is no player. */
