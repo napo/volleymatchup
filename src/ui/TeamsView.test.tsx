@@ -18,7 +18,7 @@ describe('teams: where a role comes from', () => {
     await saveTeam(team);
     render(<App />);
     fireEvent.click(await screen.findByRole('button', { name: 'Squadre' }));
-    fireEvent.click(await waitFor(() => document.querySelector(`[data-team-card-open="${team.id}"]`) as HTMLElement));
+    fireEvent.click(await waitFor(() => { const el = document.querySelector<HTMLElement>(`[data-team-card-open="${team.id}"]`); if (!el) throw new Error('team row not shown yet'); return el; }));
     await waitFor(() => expect(document.querySelectorAll('[data-role-source="deduced"]')).toHaveLength(2));
     fireEvent.click(screen.getAllByRole('button', { name: 'Conferma' })[0]!);
     await waitFor(() => expect(document.querySelectorAll('[data-role-source="deduced"]')).toHaveLength(1));
