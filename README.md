@@ -15,8 +15,10 @@ Italiano: MatchUp è un'applicazione autonoma e offline per studiare le rotazion
 
 ## Status
 
-Version 0.3.0. Roadmap phases 1 to 5 are complete (wheel, teams and lineups,
-tactics, statistics, coach preferences); phase 6 (distribution) is in progress.
+Version 0.5.0. Roadmap phases 1 to 5 are complete (wheel, teams and lineups,
+tactics, data, coach preferences); phase 6 (distribution) publishes the web
+version and the native packages on version tags, with the tutorial and the
+iOS build still to come.
 See [docs/roadmap.md](docs/roadmap.md) and [CHANGELOG.md](CHANGELOG.md).
 
 | Available now | Not yet |

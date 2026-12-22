@@ -96,7 +96,7 @@ Web (GitHub Pages, https://matchup.volleyserve.it) con PWA (service worker con
 avviso di nuova versione), Windows/macOS (app universale Intel e Apple
 Silicon)/Linux con updater Tauri firmato, Android con controllo release e
 download APK (non aggiornamento in-app). iOS non e' costruito. Workflow: CI
-(REUSE, versione, licenze, typecheck, test, build, lavagna standard),
+(REUSE, versione, licenze, typecheck, lint, test, build, lavagna standard),
 build-apps (pacchetti e Release sui tag `v*`), deploy-pages. Rilascio solo su
 conferma del maintainer. Dettagli in docs/builds.md.
 
