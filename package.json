@@ -15,7 +15,7 @@
     "build": "tsc --noEmit -p tsconfig.json && vite build",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit -p tsconfig.json",
-    "lint": "biome lint . && node scripts/check-emdash.mjs",
+    "lint": "biome lint . && node scripts/check-emdash.mjs && node scripts/check-battuta.mjs",
     "test": "vitest run",
     "test:watch": "vitest",
     "wheel:pdf": "tsx scripts/build-wheel-assets.ts",

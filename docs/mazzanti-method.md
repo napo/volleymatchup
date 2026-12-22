@@ -26,14 +26,14 @@ Two concentric hexagons, each with twelve slices: for each of the six rotations 
 | Paper board layout used as a starting point (PDF/SVG in `raw_data/`) | The author of MatchUp, based on the board and on OpenVolleyScout |
 | The 12-phase cycle (`phaseSequence`), the pairing of rotations along service changes | OpenVolleyScout matchup module |
 | ATT2 / ATT3 on the wheel and the four structural combinations counted over the 12 phases | MatchUp (the counts follow the logic of the board; the labels are MatchUp's) |
-| Statistics, individual net matchups, constraints, recommendations | OpenVolleyScout, MatchUp (later phases) |
+| Statistics, individual net matchups, constraints, comparison criteria | OpenVolleyScout (engine and phase sequence), MatchUp (Tactics and Data sections) |
 
 ## ATT2 and ATT3
 
-In a standard 5-1, ATT3 means the setter is in the back row (positions 1, 6, 5) and there are three front-row attackers; ATT2 means the setter is in the front row (2, 3, 4) and there are two. They do not count back-row attacks (pipe, opposite from the second line), which remain options in both cases.
+In a standard 5-1, ATT3 means the setter is in the back row (positions 1, 6, 5) and there are three front-row attackers; ATT2 means the setter is in the front row (2, 3, 4) and there are two. They do not count back-row attacks (pipe, opposite from the second line), which remain options in both cases. A team declared 4-2 always counts as ATT2, because its front-row setter always sets.
 
 MatchUp never says that ATT3 against ATT2 is good or bad: it depends on the players involved. The four combinations (ATT2 against ATT2, ATT2 against ATT3, ATT3 against ATT2, ATT3 against ATT3) are only counted over the 12 phases, without a rating. What the coach prefers is written as a request in the tactics (for example "favor ATT3 against ATT2"), and the default is neutral: no request is pre-entered, so the wheel shows the structure and nothing else until the coach asks for something.
 
 ## Reading the wheel
 
-Rotation positions are not net positions. A rotation says where the setter stands at the service; the clash at the net (4 against 2, 3 against 3, 2 against 4) depends on the roles after the exchange. That is part of the next phases.
+Rotation positions are not net positions. A rotation says where the setter stands at the service; the clash at the net (4 against 2, 3 against 3, 2 against 4) depends on the roles after the exchange. MatchUp shows it on the court of each phase, under the wheel and in the Lineups section, from the roles of the lineups (theoretical matchups, not observed actions).

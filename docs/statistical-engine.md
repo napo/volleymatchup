@@ -5,7 +5,7 @@ SPDX-License-Identifier: CC-BY-4.0
 
 # Statistical engine
 
-Status: **implemented in Phase 4** (`src/core/stats`), first part: the engine, rates from rally counts, the estimate of the starts. Also done: weighting of the tactical phases by expected visits, the combined criteria (see tactical-engine.md) and the sampling-uncertainty analysis.
+Status: implemented (`src/core/stats`): the engine, rates from rally counts, the estimate of the starts, the weighting of the tactical phases by expected visits, the combined criteria (see tactical-engine.md) and the sampling-uncertainty function (in the core only: see below).
 
 ## Source
 
@@ -36,7 +36,7 @@ Points per serving turn and the share of BP points are **not** rally win probabi
 
 ## Uncertainty of the estimate
 
-`setWinUncertainty` (`uncertainty.ts`): each rotation's CP and BP rate is drawn from the Beta distribution whose mean is exactly the shrunk rate the engine uses, Beta(avg * k + won, (1 - avg) * k + lost), with the same k = 10 and the same team average. For each draw the engine computes the set win probability of the starts compared (at most two: the cost is high), so the answer is "the 10th and 90th percentile" and, for two starts, "in what share of the simulations is the first better than the second", on the same imagined worlds. The generator is seeded: same data, same answer. Default 150 draws (100 when the opponent start is unknown, then the mean over the six).
+`setWinUncertainty` (`uncertainty.ts`): each rotation's CP and BP rate is drawn from the Beta distribution whose mean is exactly the shrunk rate the engine uses, Beta(avg * k + won, (1 - avg) * k + lost), with the same k = 10 and the same team average. For each draw the engine computes the set win probability of the starts compared (at most two: the cost is high), so the answer is "the 10th and 90th percentile" and, for two starts, "in what share of the simulations is the first better than the second", on the same imagined worlds. The generator is seeded: same data, same answer. Default 150 draws (100 when the opponent start is unknown, then the mean over the six). The function and its tests are in the core; since 0.5.0 the Data section no longer shows it (it was in the estimate screen before).
 
 Not covered: the team averages and the reference side-out rate are taken as fixed; rallies are independent; the model itself is not questioned. It measures sampling uncertainty only.
 
@@ -44,4 +44,4 @@ Not covered: the team averages and the reference side-out rate are taken as fixe
 
 - Counts per rotation only: no player effects. The same counts feed BP and CP, so the model cannot say that a rotation is good because of one attacker.
 - Rallies are taken as independent given the rotations; there is no momentum, no substitution effect, no tie-break target (15) in the screen yet (the engine accepts it).
-- Reliability is a count threshold, not a confidence interval. A proper uncertainty analysis is planned.
+- Reliability is a count threshold, not a confidence interval. The sampling-uncertainty function above is not shown in the app at present.

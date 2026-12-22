@@ -386,7 +386,7 @@ describe('tactics advisor, statistical analysis', () => {
     fireEvent.click(document.querySelector('[data-phase-view="data"]')!);
     expect(document.querySelector('[data-structures]')).toBeNull();
     expect(document.querySelectorAll('[data-phase-reasons] li').length).toBe(2);
-    expect(document.querySelector('[data-phase-reasons]')!.textContent).toMatch(/in ricezione \(cambio palla\)|al servizio \(break\)/);
+    expect(document.querySelector('[data-phase-reasons]')!.textContent).toMatch(/in ricezione \(cambio palla\)|in battuta \(break\)/);
     expect(document.querySelector('[data-phase-edge]')!.textContent).toMatch(/vince il \d+% degli scambi/);
     fireEvent.click(document.querySelector('[data-turn="forward"]')!);
     expect(document.querySelectorAll('[data-phase-reasons] li').length).toBe(2);

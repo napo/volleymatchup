@@ -35,7 +35,7 @@ The inner hexagon is turned 60 degrees at a time. When the two are lined up, eac
 npm run wheel:pdf -- dist-assets [it|en]
 ```
 
-writes `matchup-board-<lang>.pdf`, `matchup-board-<lang>-bw.pdf` and the SVG of both hexagons and of the assembled wheel. The CI builds them on every push; the release workflow (Phase 6) will attach them to the GitHub Release.
+writes `matchup-board-<lang>.pdf`, `matchup-board-<lang>-bw.pdf` and the SVG of both hexagons and of the assembled wheel. The CI builds them on every push; the release workflow (`.github/workflows/build-apps.yml`) builds them again and attaches them to the GitHub Release. In the app the same files are made in the "Build it" section ("Fai da te" in Italian).
 
 ## Limits
 
@@ -45,6 +45,6 @@ writes `matchup-board-<lang>.pdf`, `matchup-board-<lang>-bw.pdf` and the SVG of 
 
 ## Courts of the 12 phases (bench booklet)
 
-Print > "The courts of the 12 phases" makes a PDF of the courts of the phases of the wheel start chosen on the wheel, with the teams and lineups chosen in Teams and Lineups (only the roles when none is chosen). Each phase has its title ("We are serving in P1 - Opponents are receiving in P1") and two courts: serve and reception, attack and defence. They are the courts of the screen (`buildCourt`), placed by `src/render/print/court-sheets.ts` and `court-booklet.ts`; there is no second drawing.
+"Build it" > "The courts of the 12 phases" makes a PDF of the courts of the phases of the wheel start chosen on the wheel, with the teams and lineups chosen in Teams and Lineups (only the roles when none is chosen). Each phase has its title (who serves and who receives, and where the two setters are) and two courts: serve and reception, attack and defence. They are the courts of the screen (`buildCourt`), placed by `src/render/print/court-sheets.ts` and `court-booklet.ts`; there is no second drawing.
 
 Formats: **booklet** (default): 16 A5 pages (cover with the wheel, keys, 12 phases, notes, padded) imposed on 8 A4 landscape sides as a saddle-stitched booklet: print double sided flipping on the short edge, at 100%, fold the sheets together and staple the fold; **A4 portrait** (4 phases a page); **A4 landscape** (2 a page); **booklet in reading order** (A5 pages one after the other). Black and white printing of the courts is not offered yet.

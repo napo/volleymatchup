@@ -5,7 +5,13 @@ SPDX-License-Identifier: CC-BY-4.0
 
 # Analisi dei repository di riferimento e piano di riuso
 
-Stato: proposta, da approvare prima di scrivere codice. Repository letti in sola lettura.
+> **Documento storico.** Descrive il piano di riuso proposto prima della versione 0.1.0 (rilasciata il 2026-12-09) e non viene aggiornato. Per lo stato attuale valgono il codice, `docs/credits.md` e gli altri documenti di `docs/`. Le differenze principali rispetto a oggi:
+>
+> - `fflate` non e' tra le dipendenze (`package.json`): il `.zrv` e la stringa di condivisione usano un lettore ZIP/deflate proprio e le API del browser. Sono state aggiunte `pdfjs-dist` (lettura dei referti PDF) e `sql.js` (database Tiebreak Tech).
+> - Le chiavi di firma dell'updater non sono piu' rimandate: MatchUp ha una propria chiave pubblica in `src-tauri/tauri.conf.json`, diversa da quelle degli altri progetti.
+> - L'importazione non si limita al `.zrv`: legge anche `.dvw`, Tiebreak Tech e referti PDF (vedi `docs/data-exchange.md`).
+
+Stato (al momento della stesura): proposta, da approvare prima di scrivere codice. Repository letti in sola lettura.
 
 | Repository | Commit / versione | Licenza |
 |---|---|---|
