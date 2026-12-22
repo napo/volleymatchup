@@ -6,6 +6,7 @@ import { useApp } from './app-state';
 import { DownloadLinks } from './DownloadLinks';
 import { PaypalButton } from './PaypalButton';
 import { useNav } from './nav';
+import { Tutorial } from './Tutorial';
 
 const QUESTIONS = ['what', 'offline', 'data', 'att', 'letters', 'decide', 'stats', 'zrv', 'refertoClean', 'archive', 'print', 'download', 'ai', 'cost', 'help'] as const;
 
@@ -14,12 +15,15 @@ export function FaqView() {
   const { t } = useApp();
   const go = useNav();
   // The downloads ask GitHub for the latest release: only once their question is opened.
+  const [tutorial, setTutorial] = useState(false);
   const [opened, setOpened] = useState<ReadonlySet<string>>(new Set());
   const link = (href: string, text: string) => <a href={href} target="_blank" rel="noopener noreferrer">{text}</a>;
   return (
     <section className="card" data-view="faq" aria-labelledby="faq-title">
       <h2 id="faq-title">{t('faq.title')}</h2>
       <p className="muted">{t('faq.intro')}</p>
+      <p><button type="button" className="primary" onClick={() => setTutorial(true)} data-open-tutorial="true">{t('tut.open')}</button> <span className="muted">{t('tut.openHint')}</span></p>
+      {tutorial && <Tutorial onClose={() => setTutorial(false)} />}
       {QUESTIONS.map((q) => (
         <details key={q} className="faq-item" data-faq={q} onToggle={(e) => { if ((e.currentTarget as HTMLDetailsElement).open) setOpened((cur) => (cur.has(q) ? cur : new Set(cur).add(q))); }}>
           <summary>{t(`faq.q.${q}`)}</summary>

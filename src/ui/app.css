@@ -353,3 +353,20 @@ button.danger { border-color: #a40000; color: #a40000; font-weight: 600; }
 .reset-all { background: transparent; border: 1px solid currentColor; min-height: 44px; }
 .reset-all-ask { border: 1px solid currentColor; border-radius: .5rem; padding: .5rem .75rem; margin-top: .5rem; }
 .reset-all-ask p { margin: 0 0 .5rem; }
+
+/* Tutorial: the real wheel, a short text, a slow motion that can be paused (and none when the user asked for stillness). */
+.modal:has(.tutorial) { width: min(36rem, 100%); }
+.tutorial h3 { margin: .2rem 0 .5rem; }
+.tutorial-figure { margin: 0; }
+.tutorial-wheel svg { display: block; width: 100%; max-height: 50vh; }
+.tutorial-wheel [data-wheel-part] { transition: opacity .4s; }
+.tutorial-wheel[data-focus='inner'] [data-wheel-part='outer'], .tutorial-wheel[data-focus='outer'] [data-wheel-part='inner'] { opacity: .25; }
+.tutorial-teams { display: flex; flex-wrap: wrap; gap: .3rem .9rem; font-size: .85rem; color: var(--muted); }
+.tutorial-teams .is-lit { color: var(--ink); font-weight: 700; text-decoration: underline; }
+.tutorial-sections { display: flex; flex-wrap: wrap; gap: .5rem; list-style: none; padding: 1.2rem 0; margin: 0; justify-content: center; }
+.tutorial-chip { display: inline-block; padding: .5rem .9rem; border: 2px solid var(--line); border-radius: 999px; font-weight: 700; }
+.tutorial-motion { display: flex; gap: .5rem; flex-wrap: wrap; }
+.tutorial-nav { display: flex; align-items: center; justify-content: space-between; gap: .5rem; margin-top: .75rem; }
+.tutorial-dots { display: flex; gap: .3rem; }
+.tutorial-dots span { width: .45rem; height: .45rem; border-radius: 50%; background: var(--line); }
+.tutorial-dots span.is-active { background: var(--ink); }
