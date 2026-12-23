@@ -5,6 +5,12 @@ SPDX-License-Identifier: CC-BY-4.0
 
 # Changelog
 
+## 0.7.2 - 2026-12-23
+
+### Fixed
+
+- The macOS app is back: its build of 0.7.1 stopped on a test that did not wait for the card of a team. No change in the app itself.
+
 ## 0.7.1 - 2026-12-23
 
 ### Changed
