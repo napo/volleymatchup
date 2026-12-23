@@ -33,7 +33,7 @@ export function TacticsView() {
   const { t, settings, update } = useApp();
   const roster = useRoster();
   const goTo = useNav();
-  const { state, loaded, ui, setUi } = useTactics();
+  const { state, loaded, ui, setUi, settleTab } = useTactics();
   const env = useTacticsEnv();
   const { oppStart, firstServe } = ui;
   const [sort, setSort] = useState<{ key: SortKey; desc: boolean }>({ key: 'score', desc: true });
@@ -46,7 +46,7 @@ export function TacticsView() {
 
   // First visit of this run of the app: the requests when there are none, the starts when some were already written. After that the tab is the coach's.
   const hasRequests = state.intents.length > 0;
-  useEffect(() => { if (loaded && ui.tab === null) setUi({ tab: hasRequests ? 'starts' : 'requests' }); }, [loaded, ui.tab, hasRequests, setUi]);
+  useEffect(() => { if (loaded && ui.tab === null) settleTab(hasRequests ? 'starts' : 'requests'); }, [loaded, ui.tab, hasRequests, settleTab]);
   useEffect(() => {
     if (tab !== 'detail' || !opening.current) return;
     opening.current = false;
@@ -254,10 +254,10 @@ export function TacticsView() {
 function RequestsTab() {
   const { t, settings } = useApp();
   const goTo = useNav();
-  const { state, change, ui, setUi } = useTactics();
+  const { state, change, settleTab } = useTactics();
   const [formOpen, setFormOpen] = useState(false);
   // Working here settles the tab: the first choice of the section (made when the saved requests are read) never moves the coach away.
-  const onFormChange = (open: boolean): void => { if (ui.tab === null) setUi({ tab: 'requests' }); setFormOpen(open); };
+  const onFormChange = (open: boolean): void => { settleTab('requests'); setFormOpen(open); };
 
   return (<>
     <section className="card" data-view="tactics-requests">

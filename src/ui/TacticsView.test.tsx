@@ -65,7 +65,7 @@ describe('tactics section', () => {
     expect(q('.tactics-view select')).toBeNull();
     // the starts are one tap away, with nothing invented
     tab('Partenze');
-    expect(rows()).toHaveLength(12);
+    await waitFor(() => expect(rows()).toHaveLength(12));
     expect(rows()[0]!.textContent).toContain('n.d.');
     expect(q('[data-compat="none"]').textContent).toMatch(/Aggiungi almeno una richiesta/);
     fireEvent.click(q('[data-tactics-teams-change]'));

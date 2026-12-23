@@ -37,6 +37,8 @@ interface TacticsShared {
   loaded: boolean;
   ui: TacticsUi;
   setUi: (patch: Partial<TacticsUi>) => void;
+  /** Opens a tab only when none was opened yet: a choice made by the coach in the meantime is never overridden. */
+  settleTab: (tab: TacticsTab) => void;
 }
 
 const Context = createContext<TacticsShared | null>(null);
@@ -53,7 +55,8 @@ export function TacticsProvider({ children }: { children: ReactNode }) {
   const change = useCallback((next: TacticsState) => { touched.current = true; setState(next); void saveTactics(next); }, []);
   const [ui, setUiState] = useState<TacticsUi>(emptyTacticsUi);
   const setUi = useCallback((patch: Partial<TacticsUi>) => setUiState((cur) => ({ ...cur, ...patch })), []);
-  const value = useMemo(() => ({ state, change, loaded, ui, setUi }), [state, change, loaded, ui, setUi]);
+  const settleTab = useCallback((tab: TacticsTab) => setUiState((cur) => (cur.tab === null ? { ...cur, tab } : cur)), []);
+  const value = useMemo(() => ({ state, change, loaded, ui, setUi, settleTab }), [state, change, loaded, ui, setUi, settleTab]);
   return <Context.Provider value={value}>{children}</Context.Provider>;
 }
 
