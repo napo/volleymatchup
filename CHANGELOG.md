@@ -19,6 +19,7 @@ SPDX-License-Identifier: CC-BY-4.0
 - Criteria: no start is selected until you tap one; the form that saves the choice in the history says so. In the history the first start by the criterion is no longer called "recommended".
 - "Choose the start": only the button "Close and use this start" moves the wheel; "Close", Escape and a tap outside leave it where it was, on the last step too.
 - One row of tabs, above the cards and of one size, in Information, Data, History, Tactics and beside the wheel.
+- "Choose the start": no start is selected until the coach picks one; with a tie every tied start has its own block and can be picked, and so can each start of the list below.
 - Tutorial: a slide on the court of the phase next to the wheel, and on the schemes that can be customised in Lineups.
 - First steps: with no team, Teams offers the example teams and the wheel points to Teams and to the tutorial; a team made by hand takes the first free place (mine, then opponent).
 - Deleting a match, a lineup, a scheme or a recorded choice asks for confirmation; manual data confirm the save and refresh the table.
