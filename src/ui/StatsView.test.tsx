@@ -253,8 +253,8 @@ describe('archive of matches', () => {
     expect((row.querySelector('[data-team-own]') as HTMLInputElement).checked).toBe(true);
     expect((row.querySelector('[data-team-opp]') as HTMLInputElement).checked).toBe(false);
     fireEvent.click(row.querySelector('[data-team-card-open]')!);
-    expect(document.querySelector('[data-team-editor]')).toBeTruthy();
-    expect(document.querySelector('[data-team-card]')).toBeTruthy();
+    await waitFor(() => expect(document.querySelector('[data-team-editor]')).toBeTruthy());
+    await waitFor(() => expect(document.querySelector('[data-team-card]')).toBeTruthy());
     // a new team takes the place of the table, and needs only its name
     fireEvent.click(screen.getByRole('button', { name: 'Nuova squadra' }));
     expect(document.querySelector('[data-team-row]')).toBeNull();
