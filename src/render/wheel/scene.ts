@@ -39,6 +39,12 @@ export interface HexagonOptions {
   lineLabel?: (slice: SliceSpec, team: 'A' | 'B') => string;
   /** Room for that text, in scene units: a longer text is drawn smaller. */
   lineWidth?: number;
+  /**
+   * Scene units the labels of the four slices on the two lower slanted edges (middle at 105, 135, 225 and 255 degrees) are moved
+   * towards the centre. The block of labels is widest at its bottom line, and there the edge of the hexagon closes in: centred
+   * like the others, that line would cross it. Only for a hexagon that is not turned (flat top).
+   */
+  lowerPull?: number;
   /** Letter shown for serving and receiving slices (default: the neutral S and R). The code of the slice in the data stays S/R. */
   kindLabel?: (kind: SliceKind) => string;
   /** Front-row roles of a rotation, written under the structure (optional: the mini wheel has none). */
@@ -76,7 +82,9 @@ export function hexagonNode(options: HexagonOptions): Node {
     const points = [[cx, cy] as [number, number], sliceCorner(a0, radius, cx, cy, turn), sliceCorner(a1, radius, cx, cy, turn)];
     const mid = a0 + 15 + turn;
     // The two labels are one block on the same vertical, centred on the middle of the slice.
-    const [px, py] = polar(cx, cy, radius * (((options.codeAt ?? 0.78) + (options.structureAt ?? 0.64)) / 2), mid);
+    const midRad = (mid * Math.PI) / 180;
+    const pull = Math.cos(midRad) < 0 && Math.abs(Math.sin(midRad)) > 0.5 ? options.lowerPull ?? 0 : 0;
+    const [px, py] = polar(cx, cy, radius * (((options.codeAt ?? 0.78) + (options.structureAt ?? 0.64)) / 2) - pull, mid);
     const withRoles = Boolean(options.rolesLabel) && (options.rolesSize ?? 0) > 0;
     const rolesSize = options.rolesSize ?? 0;
     const block = options.codeSize + 1 + options.structureSize + (withRoles ? 0.8 + rolesSize : 0);
@@ -168,7 +176,7 @@ export function buildWheelScene(options: WheelSceneOptions): Scene {
   const plain = Boolean(options.edges);
   const common = { palette, plain, structureLabel: options.structureLabel, ...(options.lineLabel ? { lineLabel: options.lineLabel } : {}), ...(options.kindLabel ? { kindLabel: options.kindLabel } : {}), ...(options.rolesLabel ? { rolesLabel: options.rolesLabel } : {}), cx, cy };
   const outer = hexagonNode({
-    ...common, ...(options.systemB ? { system: options.systemB } : {}), name: 'Outer', team: 'B', lineWidth: 25, radius: OUTER_RADIUS, codeSize: codeOnly ? (compact ? 11 : 9) : compact ? 8 : 7, structureSize: codeOnly ? 0 : options.lineLabel ? (compact ? 4.6 : 3.8) : compact ? 4.2 : 3.4, rolesSize: compact ? 0 : 2.8, codeAt: codeOnly ? 0.78 : 0.86, structureAt: codeOnly ? 0.78 : 0.74,
+    ...common, ...(options.systemB ? { system: options.systemB } : {}), name: 'Outer', team: 'B', lineWidth: 25, lowerPull: codeOnly ? 0 : compact ? 4 : 2, radius: OUTER_RADIUS, codeSize: codeOnly ? (compact ? 11 : 9) : compact ? 8 : 7, structureSize: codeOnly ? 0 : options.lineLabel ? (compact ? 4.6 : 3.8) : compact ? 4.2 : 3.4, rolesSize: compact ? 0 : 2.8, codeAt: codeOnly ? 0.78 : 0.86, structureAt: codeOnly ? 0.78 : 0.74,
     selectedSlice: selected, startSlice: alignment.startSlot,
   });
   const innerSlice = (slot: number | null): number | null => (slot === null ? null : mod12(slot - alignment.offset));

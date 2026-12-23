@@ -257,14 +257,14 @@ export function StatsView() {
                 <h4>{t('st.manualTitle')}</h4>
                 <p className="muted">{t('st.manualHelp')}</p>
                 <div className="table-wrap">
-                  <table className="starts">
+                  <table className="starts stacked manual-counts" data-table="manual-counts">
                     <thead><tr><th scope="col">{t('st.rotation')}</th>{FIELDS.map((f) => <th key={f} scope="col">{t(`st.f.${f}`)}</th>)}</tr></thead>
                     <tbody>
                       {POSITIONS.map((p) => (
                         <tr key={p}>
                           <th scope="row">{t('rotation', { n: p })}</th>
                           {FIELDS.map((f) => (
-                            <td key={f}><input inputMode="numeric" size={4} aria-label={`${t('rotation', { n: p })} ${t(`st.f.${f}`)}`} value={draft[p][f]} onChange={(e) => { setManualSaved(null); setDraft({ ...draft, [p]: { ...draft[p], [f]: e.target.value } }); }} /></td>
+                            <td key={f} data-label={t(`st.f.${f}`)}><input inputMode="numeric" size={4} aria-label={`${t('rotation', { n: p })} ${t(`st.f.${f}`)}`} value={draft[p][f]} onChange={(e) => { setManualSaved(null); setDraft({ ...draft, [p]: { ...draft[p], [f]: e.target.value } }); }} /></td>
                           ))}
                         </tr>
                       ))}

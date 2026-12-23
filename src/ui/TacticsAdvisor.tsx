@@ -1,6 +1,6 @@
 // SPDX-FileCopyrightText: 2026 Maurizio Napolitano <maurizio.napolitano@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { MatchupStart } from '../core/clash/phases';
 import { rotationIndexFromSetterPosition, setterPositionOfRotation } from '../core/rotation/types';
 import type { CourtPos, RotationIndex } from '../core/rotation/types';
@@ -37,7 +37,8 @@ interface Props {
 /**
  * The window "Choose your tactics": which rotation the opponent is expected to start with, the requests of the coach, and the
  * starts with the highest index on them, with the reasons. Only the button of the last step, where the starts are in sight, moves
- * the wheel to the chosen one (the first by index, unless the coach picks another): closing before that changes nothing.
+ * the wheel to the chosen one (the first by index, unless the coach picks another): closing the window in any other way, at any
+ * step, changes nothing.
  */
 export function TacticsAdvisor({ onApply, onClose }: Props) {
   const { t, settings } = useApp();
@@ -69,14 +70,11 @@ export function TacticsAdvisor({ onApply, onClose }: Props) {
 
   const vs = (c: Candidate): string => t('advisorVs', { a: setterPositionOfRotation(c.ra0), b: typeof opp === 'number' ? t('rotation', { n: opp }) : t('advisorAnyOpp') });
 
-  // The window closes through one function that does not change, so the focus stays where the coach is typing.
-  const latest = useRef({ chosen, opp, settingsRb0: settings.wheel.rb0, step });
-  latest.current = { chosen, opp, settingsRb0: settings.wheel.rb0, step };
-  const finish = useCallback(() => {
-    const { chosen: c, opp: o, settingsRb0, step: at } = latest.current;
-    if (c && at === 'result') onApply({ ra0: c.ra0, rb0: typeof o === 'number' ? (rotationIndexFromSetterPosition(o) as RotationIndex) : settingsRb0, aServesFirst: c.aServesFirst });
+  // Only the button of the result step moves the wheel: "Chiudi" in the head of the window, Escape and a tap outside close and change nothing.
+  const finish = (): void => {
+    if (chosen && step === 'result') onApply({ ra0: chosen.ra0, rb0: typeof opp === 'number' ? (rotationIndexFromSetterPosition(opp) as RotationIndex) : settings.wheel.rb0, aServesFirst: chosen.aServesFirst });
     onClose();
-  }, [onApply, onClose]);
+  };
 
   const card = (c: Candidate | null, heading: string) => {
     if (!c || !advice) return null;
@@ -121,7 +119,7 @@ export function TacticsAdvisor({ onApply, onClose }: Props) {
   }
 
   return (
-    <Modal title={t('advisorTitle')} onClose={finish}>
+    <Modal title={t('advisorTitle')} onClose={onClose}>
       <div className="advisor" data-view="tactics-advisor">
         <p className="muted" data-advisor-step={step}>{t('advisorStep', { n: stepNo + 1, total: STEPS.length })}</p>
         <h3 id="advisor-step-heading" ref={headingRef} tabIndex={-1}>{t(step === 'opp' ? 'advisorOppTitle' : step === 'cases' ? 'advisorRequests' : 'advisorResult')}</h3>

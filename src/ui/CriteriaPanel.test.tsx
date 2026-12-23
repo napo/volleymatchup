@@ -58,7 +58,15 @@ describe('criteria tab', () => {
     expect(rows()[0]!.textContent).toMatch(/\d/);
     for (const name of ['Secondo i dati (servono i dati)', 'Miglior compromesso (servono i dati)', 'Più robusta (caso peggiore) (servono i dati)']) expect((screen.getByRole('button', { name }) as HTMLButtonElement).disabled).toBe(true);
     expect(screen.queryByLabelText('Peso dei dati')).toBeNull();
-    // the choice can be saved to the history with the demo teams and no data
+    // no start is selected until the coach taps one: the save block is there and says to choose a start
+    expect(document.querySelector('tr.is-selected')).toBeNull();
+    expect(document.querySelectorAll('table[data-table="criteria"] button[aria-pressed="true"]')).toHaveLength(0);
+    expect(document.querySelector('[data-action="save-decision"]')).toBeNull();
+    expect(document.querySelector('[data-view="coach-save"] [data-save-pick]')!.textContent).toMatch(/Nessuna partenza scelta/);
+    // the choice can be saved to the history with the demo teams and no data, once a start is tapped (not the first of the order)
+    fireEvent.click(within(rows()[2] as HTMLElement).getByRole('button'));
+    expect(rows()[2]!.classList.contains('is-selected')).toBe(true);
+    expect(document.querySelector('[data-save-pick]')).toBeNull();
     expect(document.querySelector('[data-action="save-decision"]')).toBeTruthy();
   });
 
@@ -91,7 +99,8 @@ describe('criteria tab', () => {
     fireEvent.change(screen.getByLabelText('Peso dei dati'), { target: { value: '1' } });
     fireEvent.change(screen.getByLabelText('Peso delle richieste'), { target: { value: '0' } });
     expect(rows()[0]!.getAttribute('data-start')).toBe(byData);
-    // explanation of the selected start
+    // explanation of the start that was tapped
+    fireEvent.click(within(rows()[0] as HTMLElement).getByRole('button'));
     const detail = document.querySelector('[data-view="criteria-detail"]') as HTMLElement;
     expect(detail.textContent).toMatch(/La scelta finale resta tua/);
     expect(detail.textContent).toMatch(/Secondo i dati: 1ª su 12/);

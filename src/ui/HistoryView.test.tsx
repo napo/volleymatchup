@@ -74,7 +74,7 @@ describe('history and profile', () => {
     render(<App />);
     await go('Storico');
     const item = await waitFor(() => { const e = document.querySelector('[data-decision="r1"]'); if (!e) throw Error('no'); return e as HTMLElement; });
-    expect(within(item).getByText('Consigliata')).toBeTruthy();
+    expect(within(item).getByText('Prima secondo il criterio')).toBeTruthy();
     expect(within(item).getByText('Scelta')).toBeTruthy();
     fireEvent.change(within(item).getByLabelText('Effettivamente usata'), { target: { value: '3-false' } });
     await waitFor(async () => expect((await loadCoach()).history.find((d) => d.id === 'r1')!.used).toEqual({ ra0: 3, aServesFirst: false }));
@@ -135,7 +135,7 @@ describe('history and profile', () => {
     render(<App />);
     await go('Storico');
     await waitFor(() => expect(document.querySelectorAll('[data-decision]').length).toBe(4));
-    fireEvent.change(screen.getByLabelText(/Correzione: La partenza scelta è la migliore secondo le mie richieste/), { target: { value: '0.25' } });
+    fireEvent.change(screen.getByLabelText(/Correzione: La partenza scelta è la prima secondo le mie richieste/), { target: { value: '0.25' } });
     await waitFor(async () => expect((await loadCoach()).profiles[0]!.overrides).toEqual({ followsTactics: 0.25 }));
     expect(share('followsTactics')).toBe('100%'); // the count is unchanged
   });
@@ -195,6 +195,9 @@ describe('recording a choice and the personal criterion', () => {
 
   it('saves the proposals, the recommended and the chosen start, the reason and the engine version', async () => {
     await withDemoAndRequest();
+    // nothing can be saved before a start is tapped
+    expect(screen.queryByRole('button', { name: 'Salva nello storico' })).toBeNull();
+    fireEvent.click(document.querySelector('table[data-table="criteria"] tbody tr th button')!);
     fireEvent.change(screen.getByLabelText('Motivo della scelta (facoltativo)'), { target: { value: 'per il muro' } });
     fireEvent.click(screen.getByRole('button', { name: 'Salva nello storico' }));
     expect(await screen.findByText(/Scelta registrata nello storico di/)).toBeTruthy();
@@ -221,6 +224,7 @@ describe('recording a choice and the personal criterion', () => {
     tab('Criteri');
     fireEvent.click(screen.getByRole('button', { name: 'Personale' }));
     await waitFor(() => expect(document.querySelector('table[data-table="criteria"]')).toBeTruthy());
+    fireEvent.click(document.querySelector('table[data-table="criteria"] tbody tr th button')!);
     expect(screen.getByText(/Ordine personale: le tue richieste pesano il 100%/)).toBeTruthy();
     expect(screen.getByText(/dichiarato da te/)).toBeTruthy();
   });

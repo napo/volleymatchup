@@ -14,20 +14,21 @@ import { WeightsPanel } from './WeightsPanel';
 const TABS = INFO_TABS;
 type Tab = InfoTab;
 
-/** Information in short tabs, so that no tab needs scrolling on a phone. The downloads ask GitHub only when their tab is opened. */
+/** Information in short tabs, above the card as in the other sections, so that no tab needs scrolling on a phone. The downloads ask GitHub only when their tab is opened. */
 export function InfoView() {
   const { t } = useApp();
   const [tab, setTab] = useState<Tab>(takeInfoTab);
   const [tutorial, setTutorial] = useState(false);
   const link = (href: string, text: string) => <a href={href} target="_blank" rel="noopener noreferrer">{text}</a>;
   return (
-    <section className="card info-view" aria-labelledby="info-title" data-view="info">
-      <h2 id="info-title">{t('infoTitle')}</h2>
+    <div className="info-view" data-view="info">
       <div role="tablist" aria-label={t('info.tabs')} className="subtabs">
         {TABS.map((k) => (
           <button key={k} type="button" role="tab" id={`info-${k}`} aria-selected={tab === k} aria-pressed={tab === k} aria-controls={`info-${k}-panel`} data-tab={k} onClick={() => { setTab(k); rememberInfoTab(k); }}>{t(`info.tab.${k}`)}</button>
         ))}
       </div>
+      <section className="card" aria-labelledby="info-title">
+      <h2 id="info-title">{t('infoTitle')}</h2>
       <div role="tabpanel" id={`info-${tab}-panel`} aria-labelledby={`info-${tab}`} className="info-panel">
         {tab === 'about' && (
           <>
@@ -65,7 +66,8 @@ export function InfoView() {
           </>
         )}
       </div>
+      </section>
       {tutorial && <Tutorial onClose={() => setTutorial(false)} />}
-    </section>
+    </div>
   );
 }

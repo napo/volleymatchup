@@ -5,11 +5,11 @@ SPDX-License-Identifier: CC-BY-4.0
 
 # Coach history and learned preferences
 
-Status: implemented (Phase 5). Code in `src/core/coach/` (pure), `src/storage/coach.ts`, `src/ui/coach-state.tsx`, `src/ui/HistoryView.tsx` (section "History") and the "Record this choice" form in the Criteria tab of Tactics.
+Status: implemented (Phase 5). Code in `src/core/coach/` (pure), `src/storage/coach.ts`, `src/ui/coach-state.tsx`, `src/ui/HistoryView.tsx` (section "History") and the "Save this choice in the history" form in the Criteria tab of Tactics (shown for the start the coach taps in the table: none is selected before).
 
 ## What is kept
 
-For each recorded choice, in the active coach profile: date, teams and lineups, the requests as written at that moment (and how many), whether statistical data existed for each team, the criterion and weights on screen, every proposal (tactical index, set win estimate, whether it meets every must), the **recommended** start (the first of the criterion in use), the **chosen** start, up to three alternatives left aside, the coach's reason, the start **actually used** (entered later, it can differ from the chosen one), the result (a free note) and the versions of the engine (`coach/1` and the statistical engine). The recommended, the chosen and the used start are three separate fields.
+For each recorded choice, in the active coach profile: date, teams and lineups, the requests as written at that moment (and how many), whether statistical data existed for each team, the criterion and weights on screen, every proposal (tactical index, set win estimate, whether it meets every must), the start that was **first by the criterion in use** (field `recommended` of the record; on the screen "First by the criterion", never "the best"), the **chosen** start, up to three alternatives left aside, the coach's reason, the start **actually used** (entered later, it can differ from the chosen one), the result (a free note) and the versions of the engine (`coach/1` and the statistical engine). The recommended, the chosen and the used start are three separate fields.
 
 Several local profiles exist; each has its own history and preferences. Nothing leaves the device (IndexedDB, settings store, keys `coach.profiles`, `coach.history`, `coach.active`).
 
@@ -21,7 +21,7 @@ Only frequencies, over the choices of the active profile recorded after the last
 |---|---|
 | The chosen start is the best for my requests | the tactical index of the chosen start is the highest among the starts that meet every must (choices where the index did not tell the starts apart, or was missing, are not counted) |
 | The chosen start is the best according to the data | same, on the estimated set win probability |
-| The chosen start is the recommended one | a recommendation was recorded |
+| The chosen start is the first by the criterion in use | the first start by the criterion was recorded |
 | I choose to have us serve first | the proposals included both serving options |
 
 A habit is reported with its share, the number of cases and a reliability: no case, few cases (fewer than 3, `MIN_DECISIONS`), enough. Under 3 cases it is shown but it is never used for the personal order.

@@ -5,9 +5,22 @@ SPDX-License-Identifier: CC-BY-4.0
 
 # Tactical engine
 
-The requests are written and read on the **main page** too: next to the wheel, the "Tactics" tab lists them with how many of the 12 phases of the start in the wheel show each one and which ones (a strip of 12), and the form to add or change them opens right there, below the list (no window), so the wheel and the court change as the coach chooses. The wheel marks each phase with ✓ (a favoured situation is present) or ! (one to avoid is present) and the court of the phase lists the requests that happen in it. The numbers are `measureIntent` read on the phases of the wheel (`readRequests`, `phaseSituations`): no second formula. Section **Tactics** ("Quale tattica vuoi adottare?"). It compares the 72 theoretical starts with what the coach asks for. It uses **geometry only**: the 12 phases, the lineups and the net matchups. By itself it uses no statistics (the data enter only through the phase weighting and the combined criteria below) and it never decides: the final choice is the coach's.
+Section **Tactics**. It compares the 72 theoretical starts with what the coach asks for. It uses **geometry only**: the 12 phases, the lineups and the net matchups. By itself it uses no statistics (the data enter only through the phase weighting and the combined criteria below) and it never decides: the final choice is the coach's, and no start is selected until the coach taps one.
 
-Code: `src/core/tactics/` (pure TypeScript), `src/storage/tactics.ts`, `src/ui/TacticsView.tsx`.
+Code: `src/core/tactics/` (pure TypeScript), `src/storage/tactics.ts`, `src/ui/TacticsView.tsx`, `src/ui/RequestsFlow.tsx`, `src/ui/RequestsEditor.tsx`, `src/ui/TacticsPanel.tsx`, `src/ui/TacticsAdvisor.tsx`.
+
+## Where it is on the screen
+
+The section **Tactics** has a short strip at the top (the two teams with a link to change them, and one line on the data when both teams have some) and four tabs that are always in view:
+
+1. **Requests**: the list of the requests, each read on the start that is in the wheel (in how many of the 12 phases it happens, and which ones). "New request" asks the kind first (athlete against athlete, athlete serving against an opposing rotation, receiving rotation against the serve of an opposing athlete, the ATT2/ATT3 structure, the start), then the form goes in steps ("Step n of m": who or what, how many times for a matchup, the details) with a way back. "Change" opens the same form filled with the request. Folded at the bottom: the free notes, the way to the weights (Information > Weights) and "start again".
+2. **Starts**: what is known of the opponent (start unknown or known, who serves first, with one button to take what is in the wheel), the warnings only when there are some, and the table of the 12 starts (cards on a phone). Tapping a start opens it in the Detail tab.
+3. **Detail**: the start that was tapped, with its explanation and the one button of the section that moves the wheel ("Use this start on the wheel"). Until a start is tapped the tab says so.
+4. **Criteria**: see "Combined criteria" below.
+
+The requests are written and read on the **main page** too: next to the wheel (below it on a phone), the side tab "Requests" lists them in the same way, and "New request" and "Change" go through the same steps as in the section (one component, `RequestsFlow`), right there, with no window, so the wheel and the court change as the coach chooses. Tapping a phase in the strip of a request selects that phase on the wheel. Below the list are the counts of the four structural combinations. The wheel marks each phase with ✓ (a favoured situation is present) or ! (one to avoid is present) and the court of the phase lists the requests that happen in it. The numbers are `measureIntent` read on the phases of the wheel (`readRequests`, `phaseSituations`): no second formula.
+
+The button "Choose the start" on the wheel opens a window that asks first how to choose: from the data (rotation performance, see [statistical-engine.md](statistical-engine.md)) or from the requests. The second way goes in three steps: how the opponent starts (rotation or "I do not know", and serving or receiving), the requests (the same kinds and the same stepped form), the starts proposed. The last step shows the start with the highest index (one card for our serve and one for our receive when both are possible), says when other starts have the same index, explains the one in view and lists the next ones. Only its button "Close and use this start" moves the wheel: closing the window in any other way, at any step, changes nothing.
 
 ## Requests (intents)
 
@@ -51,7 +64,7 @@ Over all the starts allowed by the filters the engine reports: requests no start
 
 ## Explanation
 
-For the chosen start: the players in the six positions, how many requests it meets, for which it is the best, where another start does better (and by how many points), which requests are neutral or not measurable, which must it misses, whether it is non-dominated, and the phases where each situation happens. The coach's learned preferences are not part of this explanation: they make the separate "Personal" criterion (see [coach-preferences.md](coach-preferences.md)).
+For the start opened in the Detail tab: the players in the six positions, how many requests it meets, for which it is the best, where another start does better (and by how many points), which requests are neutral or not measurable, which must it misses, whether it is non-dominated, and the phases where each situation happens. The coach's learned preferences are not part of this explanation: they make the separate "Personal" criterion (see [coach-preferences.md](coach-preferences.md)).
 
 ## Free notes
 
@@ -63,7 +76,7 @@ Notes are stored and shown, never interpreted. If an automatic reading of senten
 
 ## Combined criteria
 
-`src/core/combined/combine.ts`, shown in the Tactics screen, tab "Criteria". The tactical index (from the coach's requests) and the estimated set win probability (from the data, see [statistical-engine.md](statistical-engine.md)) are kept in **separate columns**; the criteria the coach can sort by are:
+`src/core/combined/combine.ts`, shown in the Tactics section, tab "Criteria" (`src/ui/CriteriaPanel.tsx`). The tactical index (from the coach's requests) and the estimated set win probability (from the data, see [statistical-engine.md](statistical-engine.md)) are kept in **separate columns**; the criteria the coach can sort by are:
 
 1. by my requests (the tactical index);
 2. by the data (the set win estimate);
@@ -78,5 +91,6 @@ Rules:
 - A start that misses a mandatory request stays at the bottom for every criterion, even if its numbers are the best.
 - Missing axis, missing criterion: with no data for both teams the data and the criteria that use them are "not available"; with no measurable request the same for the tactical ones. Nothing is filled in.
 - Non-dominated: no other start (among those that meet every must) is at least as good on both raw axes and better on one. Only when both axes exist.
+- No start is selected when the tab opens: the explanation and the form to save the choice in the history appear for the start the coach taps in the table; until then the form says to choose one.
 - The explanation of a start gives its rank for each criterion, the criteria it is best for, where another start does better, a warning when the sample is thin, and that the final choice is the coach's.
 - The criterion based on the coach's past choices is the "Personal" one above: it never replaces the choice of the coach.

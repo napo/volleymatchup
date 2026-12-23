@@ -90,18 +90,18 @@ describe('tactics section', () => {
     expect([...document.querySelectorAll('[data-request-kind]')].map((e) => e.textContent)).toEqual(['Atleta contro atleta', 'Atleta in battuta su rotazione avversaria', 'Rotazione di ricezione su battuta atleta avversario', 'La struttura ATT2 / ATT3', 'La partenza']);
     expect(q('form')).toBeNull();
     fireEvent.click(q('[data-request-kind="structure"]'));
-    expect(q('[data-block-step]').textContent).toBe('Blocco 1 di 2');
+    expect(q('[data-block-step]').textContent).toBe('Passo 1 di 2');
     // nothing chosen: it says what is missing and does not go on
     next();
     expect(q('[data-intent-missing="structure"]').textContent).toMatch(/Scegli almeno una struttura/);
-    expect(q('[data-block-step]').textContent).toBe('Blocco 1 di 2');
+    expect(q('[data-block-step]').textContent).toBe('Passo 1 di 2');
     // back to the kinds, then again
     fireEvent.click(q('[data-block-cancel]'));
     expect(document.querySelectorAll('[data-request-kind]')).toHaveLength(5);
     fireEvent.click(q('[data-request-kind="structure"]'));
     fireEvent.change(screen.getByLabelText('La mia struttura'), { target: { value: 'ATT3' } });
     next();
-    expect(q('[data-block-step]').textContent).toBe('Blocco 2 di 2');
+    expect(q('[data-block-step]').textContent).toBe('Passo 2 di 2');
     fireEvent.click(q('[data-block-back]'));
     expect((screen.getByLabelText('La mia struttura') as HTMLSelectElement).value).toBe('ATT3');
     next();

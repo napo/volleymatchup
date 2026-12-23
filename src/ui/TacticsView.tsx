@@ -8,12 +8,9 @@ import type { CourtPos, RotationIndex } from '../core/rotation/types';
 import { analyzeMatchups } from '../core/tactics/conflicts';
 import { buildCandidates, checkCompatibility, explainCandidate } from '../core/tactics/evaluate';
 import type { Candidate, Explanation, Filter } from '../core/tactics/evaluate';
-import type { Intent } from '../core/tactics/types';
 import { hasMatchupWarnings, MatchupConflicts } from './MatchupConflicts';
 import { useStatsWeighting } from './use-stats-weighting';
-import { RequestsEditor } from './RequestsEditor';
-import { CASE_FORM, CASE_KEYS, CASE_LABEL, caseOf } from './request-cases';
-import type { CaseKey } from './request-cases';
+import { RequestsFlow } from './RequestsFlow';
 import { TACTICS_TABS, useTactics, useTacticsEnv } from './tactics-state';
 import type { TacticsTab } from './tactics-state';
 import { useApp } from './app-state';
@@ -250,57 +247,25 @@ export function TacticsView() {
   );
 }
 
-type RequestForm = null | 'kind' | { caseKey: CaseKey; edit: Intent | null };
-
 /**
- * The tab of the requests: the list first, each one read on the start of the wheel; the form only when asked, in steps (the kind,
- * then who, how many times, the details). At the bottom, folded: the free notes, the way to the weights and "start again".
+ * The tab of the requests: the list first, each one read on the start of the wheel; the form only when asked (`RequestsFlow`).
+ * At the bottom, folded: the free notes, the way to the weights and "start again".
  */
 function RequestsTab() {
   const { t, settings } = useApp();
   const goTo = useNav();
   const { state, change, ui, setUi } = useTactics();
-  const [form, setForm] = useState<RequestForm>(null);
-  const [done, setDone] = useState<'' | 'added' | 'saved'>('');
-  const listRef = useRef<HTMLDivElement>(null);
-  const newRef = useRef<HTMLButtonElement>(null);
-  // The form closes on the list: the request just written is the last one, brought in sight, and the focus goes back to the button.
-  useEffect(() => {
-    if (!done) return;
-    if (done === 'added') { const items = listRef.current?.querySelectorAll('ol.intents > li'); items?.[items.length - 1]?.scrollIntoView?.({ block: 'nearest' }); }
-    newRef.current?.focus({ preventScroll: true });
-  }, [done]);
+  const [formOpen, setFormOpen] = useState(false);
   // Working here settles the tab: the first choice of the section (made when the saved requests are read) never moves the coach away.
-  const open = (next: RequestForm): void => { if (ui.tab === null) setUi({ tab: 'requests' }); setDone(''); setForm(next); };
+  const onFormChange = (open: boolean): void => { if (ui.tab === null) setUi({ tab: 'requests' }); setFormOpen(open); };
 
   return (<>
     <section className="card" data-view="tactics-requests">
       <h2>{t('tacticsRequestsTitle')}</h2>
-      {form === null && (<>
-        {state.intents.length > 0 && <p className="muted" data-tactics-start="true">{t('tacticsSummaryStart', { own: setterPositionOfRotation(settings.wheel.ra0), opp: setterPositionOfRotation(settings.wheel.rb0), who: settings.wheel.aServesFirst ? t('firstOwn') : t('firstOpp') })}</p>}
-        <div ref={listRef}><RequestsEditor listOnly richList onOpen={(i) => open({ caseKey: caseOf(i), edit: i })} /></div>
-        {done && <p role="status" data-request-done={done}>{t(done === 'added' ? 'intentAdded' : 'intentSaved')}</p>}
-        <div className="buttons"><button type="button" className="primary" ref={newRef} onClick={() => open('kind')} data-new-request="true">{t('intentFormTitle')}</button></div>
-      </>)}
-      {form === 'kind' && (
-        <div data-request-form="kind">
-          <h3 id="request-kind-title">{t('intentFormTitle')}: {t('intentKindAsk')}</h3>
-          <div className="advisor-cases" role="group" aria-labelledby="request-kind-title">
-            {CASE_KEYS.map((k) => <button key={k} type="button" onClick={() => open({ caseKey: k, edit: null })} data-request-kind={k}>{t(CASE_LABEL[k])}</button>)}
-          </div>
-          <div className="buttons"><button type="button" onClick={() => open(null)} data-request-cancel="true">{t('advisorCaseCancel')}</button></div>
-        </div>
-      )}
-      {form !== null && form !== 'kind' && (
-        <div data-request-form={form.caseKey}>
-          <h3>{t(form.edit ? 'intentEditTitle' : 'intentFormTitle')}: {t(CASE_LABEL[form.caseKey])}</h3>
-          <RequestsEditor key={`${form.caseKey}-${form.edit?.id ?? 'new'}`} fixed={CASE_FORM[form.caseKey]} showList={false} teams={false}
-            onAdded={() => { setForm(null); setDone(form.edit ? 'saved' : 'added'); }} {...(form.edit ? { edit: form.edit } : { onCancel: () => open('kind') })} />
-          <div className="buttons"><button type="button" onClick={() => open(null)} data-request-cancel="true">{t('advisorCaseCancel')}</button></div>
-        </div>
-      )}
+      <RequestsFlow onFormChange={onFormChange}
+        intro={<p className="muted" data-tactics-start="true">{t('tacticsSummaryStart', { own: setterPositionOfRotation(settings.wheel.ra0), opp: setterPositionOfRotation(settings.wheel.rb0), who: settings.wheel.aServesFirst ? t('firstOwn') : t('firstOpp') })}</p>} />
     </section>
-    {form === null && (
+    {!formOpen && (
       <section className="card tactics-extras" data-view="tactics-extras">
         <details>
           <summary>{t('notesTitle')}</summary>

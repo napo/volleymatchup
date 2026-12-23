@@ -51,7 +51,8 @@ export function CriteriaPanel({ candidates, hasIntents, filter, intents = [], on
     [A, B, filter],
   );
   const rows = useMemo(() => sortBy(combine(candidates, statRows, { tactics: wT, stats: wS }, hasIntents, coach.personal ? coach.personal.weights : null), criterion), [candidates, statRows, wT, wS, hasIntents, criterion, coach.personal]);
-  const selected: CombinedRow | undefined = rows.find((r) => key(r) === chosen) ?? rows[0];
+  // Only a start the coach tapped is selected: the first of the order is never chosen in their place.
+  const selected: CombinedRow | null = rows.find((r) => key(r) === chosen) ?? null;
   const startText = (r: CombinedRow): string => t('startText', { n: setterPositionOfRotation(r.ra0), who: r.aServesFirst ? t('firstOwn') : t('firstOpp') });
   const needsBoth = criterion === 'compromise' || criterion === 'robust';
   const unavailable = rows.length > 0 && rows.every((r) => r.values[criterion] === null);
@@ -166,21 +167,25 @@ export function CriteriaPanel({ candidates, hasIntents, filter, intents = [], on
         <p className="muted">{t('cr.scaleNote')}</p>
         <div className="buttons"><button type="button" onClick={exportCsv} data-download="criteria-csv">{t('cr.csv')}</button></div>
       </>}
-      {selected && !unavailable && (
+      {!unavailable && (
         <div data-view="criteria-detail">
-          <h3>{t('cr.why', { start: startText(selected) })}</h3>
-          <ul>{lines(selected).map((l, n) => <li key={n}>{l}</li>)}</ul>
-          <p className="muted">{t('cr.final')}</p>
+          {selected && <>
+            <h3>{t('cr.why', { start: startText(selected) })}</h3>
+            <ul>{lines(selected).map((l, n) => <li key={n}>{l}</li>)}</ul>
+            <p className="muted">{t('cr.final')}</p>
+          </>}
           <div data-view="coach-save">
             <h3>{t('coach.save.title')}</h3>
-            <p className="muted">{t('coach.save.help')}</p>
-            {rows[0] && <p>{t('coach.save.recommended', { start: startText(rows[0]) })}{key(rows[0]) !== key(selected) ? ` ${t('coach.save.differs')}` : ''}</p>}
-            <label>{t('coach.save.reason')}
-              <textarea value={reason} maxLength={500} rows={2} onChange={(e) => setReason(e.target.value)} />
-            </label>
-            <div className="buttons">
-              <button type="button" onClick={() => save(selected)} data-action="save-decision">{t('coach.save.button')}</button>
-            </div>
+            {selected ? <>
+              <p className="muted">{t('coach.save.help')}</p>
+              {rows[0] && <p>{t('coach.save.recommended', { start: startText(rows[0]) })}{key(rows[0]) !== key(selected) ? ` ${t('coach.save.differs')}` : ''}</p>}
+              <label>{t('coach.save.reason')}
+                <textarea value={reason} maxLength={500} rows={2} onChange={(e) => setReason(e.target.value)} />
+              </label>
+              <div className="buttons">
+                <button type="button" onClick={() => save(selected)} data-action="save-decision">{t('coach.save.button')}</button>
+              </div>
+            </> : <p data-save-pick="true">{t('coach.save.pick')}</p>}
             {saved && <p role="status">{saved}</p>}
           </div>
         </div>

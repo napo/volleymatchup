@@ -15,6 +15,10 @@ SPDX-License-Identifier: CC-BY-4.0
 - FAQ: what a Data Volley (.dvw) or Tiebreak file brings in.
 - Tactics in four tabs always visible at the top: Requests (the list first, the form in steps behind "New request", with edit), Starts (what is known of the opponent, warnings only when needed, the comparison as a table or as blocks on the phone), Detail (the start that was tapped, with the one button that moves the wheel) and Criteria. The "More" toggle and the summary card are gone.
 - "Tactics" now names only the section: on the wheel the button is "Choose the start" and the side tab is "Requests". No start is labelled as the best: the wording says "highest index" and states ties.
+- Requests under the wheel: the same steps as in the Tactics section (the list, "New request", the kind, the form in steps, "Change"); the steps of the form are named "Step n of m".
+- Criteria: no start is selected until you tap one; the form that saves the choice in the history says so. In the history the first start by the criterion is no longer called "recommended".
+- "Choose the start": only the button "Close and use this start" moves the wheel; "Close", Escape and a tap outside leave it where it was, on the last step too.
+- One row of tabs, above the cards and of one size, in Information, Data, History, Tactics and beside the wheel.
 - Tutorial: a slide on the court of the phase next to the wheel, and on the schemes that can be customised in Lineups.
 - First steps: with no team, Teams offers the example teams and the wheel points to Teams and to the tutorial; a team made by hand takes the first free place (mine, then opponent).
 - Deleting a match, a lineup, a scheme or a recorded choice asks for confirmation; manual data confirm the save and refresh the table.
@@ -23,6 +27,8 @@ SPDX-License-Identifier: CC-BY-4.0
 
 - Phone: header entries no longer clipped on a deep link, "New team" stays inside the screen, the teams, matches and habits tables become cards, summaries show their open/closed marker again, download buttons no longer cover the text.
 - Wheel: phase numbers are written outside the hexagon and no longer cut. Court: the header is on two lines, so team names and actions are whole.
+- Phone at 320 px: the header (logo, menu, accessibility, language) fits the screen; in Data > Import the counts typed by hand are one card per rotation instead of a table wider than the screen.
+- Wheel: the line of the roles stays inside the outer hexagon on every slice.
 - Printable board: the credit line at the foot stays inside the page.
 - Texts aligned with the screen: paths in the FAQ, one name for each place, "rotellina" and "scambi" throughout the Italian texts.
 

@@ -80,3 +80,29 @@ describe('ATT2/ATT3 on the wheel', () => {
     expect(new Set(inner)).toEqual(new Set(['ATT3']));
   });
 });
+
+describe('labels of the outer hexagon', () => {
+  it('keeps the line of the front-row roles inside the hexagon on every slice, on the phone and on the desktop', () => {
+    const cx = WHEEL_SCENE_SIZE.width / 2, cy = WHEEL_SCENE_SIZE.height / 2;
+    for (const compact of [false, true]) {
+      const scene = buildWheelScene({ start: { ra0: 0, rb0: 0, aServesFirst: true } as never, structureLabel: () => 'ATT2', lineLabel: () => 'P C1 S2', compact });
+      const outer = scene.children.find((n) => n.kind === 'group' && n.attrs?.['data-wheel-part'] === 'outer');
+      if (outer?.kind !== 'group') throw new Error('no outer hexagon');
+      let lines = 0;
+      for (const slice of outer.children) {
+        if (slice.kind !== 'group') continue;
+        for (const node of slice.children) {
+          if (node.kind !== 'text' || node.text !== 'P C1 S2') continue;
+          lines += 1;
+          // A bold character is about 0.56 of the size wide (measured in the browser); the letters stand on the baseline, 0.72 of the size high.
+          const half = (node.text.length * node.size * 0.56) / 2;
+          for (const [x, y] of [[node.x - half, node.y], [node.x + half, node.y], [node.x - half, node.y - node.size * 0.72], [node.x + half, node.y - node.size * 0.72]] as const) {
+            const angle = (Math.atan2(x - cx, cy - y) * 180) / Math.PI;
+            expect(Math.hypot(x - cx, y - cy)).toBeLessThan(hexRadiusAt(angle, OUTER_RADIUS) - 0.5);
+          }
+        }
+      }
+      expect(lines).toBe(12);
+    }
+  });
+});
