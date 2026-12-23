@@ -10,6 +10,8 @@ describe('demo squads (Hollywood Blockers against Melodic Spikers)', () => {
   it('has the two teams, marked as demo, with the numbers of the OpenVolleyScout demo match', () => {
     expect(teams.map((t) => t.name)).toEqual(['Hollywood Blockers', 'Melodic Spikers']);
     expect(teams.every((t) => t.demo === true)).toBe(true);
+    // the team note is the coach's own field: the provenance is in docs/credits.md and the screen says "demo data" in the language in use
+    expect(teams.every((t) => t.notes === '')).toBe(true);
     expect(teams[0]!.players.map((p) => p.jersey)).toEqual([4, 5, 6, 7, 10, 11, 12, 13, 14, 15, 16, 17, 18, 23]);
     expect(teams[1]!.players.map((p) => p.jersey)).toEqual([1, 4, 6, 7, 9, 10, 11, 14, 15, 16, 17, 18, 19, 20]);
   });

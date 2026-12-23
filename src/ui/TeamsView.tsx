@@ -111,6 +111,19 @@ export function TeamsView() {
   const [known, setKnown] = useState<KnownSettersByTeam>({});
   // biome-ignore lint/correctness/useExhaustiveDependencies: read the setters again after an import (they may be new)
   useEffect(() => { void loadKnownSetters().then(setKnown); }, [archive]);
+  const useDemo = () => {
+    const demo = demoSetup();
+    demo.teams.forEach(putTeam); demo.lineups.forEach(putLineup);
+    // Hollywood Blockers are ours, Melodic Spikers the opponent, both with their first-set lineup.
+    setPick({ ownTeamId: demo.teams[0]!.id, ownLineupId: demo.lineups[0]!.id, oppTeamId: demo.teams[1]!.id, oppLineupId: demo.lineups[1]!.id });
+    setOpenId(demo.teams[0]!.id); setDraft(null);
+  };
+  /** A team made by hand takes the first empty place (mine, then the opponent): the wheel shows it at once. A place already taken stays. */
+  const create = (made: Team) => {
+    putTeam(made);
+    if (!pick.ownTeamId) setPick({ ownTeamId: made.id }); else if (!pick.oppTeamId) setPick({ oppTeamId: made.id });
+    setOpenId(made.id); setDraft(null);
+  };
 
   return (
     <div>
@@ -120,6 +133,8 @@ export function TeamsView() {
         {!draft && (
           <div className="buttons">
             <button type="button" className="primary" onClick={() => setDraft({ ...newTeam(''), players: GENERIC_ROSTER.map((role, k) => newPlayer(k + 1, role)) })} data-team-new="true">{t('teamNew')}</button>
+            {/* with no team yet, the example teams are offered at once: a new coach tries the app without filling a form */}
+            {teams.length === 0 && <button type="button" onClick={useDemo} data-team-demo="true">{t('teamDemo')}</button>}
           </div>
         )}
         {draft && (
@@ -128,15 +143,9 @@ export function TeamsView() {
             <p className="muted">{t('teamNewHelp')}</p>
             <TeamEditor team={draft} known={known} onChange={setDraft} />
             <div className="buttons">
-              <button type="button" className="primary" disabled={!draft.name.trim()} onClick={() => { const made = { ...draft, name: draft.name.trim() }; putTeam(made); setOpenId(made.id); setDraft(null); }} data-team-create="true">{t('teamCreate')}</button>
+              <button type="button" className="primary" disabled={!draft.name.trim()} onClick={() => create({ ...draft, name: draft.name.trim() })} data-team-create="true">{t('teamCreate')}</button>
               <button type="button" onClick={() => setDraft(null)}>{t('teamNewCancel')}</button>
-              <button type="button" onClick={() => {
-                const demo = demoSetup();
-                demo.teams.forEach(putTeam); demo.lineups.forEach(putLineup);
-                // Hollywood Blockers are ours, Melodic Spikers the opponent, both with their first-set lineup.
-                setPick({ ownTeamId: demo.teams[0]!.id, ownLineupId: demo.lineups[0]!.id, oppTeamId: demo.teams[1]!.id, oppLineupId: demo.lineups[1]!.id });
-                setOpenId(demo.teams[0]!.id); setDraft(null);
-              }} data-team-demo="true">{t('teamDemo')}</button>
+              <button type="button" onClick={useDemo} data-team-demo="true">{t('teamDemo')}</button>
             </div>
           </section>
         )}
@@ -146,7 +155,7 @@ export function TeamsView() {
             <p className="muted">{t('resetAllHelp')}</p>
           </div>
         )}
-        {draft ? null : teams.length === 0 ? <p>{t('teamNone')}</p> : (
+        {draft ? null : teams.length === 0 ? <p data-team-none="true">{t('teamNone')} {t('teamNoneNext')}</p> : (
           <TeamDataTable teams={teams} caption={t('teamsTableCaption')} includeEmpty openTeamId={openId}
             championships={archive.championships} recordsFor={archive.recordsFor} statsFor={archive.statsFor}
             ownId={pick.ownTeamId} oppId={pick.oppTeamId} {...(pick.ownChampionships ? { ownChampionships: pick.ownChampionships } : {})} {...(pick.oppChampionships ? { oppChampionships: pick.oppChampionships } : {})}

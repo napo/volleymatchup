@@ -68,6 +68,9 @@ export function Header({ section, onSelect }: { section: Section; onSelect: (sec
     if (!barEl || typeof ResizeObserver === 'undefined') return;
     const observer = new ResizeObserver(() => recompute());
     observer.observe(barEl);
+    // The logo gets its width when its image arrives and the tools change with the language: the bar itself does not change size then.
+    if (logo.current) observer.observe(logo.current);
+    if (fixed.current) observer.observe(fixed.current);
     void document.fonts?.ready.then(recompute);
     return () => observer.disconnect();
   }, [recompute]);
@@ -83,7 +86,8 @@ export function Header({ section, onSelect }: { section: Section; onSelect: (sec
   useEffect(() => { if (count >= entries.length) setOpen(false); }, [count, entries.length]);
 
   const visible = entries.slice(0, count);
-  const hidden = entries.slice(count);
+  // No entry fits in the bar (a phone): the menu is then the only list of places, and the wheel opens it. With entries in the bar the logo is enough.
+  const hidden: Entry[] = [...(count === 0 ? [{ id: 'wheel', label: t('tut.navWheel'), section: 'wheel' as Section }] : []), ...entries.slice(count)];
   const current = (e: Entry): 'page' | undefined => (e.section && e.section === section ? 'page' : undefined);
   const choose = (e: Entry): void => { setOpen(false); if (e.section) onSelect(e.section); };
   const item = (e: Entry, role?: 'menuitem') => e.href
@@ -94,8 +98,8 @@ export function Header({ section, onSelect }: { section: Section; onSelect: (sec
     <header className="topbar" ref={bar}>
       <h1 ref={logo}>
         <button type="button" className="brand-button" aria-label={t('hdr.home')} aria-current={section === 'wheel' ? 'page' : undefined} onClick={() => onSelect('wheel')} data-nav="wheel">
-          <img className="brand-logo on-light" src={`${import.meta.env.BASE_URL}logo.svg`} alt="" aria-hidden="true" />
-          <img className="brand-logo on-dark" src={`${import.meta.env.BASE_URL}logo-dark.svg`} alt="" aria-hidden="true" />
+          <img className="brand-logo on-light" src={`${import.meta.env.BASE_URL}logo.svg`} width={506} height={172} alt="" aria-hidden="true" />
+          <img className="brand-logo on-dark" src={`${import.meta.env.BASE_URL}logo-dark.svg`} width={506} height={172} alt="" aria-hidden="true" />
         </button>
       </h1>
       <nav aria-label={t('navLabel')}>{visible.map((e) => item(e))}</nav>

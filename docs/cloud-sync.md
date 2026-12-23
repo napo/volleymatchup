@@ -5,7 +5,7 @@ SPDX-License-Identifier: CC-BY-4.0
 
 # Cloud sync
 
-Optional. Off by default. The coach connects one service on a device (Data > Archive): Google Drive, Dropbox or OneDrive. MatchUp then keeps one file, `MatchUp.mtp` (the backup in the `.mtp` form: JSON compressed with gzip), in the coach's own space and merges it with the local data at start and after every change. No server of the project is involved: the data goes from the device to the coach's cloud and back.
+Optional. Off by default. The coach connects one service on a device (Data > Matches): Google Drive, Dropbox or OneDrive. MatchUp then keeps one file, `MatchUp.mtp` (the backup in the `.mtp` form: JSON compressed with gzip), in the coach's own space and merges it with the local data at start and after every change. No server of the project is involved: the data goes from the device to the coach's cloud and back.
 
 ## What is synced
 

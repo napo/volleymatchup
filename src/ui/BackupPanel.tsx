@@ -1,11 +1,12 @@
 // SPDX-FileCopyrightText: 2026 Maurizio Napolitano <maurizio.napolitano@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { APP_VERSION } from '../config';
 import { downloadBytes } from '../platform/download';
 import { applyBackup, backupFileName, exportBackup, overlapOf, readBackup, type ApplyMode, type Backup, type BackupCounts } from '../storage/backup';
 import { useApp } from './app-state';
 import { MTP_MIME, packMtp, unpackMtp } from '../storage/mtp';
+import { clearBackupDone, noteBackupDone, readBackupDone } from './info-tab';
 
 /** The text of a .mtp file (or of an older .json backup), also where File.arrayBuffer is missing (older WebViews). */
 const textOf = async (file: File): Promise<string> => unpackMtp(new Uint8Array(typeof file.arrayBuffer === 'function' ? await file.arrayBuffer() : await new Promise<ArrayBuffer>((resolve, reject) => {
@@ -25,7 +26,10 @@ type Checked = { backup: Backup; counts: BackupCounts; dropped: BackupCounts; ov
 export function BackupPanel() {
   const { t } = useApp();
   const [checked, setChecked] = useState<Checked | null>(null);
-  const [message, setMessage] = useState<string | null>(null);
+  const line = (c: BackupCounts) => t('backupCounts', { teams: c.teams, lineups: c.lineups, schemes: c.schemes, matches: c.matches, settings: c.settings });
+  // After a merge or a replacement the page loads again: what was done is said here, once.
+  const [message, setMessage] = useState<string | null>(() => { const done = readBackupDone(); return done ? t(`backupDone.${done.mode}`, { list: line(done.counts) }) : null; });
+  useEffect(() => { clearBackupDone(); }, []);
   const [busy, setBusy] = useState(false);
 
   const save = async () => {
@@ -52,23 +56,23 @@ export function BackupPanel() {
     if (!checked) return;
     if (mode === 'replace' && !window.confirm(t('backupReplaceConfirm'))) return;
     setBusy(true);
-    if (await applyBackup(checked.backup, mode)) window.location.reload();
+    if (await applyBackup(checked.backup, mode)) { noteBackupDone({ mode, counts: checked.counts }); window.location.reload(); }
     else { setMessage(t('backupFailed')); setBusy(false); }
   };
 
-  const line = (c: BackupCounts) => t('backupCounts', { teams: c.teams, lineups: c.lineups, schemes: c.schemes, matches: c.matches, settings: c.settings });
   const anyDropped = checked && Object.values(checked.dropped).some((n) => n > 0);
   return (
     <section data-view="backup" aria-labelledby="backup-title">
       <h3 id="backup-title">{t('backupTitle')}</h3>
       <p className="muted">{t('backupHelp')}</p>
       <p><button type="button" onClick={() => void save()} disabled={busy}>{t('backupExport')}</button></p>
-      <label>{t('backupImport')} <input type="file" accept=".mtp,.json,application/gzip,application/json" disabled={busy} onChange={(e) => { void open(e.target.files?.[0]); e.target.value = ''; }} /></label>
-      {message && <p role="status">{message}</p>}
+      {/* the same button as "Carica dati": the browser's own control would say "no file chosen" also with the file open below */}
+      <p><label className={`file${busy ? ' is-busy' : ''}`}><span>{t('backupImport')}</span><input type="file" accept=".mtp,.json,application/gzip,application/json" disabled={busy} onChange={(e) => { void open(e.target.files?.[0]); e.target.value = ''; }} /></label></p>
+      {message && <p role="status" data-backup-message="true">{message}</p>}
       {checked && (
         <div role="region" aria-label={t('backupPreview')} data-backup-preview="true">
           <p>{t('backupFile', { name: checked.name, date: checked.backup.exportedAt.slice(0, 10) || '-', app: checked.backup.app || '-' })}</p>
-          <p data-backup-counts="file">{line(checked.counts)}</p>
+          <p data-backup-counts="file">{t('backupInFile', { list: line(checked.counts) })}</p>
           {anyDropped && <p className="muted" data-backup-counts="dropped">{t('backupDropped', { list: line(checked.dropped) })}</p>}
           <p className="muted" data-backup-counts="overlap">{t('backupOverlap', { list: line(checked.overlap) })}</p>
           <ul className="help">
@@ -76,8 +80,8 @@ export function BackupPanel() {
             <li>{t('backupReplaceHelp')}</li>
           </ul>
           <p>
-            <button type="button" onClick={() => void apply('merge')} disabled={busy}>{t('backupMerge')}</button>{' '}
-            <button type="button" onClick={() => void apply('replace')} disabled={busy}>{t('backupReplace')}</button>{' '}
+            <button type="button" className="primary" onClick={() => void apply('merge')} disabled={busy}>{t('backupMerge')}</button>{' '}
+            <button type="button" className="danger" onClick={() => void apply('replace')} disabled={busy}>{t('backupReplace')}</button>{' '}
             <button type="button" onClick={() => setChecked(null)} disabled={busy}>{t('backupCancel')}</button>
           </p>
         </div>

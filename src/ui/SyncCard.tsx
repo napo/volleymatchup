@@ -6,6 +6,8 @@ import type { ProviderId, SyncProvider } from '../sync/provider';
 import { useApp } from './app-state';
 import { syncController, useSyncStatus } from './sync-state';
 import { ServiceIcon } from './ServiceIcon';
+import { requestInfoTab } from './info-tab';
+import { useNav } from './nav';
 
 const NAME: Record<ProviderId, string> = { 'google-drive': 'Google Drive', dropbox: 'Dropbox', onedrive: 'OneDrive' };
 const ACCOUNT: Record<ProviderId, string> = { 'google-drive': 'Google', dropbox: 'Dropbox', onedrive: 'Microsoft' };
@@ -29,6 +31,7 @@ export function SyncCard() {
   const [trash, setTrash] = useState(false);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
+  const go = useNav();
 
   useEffect(() => {
     let cancelled = false;
@@ -107,6 +110,8 @@ export function SyncCard() {
         </div>
       )}
       {message && <p role="status">{message}</p>}
+      {/* the other way to keep the data, a file, is in another section: the two point at each other */}
+      <p className="muted" data-sync-backup-hint="true">{t('sync.backupHint')} <button type="button" className="text-link" onClick={() => { requestInfoTab('data'); go('info'); }}>{t('sync.backupOpen')}</button></p>
     </section>
   );
 }

@@ -1,6 +1,6 @@
 // SPDX-FileCopyrightText: 2026 Maurizio Napolitano <maurizio.napolitano@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import { PDFDict, PDFDocument, PDFName } from 'pdf-lib';
+import { PDFDict, PDFDocument, PDFName, StandardFonts } from 'pdf-lib';
 import { describe, expect, it } from 'vitest';
 import { scenesToPdf } from '../../pdf/pdf';
 import { translator } from '../../i18n/messages';
@@ -147,6 +147,25 @@ describe('PDF export', () => {
       expect(xobjects instanceof PDFDict ? xobjects.keys().length : 0).toBe(0);
     }
     expect(new TextDecoder('latin1').decode(bytes)).not.toContain('/Subtype /Image');
+  });
+
+  it('keeps the credit sentence at the foot of both pages inside the margins, whole, in Italian and in English', async () => {
+    const doc = await PDFDocument.create();
+    const fonts = { regular: await doc.embedFont(StandardFonts.Helvetica), bold: await doc.embedFont(StandardFonts.HelveticaBold) };
+    for (const lang of ['it', 'en'] as const) {
+      const tr = translator(lang);
+      for (const scene of buildBoardScenes({ t: tr })) {
+        const texts = collect(scene).filter((n): n is Extract<Node, { kind: 'text' }> => n.kind === 'text');
+        // the last lines of the page, the ones under the instructions: together they are the whole sentence
+        const credit = texts.filter((n) => n.y > 282.5 && n.x === 12);
+        expect(credit.map((n) => n.text).join(' ')).toBe(tr('print.credit'));
+        for (const n of credit) {
+          // the width the PDF gives the line (sizes are in mm), from the left margin: it ends before the right one
+          expect(n.x + (n.bold ? fonts.bold : fonts.regular).widthOfTextAtSize(n.text, n.size)).toBeLessThanOrEqual(198);
+          expect(n.y).toBeLessThanOrEqual(292);
+        }
+      }
+    }
   });
 
   it('is deterministic: the same board gives the same bytes', async () => {

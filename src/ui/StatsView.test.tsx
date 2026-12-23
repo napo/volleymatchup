@@ -96,9 +96,16 @@ describe('statistics section', () => {
     fill(11);
     fireEvent.click(screen.getByRole('button', { name: 'Salva i dati inseriti' }));
     expect(screen.getByRole('alert').textContent).toMatch(/non oltre i giocati/);
+    expect(document.querySelector('[data-manual-saved]')).toBeNull();
     fill(4);
     fireEvent.click(screen.getByRole('button', { name: 'Salva i dati inseriti' }));
     await waitFor(async () => { const s = await loadStats(); expect(Object.values(s)[0]?.origin).toBe('manual'); });
+    // the emptied form says that the counts were archived and where they are, and the table of the teams reads the archive again
+    expect(document.querySelector('[data-manual-saved]')!.textContent).toMatch(/Archiviato per Hollywood Blockers.*scheda Partite.*"non indicato"/);
+    await waitFor(() => expect([...document.querySelectorAll('[data-view="stats-import"] [data-team-row]')].some((r) => /Hollywood Blockers.*non indicato/.test(r.textContent ?? ''))).toBe(true));
+    // typing again takes the message away
+    fireEvent.change(screen.getByLabelText('P1 Battuta: vinti'), { target: { value: '3' } });
+    expect(document.querySelector('[data-manual-saved]')).toBeNull();
   });
 
   it('imports from the files with the same loader as the tactics, and lists the teams read', async () => {
@@ -111,6 +118,42 @@ describe('statistics section', () => {
     fireEvent.change(card.querySelector('[data-advisor-stats-import]') as HTMLInputElement, { target: { files: [file] } });
     await waitFor(async () => expect((await listMatches()).length).toBeGreaterThan(0));
     await waitFor(() => expect([...card.querySelectorAll('[data-team-row]')].some((r) => /Hollywood/i.test(r.textContent ?? ''))).toBe(true));
+    // the line of the file says the day and the rallies read; the teams were already chosen by the coach, so nothing says "from the file"
+    await waitFor(() => expect(card.textContent).toMatch(/dati importati \(Melodic Spikers, Hollywood Blockers; 2024-11-03, 151 scambi\)/));
+    expect(card.querySelector('[data-team-data-picked-note]')).toBeNull();
+  });
+
+  it('with no team chosen the import fills the two places and says so, until the coach picks', async () => {
+    render(<App />);
+    await go('Dati');
+    // with no team at all, typing by hand points to the Teams section instead of a table that is not there
+    expect(document.querySelector('[data-stats-pick-team]')!.textContent).toMatch(/Non c'è ancora nessuna squadra/);
+    const card = document.querySelector('[data-view="stats-import"]') as HTMLElement;
+    const bytes = new Uint8Array(readFileSync(`${process.cwd()}/src/import/datavolley/fixtures/demo-hollywood-blockers-melodic-spikers.dvw`));
+    const file = new File([bytes as BlobPart], 'demo.dvw');
+    Object.defineProperty(file, 'arrayBuffer', { value: async () => bytes.buffer });
+    fireEvent.change(card.querySelector('[data-advisor-stats-import]') as HTMLInputElement, { target: { files: [file] } });
+    await waitFor(() => expect(card.querySelector('[data-team-data-picked-note]')?.textContent).toMatch(/Scelta fatta dal file/));
+    expect(card.querySelector('[data-team-data-picked]')!.textContent).toMatch(/Mia squadra: Melodic Spikers.*Avversaria: Hollywood Blockers/);
+    // now there are teams: the sentence points at the table above
+    expect(document.querySelector('[data-stats-pick-team]')).toBeNull();
+    fireEvent.click(card.querySelector('[data-team-own]:not(:checked)')!);
+    expect(card.querySelector('[data-team-data-picked-note]')).toBeNull();
+  });
+
+  it('from the manual counts with no team, the link opens the Teams section', async () => {
+    render(<App />);
+    await go('Dati');
+    fireEvent.click(within(document.querySelector('[data-stats-pick-team]') as HTMLElement).getByRole('button', { name: 'Vai a Squadre' }));
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Squadre' }).getAttribute('aria-current')).toBe('page'));
+  });
+
+  it('shows the introduction only on the import tab, and the matches first on their tab', async () => {
+    await withDemo();
+    expect(screen.getByRole('heading', { name: 'Dati (facoltativi)' })).toBeTruthy();
+    tab('Partite');
+    expect(screen.queryByRole('heading', { name: 'Dati (facoltativi)' })).toBeNull();
+    expect(document.querySelector('.card h2')!.textContent).toBe('Partite archiviate');
   });
 });
 
@@ -139,10 +182,23 @@ describe('archive of matches', () => {
     await importFor({ ...sample('Hollywood Blockers', 0.62, 0.4, 10), period: { from: '2026-01-10', to: '2026-01-10' } });
     clickUse();
     await waitFor(async () => expect(await listMatches()).toHaveLength(1));
+    await waitFor(() => expect(document.querySelectorAll('[data-view="stats-import"] [data-team-row]')).toHaveLength(1));
     tab('Partite');
+    // the button of the row asks first, in the row: one tap deletes nothing, and "Annulla" goes back
     fireEvent.click(screen.getByRole('button', { name: 'Elimina la partita Hollywood Blockers del 2026-01-10' }));
+    const ask = document.querySelector('[data-arch-ask]') as HTMLElement;
+    expect(ask.getAttribute('role')).toBe('alert');
+    expect(ask.querySelector('button.danger')!.textContent).toBe('Sì, elimina 1 partita');
+    fireEvent.click(within(ask).getByRole('button', { name: 'Annulla' }));
+    expect(document.querySelector('[data-arch-ask]')).toBeNull();
+    expect(await listMatches()).toHaveLength(1);
+    fireEvent.click(screen.getByRole('button', { name: 'Elimina la partita Hollywood Blockers del 2026-01-10' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Sì, elimina 1 partita' }));
     await waitFor(async () => expect(await listMatches()).toHaveLength(0));
     expect(await loadStats()).toEqual({});
+    // the table of the teams with data, on the other tab, reads the archive again: the team with no match left is gone
+    tab('Importa');
+    await waitFor(() => expect(document.querySelectorAll('[data-view="stats-import"] [data-team-row]')).toHaveLength(0));
   });
 
   it('deletes the selected matches, or all of them, only after a confirmation', async () => {
@@ -155,6 +211,11 @@ describe('archive of matches', () => {
     }
     tab('Partite');
     await waitFor(() => expect(document.querySelectorAll('[data-arch-select]')).toHaveLength(3));
+    // on a phone each row is a card: every value carries the name of its column
+    const cells = [...document.querySelector('[data-table="archive"] tbody tr')!.querySelectorAll('td[data-label]')];
+    expect(cells.map((c) => c.getAttribute('data-label'))).toEqual(['Squadra nel file', 'Avversaria', 'Campionato', 'Fonte', 'Scambi', 'Squadra di MatchUp']);
+    // undoing a name match is not called "Elimina", the word of the buttons that delete a match
+    expect([...document.querySelectorAll('[data-name-unmatch]')].map((b) => b.textContent)).toContain('Togli associazione');
     const del = () => document.querySelector('[data-arch-delete-chosen]') as HTMLButtonElement;
     expect(del().disabled).toBe(true);
     fireEvent.click(screen.getByLabelText('Seleziona la partita Hollywood Blockers del 2026-01-10'));
@@ -205,9 +266,10 @@ describe('archive of matches', () => {
     // on the first row until the table is sorted by hand, with a generic roster of roles only
     await waitFor(() => expect(document.querySelector('[data-team-row]')!.textContent).toMatch(/Nuova Prova/));
     expect(document.querySelectorAll('[data-team-editor] table.roster tbody tr')).toHaveLength(7);
-    // chosen as the opponent here, it is the opponent on the wheel too, with a lineup made from its roster
+    // the place of the opponent was empty: the new team took it by itself, and it is the opponent on the wheel too, with a lineup made from its roster
     const fresh = document.querySelector('[data-team-row]')!;
-    fireEvent.click(fresh.querySelector('[data-team-opp]')!);
+    expect((fresh.querySelector('[data-team-opp]') as HTMLInputElement).checked).toBe(true);
+    expect((row.querySelector('[data-team-own]') as HTMLInputElement).checked).toBe(true);
     fireEvent.click(document.querySelector('[data-nav="wheel"]')!);
     await waitFor(() => expect(document.querySelector('[data-wheel-who]')?.textContent).toMatch(/Nuova Prova/));
     // the labels take the names of the teams chosen
@@ -221,11 +283,17 @@ describe('archive of matches', () => {
     fireEvent.click(document.querySelector('[data-reset-all-yes]')!);
     await waitFor(() => expect(document.querySelector('[data-team-own]:checked, [data-team-opp]:checked')).toBeNull());
     expect([...document.querySelectorAll('[data-team-row]')].some((x) => /Nuova Prova/.test(x.textContent ?? ''))).toBe(true);
-    // the same button under the wheel: it asks first, then the wheel goes back to its first start
+    // the same button under the wheel, there only when a team or a request can be removed: it asks first (in red), then the wheel goes back to its first start
     fireEvent.click(document.querySelector('[data-nav="wheel"]')!);
     fireEvent.click(await waitFor(() => document.querySelector('[data-turn="forward"]')!));
+    expect(document.querySelector('[data-reset-all]')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Squadre' }));
+    fireEvent.click(await waitFor(() => document.querySelector('[data-team-row] [data-team-own]')!));
+    fireEvent.click(document.querySelector('[data-nav="wheel"]')!);
+    await waitFor(() => expect(document.querySelector('[data-reset-all]')).toBeTruthy());
     fireEvent.click(document.querySelector('[data-reset-all]')!);
     expect(document.querySelector('[data-reset-all-ask]')!.textContent).toMatch(/partite importate restano/);
+    expect(document.querySelector('[data-reset-all-yes]')!.className).toBe('danger');
     fireEvent.click(document.querySelector('[data-reset-all-yes]')!);
     await waitFor(() => expect(document.querySelector('[data-reset-all-ask]')).toBeNull());
     expect(document.querySelector('[data-wheel-who]')).toBeNull();
@@ -261,6 +329,7 @@ describe('archive of matches', () => {
     await matchName('Hollywood Blockers', 'demo-hollywood-blockers');
     tab('Partite');
     fireEvent.click(await screen.findByRole('button', { name: 'Elimina la partita Hollywood Blockers del 2026-01-10' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Sì, elimina 1 partita' }));
     await waitFor(async () => expect(await listMatches()).toHaveLength(0));
     await waitFor(async () => expect(Object.keys(await loadAliases())).not.toContain('hollywood blockers'));
   });

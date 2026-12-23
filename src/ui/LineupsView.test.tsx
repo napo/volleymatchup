@@ -5,7 +5,7 @@ import 'fake-indexeddb/auto';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { DB_NAME, closeDatabase } from '../storage/db';
-import { listSchemes } from '../storage/roster';
+import { listLineups, listSchemes } from '../storage/roster';
 import { App } from './App';
 
 beforeEach(() => { Object.defineProperty(navigator, 'language', { value: 'it-IT', configurable: true }); });
@@ -24,9 +24,38 @@ describe('lineups and court', () => {
   it('works without any team: roles only, one setter ring, geometric mode', async () => {
     render(<App />);
     await go('Moduli di gioco');
+    // the section says once what a "modulo" is
+    expect(document.querySelector('[data-lineups-intro]')?.textContent).toMatch(/^Un modulo di gioco è la formazione/);
     expect(court().querySelectorAll('[data-setter-ring]')).toHaveLength(2);
     expect(court().textContent).toContain('P');
     expect(screen.getByText(/Crea una squadra/)).toBeTruthy();
+    // the sentence that sends to the Teams section leads there
+    fireEvent.click(within(document.querySelector('[data-lineup-need-team]') as HTMLElement).getByRole('button', { name: 'Vai a Squadre' }));
+    expect(await screen.findByRole('heading', { name: 'Squadre e rose' })).toBeTruthy();
+  });
+
+  it('deletes a lineup only at the second tap, in red, and "Annulla" keeps it', async () => {
+    render(<App />);
+    await go('Squadre');
+    fireEvent.click(screen.getByRole('button', { name: 'Usa le squadre di esempio' }));
+    await go('Moduli di gioco');
+    await waitFor(async () => expect(await listLineups('demo-hollywood-blockers')).toHaveLength(1));
+    const [lineup] = await listLineups('demo-hollywood-blockers');
+    fireEvent.click(document.querySelector('[data-lineup-delete]')!);
+    const yes = document.querySelector('[data-lineup-delete-confirm]') as HTMLElement;
+    expect(yes.className).toBe('danger');
+    expect(yes.textContent).toBe('Conferma: elimina la formazione');
+    fireEvent.click(within(yes.parentElement as HTMLElement).getByRole('button', { name: 'Annulla' }));
+    expect(document.querySelector('[data-lineup-delete-confirm]')).toBeNull();
+    expect((await listLineups()).map((l) => l.id)).toContain(lineup!.id);
+    fireEvent.click(document.querySelector('[data-lineup-delete]')!);
+    expect((await listLineups()).map((l) => l.id)).toContain(lineup!.id);
+    fireEvent.click(document.querySelector('[data-lineup-delete-confirm]')!);
+    await waitFor(async () => expect((await listLineups()).map((l) => l.id)).not.toContain(lineup!.id));
+    // it was the only one and a new one is made from the roster: the screen says so, or nothing would seem to have happened
+    const said = document.querySelector('[data-lineup-deleted]')!;
+    expect(said.getAttribute('role')).toBe('status');
+    expect(said.textContent).toBe(`Formazione "${lineup!.name}" eliminata: era l'unica, ne ho rifatta una dalla rosa.`);
   });
 
   it('takes the playing system and the role sequence from the team, changed in the Teams section', async () => {
@@ -55,6 +84,11 @@ describe('lineups and court', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Nuova squadra' })); fireEvent.click(screen.getByRole('button', { name: 'Usa le squadre di esempio' }));
     expect(screen.getByText(/Dati dimostrativi fittizi/)).toBeTruthy();
     await go('Moduli di gioco');
+    // the two team names that say who serves have their question written in front of them
+    expect(screen.getByRole('group', { name: 'Chi batte' }).querySelectorAll('button')).toHaveLength(2);
+    expect(document.getElementById('lineup-serves-label')!.textContent).toBe('Chi batte');
+    // said once, in front of the two names: no second line that repeats it
+    expect(document.body.textContent).not.toMatch(/Chi batte: /);
     // Hollywood Blockers (ours) against Melodic Spikers, both with their lineup of set 1, already chosen.
     await waitFor(() => expect(court().textContent).toContain('10'));
     expect(court().textContent).not.toContain('Fogliati'); // the numbers only on the court
@@ -106,6 +140,12 @@ describe('lineups and court', () => {
       fireEvent.click(screen.getByRole('button', { name: 'Salva lo schema' }));
       await waitFor(async () => expect((await listSchemes()).map((x) => x.name)).toEqual(['La mia ricezione']));
       expect(screen.getByText(/Schema personalizzato: La mia ricezione/)).toBeTruthy();
+      // a scheme drawn by hand is not lost by one tap: the button asks first
+      fireEvent.click(document.querySelector('[data-scheme-delete]')!);
+      expect(await listSchemes()).toHaveLength(1);
+      expect(document.querySelector('[data-scheme-delete-confirm]')!.className).toBe('danger');
+      fireEvent.click(document.querySelector('[data-scheme-delete-confirm]')!);
+      await waitFor(async () => expect(await listSchemes()).toHaveLength(0));
     } finally { Element.prototype.getBoundingClientRect = original; }
   });
 

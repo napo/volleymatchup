@@ -30,7 +30,7 @@ export function HistoryView() {
     return archive.recordsOf(d.ownTeamId).find((r) => r.playedOn === day && (!r.opponentName || r.opponentName.trim().toLowerCase() === opp)) ?? null;
   };
   const [newName, setNewName] = useState('');
-  const [confirm, setConfirm] = useState<'profile' | 'history' | null>(null);
+  const [confirm, setConfirm] = useState<'profile' | 'history' | `decision:${string}` | null>(null);
   const [notice, setNotice] = useState('');
   const [tab, setTab] = useState<'history' | 'prefs'>('history');
 
@@ -114,7 +114,9 @@ export function HistoryView() {
                       {(['unknown', 'won', 'lost'] as const).map((o) => <option key={o} value={o}>{t(`coach.outcome.${o}`)}</option>)}
                     </select>
                   </label>
-                  <button type="button" onClick={() => c.removeDecision(d.id)}>{t('coach.hist.delete')}</button>
+                  {confirm === `decision:${d.id}`
+                    ? <><button type="button" className="danger" onClick={() => { c.removeDecision(d.id); setConfirm(null); }} data-decision-delete-confirm="true">{t('coach.hist.deleteConfirm')}</button><button type="button" onClick={() => setConfirm(null)}>{t('teamNewCancel')}</button></>
+                    : <button type="button" onClick={() => setConfirm(`decision:${d.id}`)} data-decision-delete="true">{t('coach.hist.delete')}</button>}
                 </div>
               </li>
             ))}
@@ -150,7 +152,7 @@ export function HistoryView() {
         <p className="muted">{t('coach.inferred.note')}</p>
         {personalNeeded && <p role="status">{t('coach.notEnough', { min: MIN_DECISIONS, n: c.inferred.decisions })}</p>}
         <div className="table-wrap">
-          <table className="starts" data-table="habits">
+          <table className="starts stacked" data-table="habits">
             <thead><tr><th scope="col">{t('coach.col.habit')}</th><th scope="col">{t('coach.col.share')}</th><th scope="col">{t('coach.col.cases')}</th><th scope="col">{t('coach.col.rel')}</th><th scope="col">{t('coach.col.fix')}</th></tr></thead>
             <tbody>
               {HABITS.map(({ id, fixable }) => {
@@ -159,8 +161,8 @@ export function HistoryView() {
                 return (
                   <tr key={id} data-habit={id}>
                     <th scope="row">{t(`coach.habit.${id}`)}</th>
-                    <td>{pct(h.share)}</td><td>{h.n}</td><td>{t(`coach.rel.${h.reliability}`)}</td>
-                    <td>{fixable ? (
+                    <td data-label={t('coach.col.share')}>{pct(h.share)}</td><td data-label={t('coach.col.cases')}>{h.n}</td><td data-label={t('coach.col.rel')}>{t(`coach.rel.${h.reliability}`)}</td>
+                    <td data-label={t('coach.col.fix')}>{fixable ? (
                       <select aria-label={`${t('coach.col.fix')}: ${t(`coach.habit.${id}`)}`} value={fixed === undefined ? '' : String(fixed)}
                         onChange={(e) => { const next = { ...c.profile.overrides }; if (e.target.value === '') delete next[fixable]; else next[fixable] = Number(e.target.value); c.patchProfile({ overrides: next }); }}>
                         <option value="">{t('coach.fix.none')}</option>

@@ -91,6 +91,25 @@ describe('history and profile', () => {
     expect(habitRow('followsTactics').textContent).toBe(before);
   });
 
+  it('deletes one choice only at the second tap, and "Annulla" keeps it', async () => {
+    await seed();
+    render(<App />);
+    await go('Storico');
+    await waitFor(() => expect(document.querySelectorAll('[data-decision]').length).toBe(4));
+    fireEvent.click(document.querySelector('[data-decision-delete]')!);
+    expect(document.querySelectorAll('[data-decision]').length).toBe(4); // not yet
+    const yes = document.querySelector('[data-decision-delete-confirm]') as HTMLElement;
+    expect(yes.className).toBe('danger');
+    expect(yes.textContent).toBe('Conferma: elimina questa scelta');
+    fireEvent.click(yes.nextElementSibling!); // Annulla
+    expect(document.querySelector('[data-decision-delete-confirm]')).toBeNull();
+    expect(document.querySelectorAll('[data-decision-delete]').length).toBe(4);
+    fireEvent.click(document.querySelector('[data-decision-delete]')!);
+    fireEvent.click(document.querySelector('[data-decision-delete-confirm]')!);
+    await waitFor(() => expect(document.querySelectorAll('[data-decision]').length).toBe(3));
+    await waitFor(async () => expect((await loadCoach()).history).toHaveLength(3));
+  });
+
   it('resets the learning without deleting the history, and can delete the history after a confirmation', async () => {
     await seed();
     render(<App />);
@@ -100,7 +119,7 @@ describe('history and profile', () => {
     fireEvent.click(screen.getByRole('button', { name: "Azzera l'apprendimento" }));
     await waitFor(() => expect(habitRow('followsTactics').textContent).toContain('nessun caso'));
     expect(document.querySelectorAll('[data-decision]').length).toBe(4);
-    fireEvent.click(screen.getByRole('tab', { name: 'Storico delle scelte e profilo' }));
+    fireEvent.click(screen.getByRole('tab', { name: 'Scelte e profilo' }));
     fireEvent.click(screen.getByRole('button', { name: 'Cancella lo storico del profilo' }));
     expect(document.querySelectorAll('[data-decision]').length).toBe(4); // not yet
     fireEvent.click(screen.getByRole('button', { name: 'Conferma: cancella tutto lo storico' }));
@@ -214,7 +233,7 @@ describe('recording a choice and the personal criterion', () => {
     await seed();
     render(<App />);
     await go('Storico');
-    const history = screen.getByRole('tab', { name: 'Storico delle scelte e profilo' });
+    const history = screen.getByRole('tab', { name: 'Scelte e profilo' });
     const prefs = screen.getByRole('tab', { name: 'Preferenze' });
     expect(history.getAttribute('aria-selected')).toBe('true');
     expect(prefs.getAttribute('aria-selected')).toBe('false');
@@ -227,6 +246,9 @@ describe('recording a choice and the personal criterion', () => {
     expect(panel('hv-prefs-panel').hidden).toBe(false);
     expect(panel('hv-prefs-panel').querySelector('[data-view="coach-prefs"]')).toBeTruthy();
     expect(panel('hv-history-panel').hidden).toBe(true);
+    // on a phone each habit is a card: every value carries the name of its column
+    const cells = [...document.querySelector('[data-table="habits"] tbody tr')!.querySelectorAll('td')];
+    expect(cells.map((c) => c.getAttribute('data-label'))).toEqual(['Quota', 'Casi', 'Affidabilità', 'Correzione']);
   });
 
   it('points out a set of today\'s match whose match was imported later, without merging it', async () => {

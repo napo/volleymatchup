@@ -49,6 +49,15 @@ export function TodayMatchCard({ start, onStart, data }: Props) {
   const [loaded, setLoaded] = useState(false);
   useEffect(() => { void loadToday().then((m) => { setMatch(m); setLoaded(true); }); }, []);
   const store = (m: TodayMatch | null) => { setMatch(m); void saveToday(m); };
+  const [open, setOpen] = useState(true);
+
+  // Until a set is saved the match follows the teams picked: started with no team, it takes their names when they are chosen.
+  const ownTeam = roster.teams.find((x) => x.id === roster.pick.ownTeamId);
+  const oppTeam = roster.teams.find((x) => x.id === roster.pick.oppTeamId);
+  const sides = { ownTeamId: ownTeam?.id ?? '', ownName: ownTeam?.name ?? t('courtOwnName'), oppTeamId: oppTeam?.id ?? '', oppName: oppTeam?.name ?? t('courtOppName') };
+  const stale = roster.loaded && !!match && match.sets.length === 0 && !match.closed && (match.ownTeamId !== sides.ownTeamId || match.oppTeamId !== sides.oppTeamId || match.ownName !== sides.ownName || match.oppName !== sides.oppName);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the names are written again only when they differ from the teams picked
+  useEffect(() => { if (stale && match) { const next = { ...match, ...sides }; setMatch(next); void saveToday(next); } }, [stale, sides.ownTeamId, sides.oppTeamId, sides.ownName, sides.oppName]);
 
   const n = match ? nextSetNumber(match) : 1;
   const target = targetOf(n);
@@ -74,11 +83,9 @@ export function TodayMatchCard({ start, onStart, data }: Props) {
   const pos = (r: RotationIndex): string => t('rotation', { n: setterPositionOfRotation(r) });
 
   if (!match) {
-    const ownTeam = roster.teams.find((x) => x.id === roster.pick.ownTeamId);
-    const oppTeam = roster.teams.find((x) => x.id === roster.pick.oppTeamId);
     return (
       <section className="today" data-today="none">
-        <button type="button" onClick={() => store(newTodayMatch(newId(), todayIso(), { id: ownTeam?.id ?? '', name: ownTeam?.name ?? t('courtOwnName') }, { id: oppTeam?.id ?? '', name: oppTeam?.name ?? t('courtOppName') }))} data-today-start="true">{t('today.start')}</button>
+        <button type="button" onClick={() => store(newTodayMatch(newId(), todayIso(), { id: sides.ownTeamId, name: sides.ownName }, { id: sides.oppTeamId, name: sides.oppName }))} data-today-start="true">{t('today.start')}</button>
         <span className="muted"> {t('today.startHint')}</span>
       </section>
     );
@@ -108,8 +115,9 @@ export function TodayMatchCard({ start, onStart, data }: Props) {
   };
 
   return (
-    <section className="today" data-today="on" aria-labelledby="today-title">
-      <h3 id="today-title">{t('today.title', { own: match.ownName, opp: match.oppName })} <span data-today-sets={`${won.own}-${won.opp}`}>{won.own}-{won.opp}</span></h3>
+    <details className="today" data-today="on" aria-labelledby="today-title" open={open} onToggle={(e) => { if (e.target === e.currentTarget) setOpen(e.currentTarget.open); }}>
+      {/* the title and the score close the card: between sets the wheel below is one tap away */}
+      <summary><h3 id="today-title">{t('today.title', { own: match.ownName, opp: match.oppName })} <span data-today-sets={`${won.own}-${won.opp}`}>{won.own}-{won.opp}</span></h3></summary>
       {match.sets.length > 0 && (
         <ol className="today-sets">
           {match.sets.map((s) => (
@@ -203,6 +211,6 @@ export function TodayMatchCard({ start, onStart, data }: Props) {
         {!over && <button type="button" onClick={() => store({ ...match, closed: true })} data-today-end="true">{t('today.end')}</button>}
         <button type="button" onClick={() => { if (window.confirm(t('today.clearConfirm'))) store(null); }} data-today-clear="true">{t('today.clear')}</button>
       </div>
-    </section>
+    </details>
   );
 }

@@ -33,6 +33,8 @@ interface Props {
   detail?: (team: Team) => ReactNode;
   /** A row to open (a team just made). */
   openTeamId?: string | null;
+  /** Said after the teams picked, when it was not the coach who picked them (an import filled the empty places). */
+  pickedNote?: string;
 }
 
 /** One row: a team in one championship. */
@@ -57,7 +59,7 @@ export function TeamDataTable(props: Props) {
   return <TeamTable {...props} rows={rows} />;
 }
 
-function TeamTable({ rows, championships, recordsFor, ownId = '', oppId = '', ownChampionships, oppChampionships, onPick, caption, detail, openTeamId }: Props & { rows: Row[] }) {
+function TeamTable({ rows, championships, recordsFor, ownId = '', oppId = '', ownChampionships, oppChampionships, onPick, caption, detail, openTeamId, pickedNote }: Props & { rows: Row[] }) {
   const { t } = useApp();
   const { k } = useWeights();
   const [open, setOpen] = useState<string | null>(null);
@@ -93,8 +95,8 @@ function TeamTable({ rows, championships, recordsFor, ownId = '', oppId = '', ow
   return (
     <div className="team-data-wrap">
       {/* the teams picked stay in view even when the filter or the page hides their rows */}
-      {pickable && (label(ownId, ownChampionships) || label(oppId, oppChampionships)) && (
-        <p className="team-data-picked" data-team-data-picked="true">{t('teamDataPicked', { own: label(ownId, ownChampionships) ?? '-', opp: label(oppId, oppChampionships) ?? '-' })}</p>
+      {pickable && (
+        <p className="team-data-picked" data-team-data-picked="true">{t('teamDataPicked', { own: label(ownId, ownChampionships) ?? t('teamDataNoPick'), opp: label(oppId, oppChampionships) ?? t('teamDataNoPick') })}{pickedNote && <span className="muted" data-team-data-picked-note="true"> {pickedNote}</span>}</p>
       )}
       {pickable && <p className="muted team-data-hint">{t('teamDataHint')}</p>}
       <TableFilter view={view} label={t('teamDataFilter')} />
@@ -107,7 +109,10 @@ function TeamTable({ rows, championships, recordsFor, ownId = '', oppId = '', ow
               <SortHeader view={view} column="name">{t('teamDataTeam')}</SortHeader>
               <SortHeader view={view} column="championship">{t('teamDataChampionship')}</SortHeader>
               <SortHeader view={view} column="matches">{t('teamDataMatches')}</SortHeader>
-              {pickable && <><th scope="col">{t('lineupOwn')}</th><th scope="col">{t('lineupOpponent')}</th></>}
+              {/* on a phone the two headings are short, so the ticks stay on the screen: the full words are still the name of the column */}
+              {pickable && (['lineupOwn', 'lineupOpponent'] as const).map((key) => (
+                <th key={key} scope="col" aria-label={t(key)}><span className="if-wide">{t(key)}</span><span className="if-narrow" aria-hidden="true">{t(key === 'lineupOwn' ? 'teamDataOwnShort' : 'teamDataOppShort')}</span></th>
+              ))}
             </tr>
           </thead>
           <tbody>
@@ -125,17 +130,19 @@ function TeamTable({ rows, championships, recordsFor, ownId = '', oppId = '', ow
                       <span aria-hidden="true">{isOpen ? '▾' : '▸'}</span>
                     </button>
                   </td>
-                  <th scope="row">{r.team.name}</th>
+                  <th scope="row">{r.team.name}{r.entry && <span className="if-narrow muted" data-team-championship-line="true">{champText(r.championship)}</span>}</th>
                   <td data-team-championship={r.team.id}>{r.entry ? champText(r.championship) : '-'}</td>
-                  <td>{!r.entry ? 0 : r.entry.withSequence > 0 ? t('teamDataMatchCount', { n: r.entry.matches, seq: r.entry.withSequence }) : r.entry.matches}</td>
+                  <td>{r.entry?.matches ?? 0}{r.entry && r.entry.withSequence > 0 && <> <span className="team-data-seq">{t('teamDataSeq', { seq: r.entry.withSequence })}</span></>}</td>
                   {pickable && <><td><input type="checkbox" checked={own} onChange={() => pickOwn(r)} aria-label={`${t('lineupOwn')}: ${name}`} data-team-own={r.team.id} /></td>
                   <td><input type="checkbox" checked={opp} onChange={() => pickOpp(r)} aria-label={`${t('lineupOpponent')}: ${name}`} data-team-opp={r.team.id} /></td></>}
                 </tr>
                 {isOpen && (
                   <tr className="team-card-row">
                     <td colSpan={pickable ? 6 : 4}>
-                      {detail?.(r.team)}
-                      {r.entry && <TeamCardView id={cardId} team={r.team} card={teamCard(recordsFor(r.team.id, [r.championship]), k)} />}
+                      <div className="team-card-detail">
+                        {detail?.(r.team)}
+                        {r.entry && <TeamCardView id={cardId} team={r.team} card={teamCard(recordsFor(r.team.id, [r.championship]), k)} />}
+                      </div>
                     </td>
                   </tr>
                 )}

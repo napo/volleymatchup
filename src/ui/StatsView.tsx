@@ -15,6 +15,7 @@ import { SyncCard } from './SyncCard';
 import { TeamDataTable } from './TeamDataTable';
 import { useArchive } from './use-archive';
 import { useRoster } from './roster-state';
+import { useNav } from './nav';
 import { useWeights } from './weights-state';
 
 type Tab = 'data' | 'archive';
@@ -62,6 +63,11 @@ export function StatsView() {
   const [issues, setIssues] = useState<ExchangeIssue[]>([]);
   const [draft, setDraft] = useState<Draft>(emptyDraft());
   const [manualBad, setManualBad] = useState(false);
+  /** The team whose typed counts were just archived: said under the button, until the coach types again. */
+  const [manualSaved, setManualSaved] = useState<string | null>(null);
+  /** The import filled the empty places of my team and the opponent: said next to the names, until the coach picks. */
+  const [pickedByFile, setPickedByFile] = useState(false);
+  const go = useNav();
 
   useEffect(() => {
     let c = false;
@@ -82,6 +88,8 @@ export function StatsView() {
   // a new reading starts clean; the confirmation of a save stays after the preview is closed
   useEffect(() => { setPlayedOnEdit(null); if (preview) { setJustSaved(false); setDup(null); } }, [preview]);
   const playedOn = playedOnEdit ?? (preview ? (playedOnOf(preview) ?? '') : '');
+  /** The table of the teams reads the store, not this screen: it reads again once the writes have landed (not before). */
+  const reloadAfter = (writes: readonly Promise<unknown>[]): void => { void Promise.all(writes).then(() => archive.reload(), () => archive.reload()); };
 
   const teamId = side === 'own' ? roster.pick.ownTeamId : roster.pick.oppTeamId;
   const team = roster.teams.find((x) => x.id === teamId) ?? null;
@@ -89,14 +97,16 @@ export function StatsView() {
    *  name and counts) is not added twice: with 'ask' the user is asked, with 'replace' it takes the place of the other. */
   const commit = (recs: MatchRecord[], onDup: 'ask' | 'replace'): boolean => {
     const dups: MatchRecord[] = [];
+    const writes: Promise<unknown>[] = [];
     let next = records;
     for (const r of recs) {
       const same = next.find((m) => m.id !== r.id && isSameMatch(m, r));
       if (same && onDup === 'ask') { dups.push(r); continue; }
-      if (same) { next = next.filter((m) => m.id !== same.id); void deleteMatch(same.id); }
+      if (same) { next = next.filter((m) => m.id !== same.id); writes.push(deleteMatch(same.id)); }
       next = [...next.filter((m) => m.id !== r.id), r];
-      void saveMatch(r);
+      writes.push(saveMatch(r));
     }
+    reloadAfter(writes);
     setRecords(next);
     setDup(dups.length ? dups : null);
     return dups.length === 0;
@@ -106,14 +116,14 @@ export function StatsView() {
     const key = normName(name);
     setAliases((cur) => ({ ...cur, [key]: teamId }));
     setRecords((cur) => cur.map((m) => (m.teamId === null && normName(m.teamName) === key ? { ...m, teamId } : m)));
-    void matchName(name, teamId);
+    reloadAfter([matchName(name, teamId)]);
   };
   const unmatch = (name: string) => {
     const key = normName(name);
     const teamId = aliases[key];
     setAliases((cur) => { const { [key]: _gone, ...rest } = cur; return rest; });
     setRecords((cur) => cur.map((m) => (teamId && m.teamId === teamId && normName(m.teamName) === key && m.source !== 'manual' ? { ...m, teamId: null } : m)));
-    void unmatchName(name);
+    reloadAfter([unmatchName(name)]);
   };
   /** Deletes matches. A name of a file that no match carries any more loses its match with a team too: it would only be noise in the
    *  list of names, and a new import proposes the team again from the name. */
@@ -124,7 +134,7 @@ export function StatsView() {
     const removedNames = new Set(records.filter((m) => gone.has(m.id)).map((m) => normName(m.teamName)));
     const orphan = (key: string) => removedNames.has(key) && !names.has(key);
     setRecords((cur) => cur.filter((m) => !gone.has(m.id)));
-    for (const id of ids) void deleteMatch(id);
+    reloadAfter(ids.map((id) => deleteMatch(id)));
     setAliases((cur) => Object.fromEntries(Object.entries(cur).filter(([key]) => !orphan(key))));
     // the stored names too, also the ones this screen has not read yet
     void loadAliases().then((stored) => { if (Object.keys(stored).some(orphan)) void saveAliases(Object.fromEntries(Object.entries(stored).filter(([key]) => !orphan(key)))); });
@@ -171,20 +181,19 @@ export function StatsView() {
           <button key={k} type="button" role="tab" aria-selected={tab === k} aria-pressed={tab === k} onClick={() => setTab(k)}>{t(`st.tab.${k}`)}</button>
         ))}
       </div>
-      <section className="card">
-        <h2>{t('st.title')}</h2>
-        <p>{t('st.intro')}</p>
-        <p className="muted">{t('st.semantics')}</p>
-      </section>
-
       {tab === 'data' && (
         <>
+          <section className="card">
+            <h2>{t('st.title')}</h2>
+            <p>{t('st.intro')}</p>
+            <p className="muted">{t('st.semantics')}</p>
+          </section>
           <section className="card import-card" data-view="stats-import">
             <h2>{t('st.importTitle')}</h2>
-            <StatsFileImport onImported={reload} />
+            <StatsFileImport onImported={reload} onPicked={() => setPickedByFile(true)} />
             <TeamDataTable teams={roster.teams} championships={archive.championships} recordsFor={archive.recordsFor} statsFor={archive.statsFor}
               ownId={roster.pick.ownTeamId} oppId={roster.pick.oppTeamId} {...(roster.pick.ownChampionships ? { ownChampionships: roster.pick.ownChampionships } : {})} {...(roster.pick.oppChampionships ? { oppChampionships: roster.pick.oppChampionships } : {})}
-              onPick={roster.setPick} />
+              onPick={(p) => { setPickedByFile(false); roster.setPick(p); }} {...(pickedByFile ? { pickedNote: t('teamDataPickedByFile') } : {})} />
             {loaded && records.length === 0 && <p role="note">{t('st.noArchive')}</p>}
             {records.length > 1 && (
               <div>
@@ -205,7 +214,7 @@ export function StatsView() {
               <button type="button" aria-pressed={side === 'own'} onClick={() => { setSide('own'); setPreview(null); setIssues([]); }}>{t('lineupOwn')}</button>
               <button type="button" aria-pressed={side === 'opp'} onClick={() => { setSide('opp'); setPreview(null); setIssues([]); }}>{t('lineupOpponent')}</button>
             </div>
-            {!team ? <p className="muted">{t('st.pickTeam')}</p> : (
+            {!team ? <p className="muted" data-stats-pick-team="true">{t(roster.teams.length === 0 ? 'st.pickTeamNone' : 'st.pickTeam')} <button type="button" className="text-link" onClick={() => go('teams')}>{t('goTeams')}</button></p> : (
               <>
                 <h3>{team.name}</h3>
                 <label>{t('st.pasteLabel')}
@@ -255,7 +264,7 @@ export function StatsView() {
                         <tr key={p}>
                           <th scope="row">{t('rotation', { n: p })}</th>
                           {FIELDS.map((f) => (
-                            <td key={f}><input inputMode="numeric" size={4} aria-label={`${t('rotation', { n: p })} ${t(`st.f.${f}`)}`} value={draft[p][f]} onChange={(e) => setDraft({ ...draft, [p]: { ...draft[p], [f]: e.target.value } })} /></td>
+                            <td key={f}><input inputMode="numeric" size={4} aria-label={`${t('rotation', { n: p })} ${t(`st.f.${f}`)}`} value={draft[p][f]} onChange={(e) => { setManualSaved(null); setDraft({ ...draft, [p]: { ...draft[p], [f]: e.target.value } }); }} /></td>
                           ))}
                         </tr>
                       ))}
@@ -264,18 +273,20 @@ export function StatsView() {
                 </div>
                 {manualBad && <p role="alert">{t('st.manualBad')}</p>}
                 <div className="buttons">
-                  <button type="button" className="primary" onClick={() => { const d = draftToData(draft, team.name); if (!d) { setManualBad(true); return; } setManualBad(false); commit([makeRecord(team.id, d, 'manual')], 'replace'); setDraft(emptyDraft()); }}>{t('st.manualSave')}</button>
+                  <button type="button" className="primary" onClick={() => { const d = draftToData(draft, team.name); if (!d) { setManualBad(true); setManualSaved(null); return; } setManualBad(false); commit([makeRecord(team.id, d, 'manual')], 'replace'); setDraft(emptyDraft()); setManualSaved(team.name); }}>{t('st.manualSave')}</button>
                 </div>
+                {manualSaved && <p role="status" data-manual-saved="true">{t('st.manualSaved', { team: manualSaved, champ: t('teamDataNoChamp') })}</p>}
               </>
             )}
           </details>
         </>
       )}
 
-      {tab === 'archive' && <SyncCard />}
       {tab === 'archive' && (
         <StatsArchive records={records} aliases={aliases} teams={roster.teams} focus={[roster.pick.ownTeamId, roster.pick.oppTeamId]} onDelete={removeMatch} onDeleteMany={removeMatches} onMatch={match} onUnmatch={unmatch} />
       )}
+      {/* after the matches: who opens this tab comes for them, the copy in the cloud is a thing apart */}
+      {tab === 'archive' && <SyncCard />}
 
     </div>
   );

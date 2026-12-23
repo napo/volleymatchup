@@ -153,7 +153,8 @@ export interface WheelSceneOptions {
 }
 
 
-export const WHEEL_SCENE_SIZE = { width: 190, height: 166 } as const;
+/** The outer hexagon (180 wide, 156 high) with a margin all around: the phase numbers are written there, outside the slices. */
+export const WHEEL_SCENE_SIZE = { width: 190, height: 176 } as const;
 
 /** The assembled wheel for a start: the inner hexagon (own team) turned over the outer one (opponent). */
 export function buildWheelScene(options: WheelSceneOptions): Scene {
@@ -215,7 +216,8 @@ function startOutline(alignment: Alignment, cx: number, cy: number): Node {
 /** Order of play on the rim of the outer hexagon, with the marks of the coach's requests and the sign of the data estimate when given. */
 function phaseNumbers(alignment: Alignment, cx: number, cy: number, palette: WheelPalette, marks?: ReadonlyArray<{ want: number; avoid: number }>, size = 3.4, edges?: WheelSceneOptions['edges']): Node {
   const nodes: Node[] = alignment.phaseSlots.map((slot, index): Node => {
-    const [x, y] = polar(cx, cy, OUTER_RADIUS * 0.93, slot * 30 + 15);
+    // Outside the hexagon, clear of its edge by a little more than half the text: a number never sits on the labels of a slice.
+    const [x, y] = polar(cx, cy, hexRadiusAt(slot * 30 + 15, OUTER_RADIUS) + size * 0.7 + 0.8, slot * 30 + 15);
     const edge = edges?.[index];
     if (edge) {
       const text = `${index + 1}${EDGE_SIGN[edge.tone]}${edge.pct !== undefined ? ` ${edge.pct}%` : ''}`;
@@ -229,7 +231,7 @@ function phaseNumbers(alignment: Alignment, cx: number, cy: number, palette: Whe
     const want = m?.want ?? 0;
     const avoid = m?.avoid ?? 0;
     const tail = `${want ? `\u2713${want > 1 ? want : ''}` : ''}${avoid ? `${want ? ' ' : ''}!${avoid > 1 ? avoid : ''}` : ''}`;
-    if (!tail) return { kind: 'text', x: round(x), y: round(y + 1.2), text: String(index + 1), size, anchor: 'middle', fill: palette.muted, attrs: { 'data-phase': index + 1 } };
+    if (!tail) return { kind: 'text', x: round(x), y: round(y + size * 0.35), text: String(index + 1), size, anchor: 'middle', fill: palette.muted, attrs: { 'data-phase': index + 1 } };
     // A longer text grows away from the wheel, so it does not cover the labels of the slices.
     const dx = x - cx;
     const anchor: 'start' | 'middle' | 'end' = dx > 25 ? 'start' : dx < -25 ? 'end' : 'middle';

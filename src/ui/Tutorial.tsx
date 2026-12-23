@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Maurizio Napolitano <maurizio.napolitano@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { useEffect, useMemo, useRef, useState } from 'react';
-import type { MatchupStart } from '../core/clash/phases';
+import { phasesOf, type MatchupStart } from '../core/clash/phases';
 import { setterPositionOfRotation, type RotationIndex } from '../core/rotation/types';
 import { EDGE_SIGN, estimateStarts, phaseEdges, teamStatsFromData, type TeamStats } from '../core/stats/profile';
 import type { MessageKey } from '../i18n/messages';
@@ -12,8 +12,9 @@ import { sliceKindLabel } from '../render/wheel/roles-label';
 import { buildWheelScene } from '../render/wheel/scene';
 import { sceneToSvg } from '../render/svg';
 import { useApp } from './app-state';
+import { buildCourt } from './court-model';
 import { Modal } from './Modal';
-import type { Section } from './nav';
+import { useNav, type Section } from './nav';
 import { EXAMPLE_MARKS, TUTORIAL_SLIDES, type TutorialSlide, type WheelMotion } from './tutorial-slides';
 import { wheelEdges } from './use-data-edges';
 import { useInnerTurn } from './use-inner-turn';
@@ -23,7 +24,8 @@ export const TUTORIAL_OWN = 'Melodic Spikers';
 export const TUTORIAL_OPP = 'Hollywood Blockers';
 
 const FIRST_START: MatchupStart = { ra0: 0, rb0: 0, aServesFirst: true };
-const STEP_MS: Record<WheelMotion | 'data', number> = { none: 0, focus: 2200, turn: 2000, phases: 1300, marks: 0, data: 2600 };
+const STEP_MS: Record<WheelMotion | 'data' | 'court', number> = { none: 0, focus: 2200, turn: 2000, phases: 1300, marks: 0, data: 2600, court: 2400 };
+const FIRST_PHASES = phasesOf(FIRST_START.ra0, FIRST_START.rb0, FIRST_START.aServesFirst);
 const SECTION_LABEL: Record<Section, MessageKey> = {
   wheel: 'tut.navWheel', teams: 'navTeams', lineups: 'navLineups', tactics: 'navTactics', stats: 'navStats', history: 'navHistory', print: 'navPrint', info: 'navInfo', faq: 'hdr.faq',
 };
@@ -146,6 +148,32 @@ function DataLadder({ demo }: { demo: DemoData }) {
   );
 }
 
+/** The court of the phase, the one next to the wheel (below it on a phone): the standard schemes, phase after phase. */
+function PhaseCourtDemo({ step }: { step: number }) {
+  const { t } = useApp();
+  const n = step % FIRST_PHASES.length;
+  const phase = FIRST_PHASES[n]!;
+  const svg = useMemo(() => sceneToSvg(buildCourt({
+    moment: 'start', aServes: phase.aServes, orientation: 'horizontal', liberoOn: true, captions: true, pairsOn: true, selection: null,
+    own: { team: null, lineup: null, setterPosition: phase.A.setterPosition },
+    opp: { team: null, lineup: null, setterPosition: phase.B.setterPosition },
+    labels: {
+      ownName: TUTORIAL_OWN, oppName: TUTORIAL_OPP, tag: (r) => t('inRotation', { n: r }), roleCode: (r) => t(`role.${r}`),
+      action: (c) => (c.view === 'reception' ? t('action.reception') : c.view === 'defense' ? t(c.context === 'afterReception' ? 'action.defense' : 'action.serveDefense') : ''),
+      title: t('phaseCourtTitle'), description: t('courtDescription'),
+    },
+  }).scene, { physicalSize: false }), [phase, t]);
+  return (
+    <figure className="tutorial-figure">
+      <div className="tutorial-wheel" data-tutorial-court={n + 1} dangerouslySetInnerHTML={{ __html: svg }} />
+      <figcaption className="tutorial-teams">
+        <span>{t('tut.phaseNow', { n: n + 1 })}</span>
+        <span>{t('tut.courtStandard')}</span>
+      </figcaption>
+    </figure>
+  );
+}
+
 /** The printable board, as "Build it" makes it, with the download of the PDF. */
 function Board() {
   const { t, settings } = useApp();
@@ -157,7 +185,7 @@ function Board() {
     setState('working');
     try {
       const { scenesToPdf } = await import('../pdf/pdf');
-      const bytes = await scenesToPdf(buildBoardScenes(options), { title: t('printTitle'), subject: 'MatchUp', keywords: ['volleyball', 'matchup'] });
+      const bytes = await scenesToPdf(buildBoardScenes(options), { title: t('printPdfTitle'), subject: 'MatchUp', keywords: ['volleyball', 'matchup'] });
       downloadBytes(`matchup-board-${settings.language}.pdf`, bytes, 'application/pdf');
       setState('idle');
     } catch { setState('error'); }
@@ -178,13 +206,14 @@ function Board() {
 /** A short guide in slides, opened from the FAQ and from About. Everything drawn is the app's own drawing. */
 export function Tutorial({ onClose }: { onClose: () => void }) {
   const { t, settings } = useApp();
+  const goTo = useNav();
   const [index, setIndex] = useState(0);
   const [step, setStep] = useState(0);
   const still = settings.still || reducedMotion();
   const [playing, setPlaying] = useState(!still);
   const slide = TUTORIAL_SLIDES[index]!;
   const kind = slide.visual.kind;
-  const motion: WheelMotion | 'data' = slide.visual.kind === 'wheel' ? slide.visual.motion : kind === 'dataWheel' ? 'data' : 'none';
+  const motion: WheelMotion | 'data' | 'court' = slide.visual.kind === 'wheel' ? slide.visual.motion : kind === 'dataWheel' ? 'data' : kind === 'court' ? 'court' : 'none';
   const moving = STEP_MS[motion] > 0;
   const demo = useDemo(kind === 'dataWheel' || kind === 'dataLadder');
 
@@ -214,10 +243,11 @@ export function Tutorial({ onClose }: { onClose: () => void }) {
             {visual.kind === 'wheel' && <TutorialWheel slide={visual} step={step} />}
             {visual.kind === 'dataWheel' && <DataWheel demo={demo} step={step} />}
             {visual.kind === 'dataLadder' && <DataLadder demo={demo} />}
+            {visual.kind === 'court' && <PhaseCourtDemo step={step} />}
             {visual.kind === 'board' && <Board />}
             {visual.kind === 'sections' && (
               <ul className="tutorial-sections">
-                {visual.sections.map((s) => <li key={s}><span className="tutorial-chip">{t(SECTION_LABEL[s])}</span></li>)}
+                {visual.sections.map((s) => <li key={s}><button type="button" className="tutorial-chip" data-tutorial-go={s} onClick={() => { onClose(); goTo(s); }}>{t('tut.goTo', { section: t(SECTION_LABEL[s]) })}</button></li>)}
               </ul>
             )}
           </div>

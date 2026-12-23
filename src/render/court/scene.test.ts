@@ -60,6 +60,14 @@ describe('court scene', () => {
       expect(svg).toContain('>Ricezione<');
     }
   });
+  it('cuts neither a long team name nor the action in the headers: the action has its own line under the name', () => {
+    for (const o of ['vertical', 'horizontal'] as const) {
+      const svg = sceneToSvg(buildCourtScene({ orientation: o, a: { name: 'Hollywood Blockers', tag: 'in P1', action: 'Battuta e difesa', tokens: [] }, b: { name: 'Melodic Spikers', tag: 'in P1', action: 'Serve and defence', tokens: [] }, pairs: [] }));
+      for (const whole of ['Hollywood Blockers', 'Melodic Spikers', 'Battuta e difesa', 'Serve and defence']) expect(svg).toContain(`>${whole}<`);
+      const y = (attr: string) => Number(new RegExp(`<text[^>]*${attr}[^>]*>`).exec(svg)![0].match(/ y="([\d.]+)"/)![1]);
+      expect(y('data-team-action="A"')).toBeGreaterThan(y('data-team-name="A"'));
+    }
+  });
   it('draws the solid setter ring only around the setter, in both orientations', () => {
     for (const o of ['vertical', 'horizontal'] as const) {
       const svg = sceneToSvg(opts(o));

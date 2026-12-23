@@ -21,6 +21,8 @@ export type TutorialVisual =
   | { kind: 'dataWheel' }
   /** The six starts of my team ranked by the estimate from the demo file. */
   | { kind: 'dataLadder' }
+  /** The court of the phase, as it sits next to the wheel: it follows the phases one after the other. */
+  | { kind: 'court' }
   /** The printable board, as it comes out of "Build it", with its download. */
   | { kind: 'board' };
 
@@ -37,6 +39,7 @@ export const TUTORIAL_SLIDES: readonly TutorialSlide[] = [
   { id: 'slices', title: 'tut.slices.title', text: 'tut.slices.text', visual: { kind: 'wheel', motion: 'none', codeOnly: true } },
   { id: 'turn', title: 'tut.turn.title', text: 'tut.turn.text', visual: { kind: 'wheel', motion: 'turn' } },
   { id: 'phases', title: 'tut.phases.title', text: 'tut.phases.text', visual: { kind: 'wheel', motion: 'phases' } },
+  { id: 'court', title: 'tut.court.title', text: 'tut.court.text', visual: { kind: 'court' } },
   { id: 'att', title: 'tut.att.title', text: 'tut.att.text', visual: { kind: 'wheel', motion: 'none' } },
   { id: 'teams', title: 'tut.teams.title', text: 'tut.teams.text', visual: { kind: 'sections', sections: ['teams', 'lineups'] } },
   { id: 'data', title: 'tut.data.title', text: 'tut.data.text', visual: { kind: 'sections', sections: ['stats'] } },

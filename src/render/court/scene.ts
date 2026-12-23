@@ -261,6 +261,7 @@ function placeCaptions(orientation: Orientation, placed: Placed[], tags: Box[], 
   return out;
 }
 
+/** The header of a side, on two lines so that nothing is cut: the name with the rotation tag, and under them what the team is doing. */
 function headerNodes(orientation: Orientation, side: Side, input: CourtSideInput, c: Colors): Node[] {
   const out: Node[] = [];
   const size = 14;
@@ -272,18 +273,19 @@ function headerNodes(orientation: Orientation, side: Side, input: CourtSideInput
     span = COURT_HALF - 12; y = 0;
     x = side === 'A' ? SERVICE : SERVICE + COURT_HALF + 12;
   }
-  const name = input.name ? fit(input.name, span * 0.5, size) : '';
+  const tagW = input.tag ? Math.max(40, widthOf(input.tag, 15) + 14) : 0;
+  const name = input.name ? fit(input.name, span - (tagW > 0 ? tagW + 8 : 0), size) : '';
   if (name) out.push(text(x, y + 17, name, size, c, { anchor: 'start', bold: true, attrs: { 'data-team-name': side } }));
   let cursor = x + widthOf(name, size) + 8;
   if (input.tag) {
-    const w = Math.max(40, widthOf(input.tag, 15) + 14);
+    const w = tagW;
     out.push(group(`rotation-tag-${side}`, [
       { kind: 'rect', x: cursor, y, width: w, height: 24, radius: 6, fill: side === 'A' ? c.own : '#FFFFFF', stroke: side === 'A' ? c.own : c.opponent, strokeWidth: 2, ...(side === 'B' ? { dash: [4, 2] as const } : {}) },
       text(cursor + w / 2, y + 17, input.tag, 15, c, { bold: true, fill: side === 'A' ? '#FFFFFF' : c.line }),
     ], { 'data-rotation-tag': side }));
     cursor += w;
   }
-  if (input.action) out.push(text(x + span, y + 17, fit(input.action, Math.max(40, span - (cursor - x) - 8), 12), 12, c, { anchor: 'end', fill: c.muted, attrs: { 'data-team-action': side } }));
+  if (input.action) out.push(text(x, y + 34, fit(input.action, span, 11), 11, c, { anchor: 'start', fill: c.muted, attrs: { 'data-team-action': side } }));
   return out;
 }
 

@@ -33,6 +33,9 @@ import { EDGE_SIGN, rotationReading, type TeamStats } from '../core/stats/profil
 import { useWheelDrag } from './use-wheel-drag';
 import { useInnerTurn } from './use-inner-turn';
 import { TodayMatchCard } from './TodayMatchCard';
+import { useNav } from './nav';
+// The tutorial is loaded when it is asked for: the first screen stays light.
+const Tutorial = lazy(() => import('./Tutorial').then((m) => ({ default: m.Tutorial })));
 
 const DEFAULT_START: MatchupStart = { ra0: 0, rb0: 0, aServesFirst: true };
 
@@ -58,6 +61,10 @@ export function WheelView() {
   const [phaseView, setPhaseView] = useState<'state' | 'data'>('state');
   const [advisorOpen, setAdvisorOpen] = useState(false);
   const [notice, setNotice] = useState<MatchupStart | null>(null);
+  // Who set the start of the notice: the advisor, or "prepare" of today's match (the wheel is then below the card, out of sight).
+  const [noticeFrom, setNoticeFrom] = useState<'advisor' | 'today'>('advisor');
+  const [tutorialOpen, setTutorialOpen] = useState(false);
+  const goTo = useNav();
   const closeAdvisor = useCallback(() => setAdvisorOpen(false), []);
   const stage = useRef<HTMLDivElement>(null);
 
@@ -138,7 +145,6 @@ export function WheelView() {
   };
   const go = (event: { preventDefault: () => void }, which: 'court' | 'tactics') => { event.preventDefault(); setSide(which); setTimeout(() => slideTo('wheel-side'), 0); };
   const backToWheel = (event: { preventDefault: () => void }) => { event.preventDefault(); slideTo('wheel-main'); };
-  const kindText = phase.aServes ? t('phaseOwnServes') : t('phaseOwnReceives');
 
   return (
     <div className="wheel-view">
@@ -149,14 +155,23 @@ export function WheelView() {
             <span aria-hidden="true">{'⚙ '}</span>{t('advisorButton')}
           </button>
         </div>
+        {!names.ownPicked && !names.oppPicked && (
+          <p className="first-steps" data-first-steps="true">
+            <span>{t('wheelFirstHint')}</span>
+            <button type="button" onClick={() => goTo('teams')} data-first-steps-teams="true">{t('goTeams')}</button>
+            <button type="button" onClick={() => setTutorialOpen(true)} data-open-tutorial="true">{t('tut.open')}</button>
+          </p>
+        )}
+        {tutorialOpen && <Suspense fallback={null}><Tutorial onClose={() => setTutorialOpen(false)} /></Suspense>}
+        <TodayMatchCard start={settings.wheel} onStart={(next) => { setStart(next); setNoticeFrom('today'); setNotice(next); setTimeout(() => slideTo('wheel-notice'), 0); }} data={data} />
+        {advisorOpen && <Suspense fallback={null}><TacticsAdvisor onApply={(next) => { setStart(next); setNoticeFrom('advisor'); setNotice(next); setTimeout(() => slideTo('wheel-notice'), 0); }} onClose={closeAdvisor} /></Suspense>}
+        {/* right above the starts and the wheel: what was set is read where it shows */}
         {notice && (
-          <p className="notice" role="status" data-advisor-notice="true">
-            {t('advisorDone', { a: setterPositionOfRotation(notice.ra0), b: setterPositionOfRotation(notice.rb0), who: notice.aServesFirst ? t('firstOwn') : t('firstOpp') })}
+          <p className="notice" role="status" id="wheel-notice" tabIndex={-1} data-advisor-notice={noticeFrom}>
+            {t(noticeFrom === 'today' ? 'today.prepared' : 'advisorDone', { a: setterPositionOfRotation(notice.ra0), b: setterPositionOfRotation(notice.rb0), who: notice.aServesFirst ? t('firstOwn') : t('firstOpp') })}
             {' '}<button type="button" onClick={() => setNotice(null)}>{t('advisorDoneClose')}</button>
           </p>
         )}
-        <TodayMatchCard start={settings.wheel} onStart={setStart} data={data} />
-        {advisorOpen && <Suspense fallback={null}><TacticsAdvisor onApply={(next) => { setStart(next); setNotice(next); }} onClose={closeAdvisor} /></Suspense>}
         <div className="controls">
           <label>{names.ownPicked ? t('startOwnNamed', { team: names.own }) : t('startOwn')}
             <select value={settings.wheel.ra0} onChange={(e) => setStart({ ...settings.wheel, ra0: Number(e.target.value) as RotationIndex })} data-start-select="A">{rotationOptions('ra0')}</select>
@@ -200,7 +215,8 @@ export function WheelView() {
           <button type="button" className="help-toggle" onClick={() => setHelpOpen(!helpOpen)} aria-expanded={helpOpen} aria-controls="wheel-help" aria-label={t('wheelHelpToggle')} title={t('wheelHelpToggle')} data-help-toggle="true">?</button>
         </div>
         {helpOpen && <p id="wheel-help" className="muted" role="note">{t('wheelHelp')}</p>}
-        <div className="reset-all-row"><ResetAll onDone={() => { setSelectedPhase(0); setPhaseView('state'); }} /></div>
+        {/* only when there is something to remove: with no team and no request the button above already puts the wheel back */}
+        {(names.ownPicked || names.oppPicked || tactics.intents.length > 0) && <div className="reset-all-row"><ResetAll onDone={() => { setSelectedPhase(0); setPhaseView('state'); }} /></div>}
 
         <div className="phase-nav">
           <button type="button" onClick={() => setSelectedPhase((selectedPhase + 11) % 12)} aria-label={t('phasePrev')} data-phase-nav="previous">{'←'}</button>
@@ -218,7 +234,6 @@ export function WheelView() {
             ) : (
               <>
                 <p><PhaseSentence ownServes={phase.aServes} ownSetter={phase.A.setterPosition} oppSetter={phase.B.setterPosition} /></p>
-                <p>{kindText}</p>
                 <p data-structures={`${phase.A.structure}-${phase.B.structure}`}>{t('clashPlain', { a: phase.A.structure === 'ATT3' ? 3 : 2, b: phase.B.structure === 'ATT3' ? 3 : 2 })}</p>
                 <SystemNote />
                 {reasonEdge && <p className="phase-switch"><button type="button" className="link" onClick={() => setPhaseView('data')} data-phase-view="data">{t('phaseShowData')}</button></p>}

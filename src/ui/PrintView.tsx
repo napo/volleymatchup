@@ -33,7 +33,7 @@ export function PrintView() {
     try {
       // pdf-lib is loaded only when a PDF is asked for: the first screen stays light.
       const { scenesToPdf } = await import('../pdf/pdf');
-      const bytes = await scenesToPdf(buildBoardScenes(options), { title: t('printTitle'), subject: 'MatchUp', keywords: ['volleyball', 'matchup'] });
+      const bytes = await scenesToPdf(buildBoardScenes(options), { title: t('printPdfTitle'), subject: 'MatchUp', keywords: ['volleyball', 'matchup'] });
       downloadBytes(`matchup-board-${settings.language}${bw ? '-bw' : ''}.pdf`, bytes, 'application/pdf');
       setState('idle');
     } catch {

@@ -28,7 +28,7 @@ export function ResetAll({ onDone }: { onDone?: () => void }) {
     <div role="alertdialog" aria-label={t('resetAll')} className="reset-all-ask" data-reset-all-ask="true">
       <p>{t('resetAllAsk')}</p>
       <div className="buttons">
-        <button type="button" className="primary" onClick={run} data-reset-all-yes="true">{t('resetAllYes')}</button>
+        <button type="button" className="danger" onClick={run} data-reset-all-yes="true">{t('resetAllYes')}</button>
         <button type="button" onClick={() => setAsking(false)}>{t('teamNewCancel')}</button>
       </div>
     </div>

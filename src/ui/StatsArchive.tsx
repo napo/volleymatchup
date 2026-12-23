@@ -29,6 +29,8 @@ export function StatsArchive({ records, aliases, teams, focus, onDelete, onDelet
   // Matches flagged for deletion, and the second step that asks to confirm (nothing is deleted with one tap).
   const [flagged, setFlagged] = useState<ReadonlySet<string>>(new Set());
   const [confirming, setConfirming] = useState(false);
+  // The match whose own button was pressed: the row asks to confirm in place, where the finger is.
+  const [asking, setAsking] = useState<string | null>(null);
   const teamName = (id: string | null): string | null => (id ? teams.find((x) => x.id === id)?.name ?? null : null);
   const ordered = latestMatches(records, null);
   const view = useTableView(ordered, [
@@ -96,7 +98,7 @@ export function StatsArchive({ records, aliases, teams, focus, onDelete, onDelet
           <>
           <TableFilter view={view} label={t('st.arch.filter')} />
           <div className="table-wrap">
-            <table className="starts">
+            <table className="starts stacked" data-table="archive">
               <thead><tr>
                 <th scope="col"><input type="checkbox" checked={allFlagged} onChange={flagAll} aria-label={t('st.arch.selectAll')} data-arch-select-all="true" /></th>
                 <SortHeader view={view} column="date">{t('st.arch.date')}</SortHeader>
@@ -110,15 +112,17 @@ export function StatsArchive({ records, aliases, teams, focus, onDelete, onDelet
               <tbody>
                 {view.rows.map((r) => (
                   <tr key={r.id} className={flagged.has(r.id) ? 'is-flagged' : undefined}>
-                    <td><input type="checkbox" checked={flagged.has(r.id)} onChange={() => flag(r.id)} aria-label={t('st.arch.selectOne', { name: r.teamName, date: dateOf(r) })} data-arch-select={r.id} /></td>
+                    <td className="row-check"><input type="checkbox" checked={flagged.has(r.id)} onChange={() => flag(r.id)} aria-label={t('st.arch.selectOne', { name: r.teamName, date: dateOf(r) })} data-arch-select={r.id} /></td>
                     <th scope="row">{dateOf(r)}</th>
-                    <td>{r.teamName}</td>
-                    <td>{r.opponentName ?? '-'}</td>
-                    <td>{r.championship ?? '-'}</td>
-                    <td>{t(`st.src.${r.source}`)}</td>
-                    <td>{r.data.sample.rallies}</td>
-                    <td>{teamName(r.teamId) ?? t('st.arch.unmatched')}</td>
-                    <td><button type="button" aria-label={t('st.arch.deleteOne', { name: r.teamName, date: dateOf(r) })} onClick={() => onDelete(r.id)}>{t('st.arch.delete')}</button></td>
+                    <td data-label={t('st.arch.nameInFile')}>{r.teamName}</td>
+                    <td data-label={t('st.arch.opponent')}>{r.opponentName ?? '-'}</td>
+                    <td data-label={t('teamDataChampionship')}>{r.championship ?? '-'}</td>
+                    <td data-label={t('st.arch.source')}>{t(`st.src.${r.source}`)}</td>
+                    <td data-label={t('st.arch.rallies')}>{r.data.sample.rallies}</td>
+                    <td data-label={t('st.arch.team')} data-arch-team={r.id}>{teamName(r.teamId) ?? t('st.arch.unmatched')}</td>
+                    <td>{asking === r.id
+                      ? <span role="alert" className="row-ask" data-arch-ask={r.id}><button type="button" className="danger" onClick={() => { onDelete(r.id); setAsking(null); }} data-arch-delete-one-confirm={r.id}>{t('st.arch.confirmYes1')}</button> <button type="button" onClick={() => setAsking(null)}>{t('st.arch.confirmNo')}</button></span>
+                      : <button type="button" aria-label={t('st.arch.deleteOne', { name: r.teamName, date: dateOf(r) })} onClick={() => setAsking(r.id)} data-arch-delete-one={r.id}>{t('st.arch.delete')}</button>}</td>
                   </tr>
                 ))}
               </tbody>
@@ -172,7 +176,7 @@ export function StatsArchive({ records, aliases, teams, focus, onDelete, onDelet
               {matched.map(([key, id]) => (
                 <li key={key}>
                   {t('st.names.is', { name: original(key), team: teamName(id) ?? '' })}{' '}
-                  <button type="button" aria-label={t('st.names.undo', { name: original(key) })} onClick={() => onUnmatch(original(key))}>{t('st.arch.delete')}</button>
+                  <button type="button" aria-label={t('st.names.undo', { name: original(key) })} onClick={() => onUnmatch(original(key))} data-name-unmatch="true">{t('st.names.unmatch')}</button>
                 </li>
               ))}
             </ul>

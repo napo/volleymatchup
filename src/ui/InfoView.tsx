@@ -5,7 +5,7 @@ import { useState } from 'react';
 import { useApp } from './app-state';
 import { BackupPanel } from './BackupPanel';
 import { DownloadLinks } from './DownloadLinks';
-import { INFO_TABS, takeInfoTab, type InfoTab } from './info-tab';
+import { INFO_TABS, rememberInfoTab, takeInfoTab, type InfoTab } from './info-tab';
 import { PaypalButton } from './PaypalButton';
 import { Tutorial } from './Tutorial';
 import { UpdatePanel } from './UpdatePanel';
@@ -25,7 +25,7 @@ export function InfoView() {
       <h2 id="info-title">{t('infoTitle')}</h2>
       <div role="tablist" aria-label={t('info.tabs')} className="subtabs">
         {TABS.map((k) => (
-          <button key={k} type="button" role="tab" id={`info-${k}`} aria-selected={tab === k} aria-pressed={tab === k} aria-controls={`info-${k}-panel`} data-tab={k} onClick={() => setTab(k)}>{t(`info.tab.${k}`)}</button>
+          <button key={k} type="button" role="tab" id={`info-${k}`} aria-selected={tab === k} aria-pressed={tab === k} aria-controls={`info-${k}-panel`} data-tab={k} onClick={() => { setTab(k); rememberInfoTab(k); }}>{t(`info.tab.${k}`)}</button>
         ))}
       </div>
       <div role="tabpanel" id={`info-${tab}-panel`} aria-labelledby={`info-${tab}`} className="info-panel">

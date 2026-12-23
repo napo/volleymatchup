@@ -50,7 +50,7 @@ function build(key: string, name: string, rows: readonly Row[]): { team: Team; l
     return { id, jersey, role, label: surname, notes: '' };
   });
   const when = '2026-01-01T00:00:00.000Z';
-  const team: Team = { id: `demo-${key}`, name, system: '5-1', players, demo: true, notes: 'Fictitious demo data from the OpenVolleyScout demo match / dati dimostrativi fittizi dalla partita demo di OpenVolleyScout', updatedAt: when };
+  const team: Team = { id: `demo-${key}`, name, system: '5-1', players, demo: true, notes: '', updatedAt: when };
   const lineup: Lineup = { id: `demo-${key}-set1`, teamId: team.id, name: 'Set 1', system: '5-1', assignment, setterPosition: 1, notes: '', updatedAt: when };
   return { team, lineup };
 }

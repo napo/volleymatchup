@@ -130,7 +130,8 @@ export function buildOuterPage(options: BoardOptions): Scene {
     ...L(118, 238, t('print.print.text'), 42, 3.1),
     scaleBar(118, 256, ctx),
   ]));
-  children.push(...L(12, 286, t('print.credit'), 186, 2.7, { fill: palette.muted }));
+  // Two lines: on one the sentence is longer than the page (130 characters of this size stay within the 186 mm between the margins).
+  children.push(...L(12, 283, t('print.credit'), 130, 2.7, { fill: palette.muted }));
   return { width: A4.width, height: A4.height, children, title: t('print.p1.title') };
 }
 
@@ -340,7 +341,7 @@ export function buildInnerPage(options: BoardOptions): Scene {
     ...L(12, 273, `${t('print.turn')} ${t('print.use')}`, 118, 3, { fill: palette.ink }),
     ...L(12, 282, t('print.useExample'), 118, 3, { fill: palette.muted }),
   ]));
-  children.push(...L(12, 290, t('print.credit'), 186, 2.5, { fill: palette.muted }));
+  children.push(...L(12, 287.5, t('print.credit'), 130, 2.5, { fill: palette.muted }));
   return { width: A4.width, height: A4.height, children, title: t('print.p2.title') };
 }
 

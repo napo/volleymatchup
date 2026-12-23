@@ -2,7 +2,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { describe, expect, it } from 'vitest';
 import { sceneToSvg } from '../svg';
-import { buildWheelScene } from './scene';
+import { hexRadiusAt } from './geometry';
+import { OUTER_RADIUS, WHEEL_SCENE_SIZE, buildWheelScene } from './scene';
 
 const base = { start: { ra0: 1, rb0: 1, aServesFirst: true } as never, structureLabel: () => 'ATT2', rolesLabel: () => 'x y' };
 const sizes = (svg: string): number[] => [...svg.matchAll(/font-size="([\d.]+)"/g)].map((m) => Number(m[1]));
@@ -14,6 +15,32 @@ describe('wheel scene, compact', () => {
     expect(Math.max(...sizes(compact))).toBeGreaterThan(Math.max(...sizes(normal)));
     expect(normal).toContain('data-front-roles');
     expect(compact).not.toContain('data-front-roles');
+  });
+});
+
+describe('phase numbers', () => {
+  it('writes the 12 numbers outside the outer hexagon and inside the drawing, on the phone and on the desktop', () => {
+    for (const compact of [false, true]) {
+      for (const start of [{ ra0: 0, rb0: 0, aServesFirst: true }, { ra0: 3, rb0: 5, aServesFirst: false }]) {
+        const svg = sceneToSvg(buildWheelScene({ ...base, start: start as never, phaseNumbers: true, compact }), { physicalSize: false });
+        const texts = [...svg.matchAll(/<text[^>]*>/g)].map((m) => m[0]).filter((tag) => tag.includes('data-phase='));
+        expect(texts).toHaveLength(12);
+        for (const tag of texts) {
+          const num = (name: string): number => Number(new RegExp(` ${name}="([\\d.-]+)"`).exec(tag)![1]);
+          const [x, y, size] = [num('x'), num('y'), num('font-size')];
+          // the box of two digits around the middle of the text (y is the baseline)
+          const [halfW, halfH, midY] = [size * 0.6, size * 0.36, y - size * 0.35];
+          expect(x - halfW).toBeGreaterThanOrEqual(0);
+          expect(x + halfW).toBeLessThanOrEqual(WHEEL_SCENE_SIZE.width);
+          expect(midY - halfH).toBeGreaterThanOrEqual(0);
+          expect(midY + halfH).toBeLessThanOrEqual(WHEEL_SCENE_SIZE.height);
+          const [dx, dy] = [x - WHEEL_SCENE_SIZE.width / 2, midY - WHEEL_SCENE_SIZE.height / 2];
+          const degrees = (Math.atan2(dx, -dy) * 180) / Math.PI;
+          // clear of the edge of the hexagon by at least half the height of the text
+          expect(Math.hypot(dx, dy)).toBeGreaterThan(hexRadiusAt(degrees, OUTER_RADIUS) + halfH);
+        }
+      }
+    }
   });
 });
 

@@ -17,6 +17,7 @@ import { CourtStage } from './CourtStage';
 import { buildCourt, playerName } from './court-model';
 import type { Selection } from './court-model';
 import { sidesOf, useRoster, useSideNames } from './roster-state';
+import { useNav } from './nav';
 
 const POSITIONS: readonly CourtPos[] = [1, 2, 3, 4, 5, 6];
 
@@ -25,6 +26,9 @@ export function LineupsView() {
   const roster = useRoster();
   const names = useSideNames({ own: t('courtOwnName'), opp: t('courtOppName') });
   const { teams, lineups, schemes, pick, setPick } = roster;
+  const go = useNav();
+  // The lineup or the scheme whose delete button was pressed: the second tap deletes (work made by hand is not lost by a slip).
+  const [asking, setAsking] = useState<string | null>(null);
   const [ownSetter, setOwnSetter] = useState<CourtPos | null>(null);
   const [oppSetter, setOppSetter] = useState<CourtPos>(1);
   const [aServes, setAServes] = useState(false);
@@ -40,6 +44,8 @@ export function LineupsView() {
   const [activeSchemeId, setActiveSchemeId] = useState('');
   const [schemeName, setSchemeName] = useState('');
   const [saved, setSaved] = useState(false);
+  /** The lineup just deleted, to say it: when it was the only one a new one is made from the roster and the screen looks the same. */
+  const [deleted, setDeleted] = useState<{ name: string; remade: boolean } | null>(null);
 
   const roleCode = (r: Role): string => t(`role.${r}`);
   const roleName = (r: Role): string => t(`roleName.${r}`);
@@ -110,9 +116,10 @@ export function LineupsView() {
     <div className="lineups-view">
       <section className="card">
         <h2>{t('lineupsTitle')}</h2>
-        {teams.length === 0 && <p className="muted">{t('lineupNeedTeam')}</p>}
+        <p className="muted" data-lineups-intro="true">{t('lineupsIntro')}</p>
+        {teams.length === 0 && <p className="muted" data-lineup-need-team="true">{t('lineupNeedTeam')} <button type="button" className="text-link" onClick={() => go('teams')}>{t('goTeams')}</button></p>}
         <div className="controls">
-          {teamSelect(pick.ownTeamId, (v) => setPick({ ownTeamId: v, ownLineupId: '' }), t('lineupOwn'))}
+          {teamSelect(pick.ownTeamId, (v) => { setDeleted(null); setPick({ ownTeamId: v, ownLineupId: '' }); }, t('lineupOwn'))}
           {ownTeam && (
             <label>{t('lineupSelect')}
               <select value={ownLineup?.id ?? ''} onChange={(e) => setPick({ ownLineupId: e.target.value })}>
@@ -127,9 +134,15 @@ export function LineupsView() {
           <div className="buttons">
             <button type="button" onClick={() => { const l = lineupFromRoster(ownTeam, `${ownTeam.name} ${ownLineups.length + 1}`); setLineup(l); setPick({ ownLineupId: l.id }); }}>{t('lineupNew')}</button>
             {ownLineup && <button type="button" onClick={() => { const l = duplicateLineup(ownLineup, `${ownLineup.name} (2)`); setLineup(l); setPick({ ownLineupId: l.id }); }}>{t('lineupDuplicate')}</button>}
-            {ownLineup && <button type="button" onClick={() => { roster.removeLineup(ownLineup.id); setPick({ ownLineupId: '' }); }}>{t('lineupDelete')}</button>}
+            {ownLineup && (asking !== `lineup:${ownLineup.id}`
+              ? <button type="button" onClick={() => { setDeleted(null); setAsking(`lineup:${ownLineup.id}`); }} data-lineup-delete="true">{t('lineupDelete')}</button>
+              : <>
+                <button type="button" className="danger" onClick={() => { setDeleted({ name: ownLineup.name, remade: ownLineups.length === 1 }); roster.removeLineup(ownLineup.id); setPick({ ownLineupId: '' }); setAsking(null); }} data-lineup-delete-confirm="true">{t('confirmDeleteLineup')}</button>
+                <button type="button" onClick={() => setAsking(null)}>{t('teamNewCancel')}</button>
+              </>)}
           </div>
         )}
+        {deleted && <p role="status" data-lineup-deleted="true">{t(deleted.remade ? 'lineupDeletedRemade' : 'lineupDeleted', { name: deleted.name })}</p>}
         {ownTeam && ownLineup && (
           <details open>
             <summary>{ownLineup.name}</summary>
@@ -201,16 +214,19 @@ export function LineupsView() {
           <div role="group" aria-label={t('momentLabel')} className="segmented wrap">
             {MOMENTS.map((m) => <button key={m} type="button" aria-pressed={moment === m} onClick={() => { setMoment(m); setEditing(false); setActiveSchemeId(''); }}>{t(`moment.${m}`)}</button>)}
           </div>
-          <div role="group" aria-label={t('lineupServes')} className="segmented">
-            <button type="button" aria-pressed={aServes} onClick={() => { setAServes(true); setEditing(false); setActiveSchemeId(''); }}>{names.own}</button>
-            <button type="button" aria-pressed={!aServes} onClick={() => { setAServes(false); setEditing(false); setActiveSchemeId(''); }}>{names.opp}</button>
+          {/* the two names alone read as "which team to show": the question is written in front of them */}
+          <div className="field-group">
+            <span id="lineup-serves-label" className="muted">{t('lineupServes')}</span>
+            <div role="group" aria-labelledby="lineup-serves-label" className="segmented">
+              <button type="button" aria-pressed={aServes} onClick={() => { setAServes(true); setEditing(false); setActiveSchemeId(''); }}>{names.own}</button>
+              <button type="button" aria-pressed={!aServes} onClick={() => { setAServes(false); setEditing(false); setActiveSchemeId(''); }}>{names.opp}</button>
+            </div>
           </div>
           <div role="group" aria-label={t('orientation')} className="segmented">
             <button type="button" aria-pressed={orientation === 'vertical'} onClick={() => setOrientation('vertical')}>{t('orientVertical')}</button>
             <button type="button" aria-pressed={orientation === 'horizontal'} onClick={() => setOrientation('horizontal')}>{t('orientHorizontal')}</button>
           </div>
         </div>
-        <p className="muted">{t('lineupServes')}: {aServes ? names.own : names.opp}</p>
         <p className="muted" data-system-sequence="true">
           {names.own}: {ownLineup?.system ?? ownTeam?.system ?? '5-1'}, {t(`sequenceShort.${sequenceOf(ownLineup)}`)}
           {showOpp && <> - {names.opp}: {opp.lineup?.system ?? opp.team?.system ?? '5-1'}, {t(`sequenceShort.${sequenceOf(opp.lineup)}`)}</>}
@@ -247,7 +263,12 @@ export function LineupsView() {
                     {candidates.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
                   </select>
                 </label>
-                {active && <button type="button" onClick={() => { roster.removeScheme(active.id); setActiveSchemeId(''); }}>{t('schemeDelete')}</button>}
+                {active && (asking !== `scheme:${active.id}`
+                  ? <button type="button" onClick={() => setAsking(`scheme:${active.id}`)} data-scheme-delete="true">{t('schemeDelete')}</button>
+                  : <>
+                    <button type="button" className="danger" onClick={() => { roster.removeScheme(active.id); setActiveSchemeId(''); setAsking(null); }} data-scheme-delete-confirm="true">{t('confirmDeleteScheme')}</button>
+                    <button type="button" onClick={() => setAsking(null)}>{t('teamNewCancel')}</button>
+                  </>)}
               </div>
             )}
             <div className="buttons">

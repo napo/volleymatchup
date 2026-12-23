@@ -85,7 +85,9 @@ describe('wheel, court and structure counts share one state', () => {
     fireEvent.click(document.querySelector('[data-first-serve="B"]')!);
     await waitFor(() => expect(document.querySelector('[data-first-serve="B"]')?.getAttribute('aria-pressed')).toBe('true'));
     const first = document.querySelector('[data-phase-summary]')!;
-    expect(within(first as HTMLElement).getByText(/Noi in ricezione/)).toBeTruthy();
+    // one sentence says who serves: the line with BP and CP that repeated it is gone
+    expect(first.querySelector('[data-phase-sentence]')?.getAttribute('data-phase-sentence')).toBe('R1-S1');
+    expect(first.textContent).not.toMatch(/\(BP\)|\(CP\)/);
     expect(clashCounts()).toEqual(countClashes(phasesOf(0, 0, false)));
   });
 
@@ -99,9 +101,34 @@ describe('wheel, court and structure counts share one state', () => {
     await waitFor(() => expect(startA()).toBe('0'));
     fireEvent.click(document.querySelector('[data-turn="forward"]')!);
     await waitFor(() => expect(startA()).toBe('5'));
+    // the button says what it does to the wheel; "Ricomincia", which removes teams and requests, is not there when there is nothing to remove
+    expect(document.querySelector('[data-reset="true"]')!.textContent).toBe('Riporta a P1-P1');
+    expect(document.querySelector('[data-reset-all]')).toBeNull();
     fireEvent.click(document.querySelector('[data-reset="true"]')!);
     await waitFor(() => expect(startA()).toBe('0'));
     expect(stage).toBeTruthy();
+  });
+
+  it('with no team chosen says where to begin: the Teams section and the tutorial, opened from the wheel', async () => {
+    await open();
+    const hint = document.querySelector('[data-first-steps]') as HTMLElement;
+    expect(hint.textContent).toMatch(/Per cominciare scegli le tue squadre/);
+    expect(screen.queryByRole('dialog')).toBeNull();
+    fireEvent.click(within(hint).getByRole('button', { name: 'Guarda il tutorial' }));
+    const tutorial = await screen.findByRole('dialog');
+    fireEvent.click(within(tutorial).getByRole('button', { name: 'Chiudi' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    fireEvent.click(within(hint).getByRole('button', { name: 'Vai a Squadre' }));
+    expect(await screen.findByRole('heading', { name: 'Squadre e rose' })).toBeTruthy();
+    // with the teams chosen the wheel has no more to say, and "Ricomincia" has something to remove
+    fireEvent.click(screen.getByRole('button', { name: 'Usa le squadre di esempio' }));
+    fireEvent.click(document.querySelector('[data-nav="wheel"]')!);
+    expect(await screen.findByLabelText('Partenza Hollywood Blockers')).toBeTruthy();
+    // the phase in words carries the same names as the starts, not "noi" and "avversari"
+    fireEvent.click(screen.getByRole('tab', { name: 'Campo della fase' }));
+    expect(document.querySelector('[data-court-nav] [data-phase-sentence]')!.textContent).toBe('Hollywood Blockers in battuta su P1 - Melodic Spikers in ricezione su P1');
+    expect(document.querySelector('[data-first-steps]')).toBeNull();
+    expect(document.querySelector('[data-reset-all]')).toBeTruthy();
   });
 
   it('does not give ATT2 or ATT3 a positive or negative value by itself: no rating and no judgement in the counts', async () => {
@@ -445,6 +472,12 @@ describe('tactics advisor, statistical analysis', () => {
     expect(document.querySelectorAll('[data-team-data-table] input[data-team-own]:checked').length).toBe(1);
     expect(document.querySelectorAll('[data-team-data-table] input[data-team-opp]:checked').length).toBe(1);
     expect(document.querySelector('[data-team-data-table]')!.textContent).toContain('con sequenze: 1');
+    // for the phone: short headings whose full words stay the name of the column, and the championship under the name of the team
+    const heads = [...document.querySelectorAll('[data-team-data-table] thead th[aria-label]')];
+    expect(heads.map((h) => h.getAttribute('aria-label'))).toEqual(['Mia squadra', 'Squadra avversaria']);
+    expect(heads.map((h) => h.querySelector('.if-narrow')!.textContent)).toEqual(['Mia', 'Avv.']);
+    const row = document.querySelector('[data-team-data-table] tbody tr')!;
+    expect(row.querySelector('[data-team-championship-line]')!.textContent).toBe(row.querySelector('[data-team-championship]')!.textContent);
     // the arrow opens the card of the team, with the lines read from the sequences
     const arrow = document.querySelector('[data-team-card-open]') as HTMLButtonElement;
     expect(arrow.getAttribute('aria-expanded')).toBe('false');
@@ -585,8 +618,12 @@ describe('tactics advisor', () => {
     advance(2);
     const best = await waitFor(() => { const c = document.querySelector('.advisor-card.is-chosen'); expect(c).toBeTruthy(); return c!; });
     expect(best.textContent).toMatch(/contro P3/);
+    const scrolled: string[] = [];
+    Element.prototype.scrollIntoView = function scroll(this: Element) { scrolled.push(this.id); };
     fireEvent.click(document.querySelector('[data-advisor-apply]')!);
     await waitFor(() => expect(document.querySelector('[data-advisor-notice]')?.textContent).toMatch(/Prosegui con lo studio/));
+    // the notice sits under the card of today's match: the page slides to it, or it would be out of sight
+    await waitFor(() => expect(scrolled).toContain('wheel-notice'));
     expect((document.querySelector('[data-start-select="B"]') as HTMLSelectElement).value).toBe(String(rotationIndexFromSetterPosition(3)));
   });
 });

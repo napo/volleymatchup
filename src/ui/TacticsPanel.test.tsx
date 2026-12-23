@@ -184,7 +184,7 @@ describe('the tactics on the main page', () => {
     fireEvent.click(await screen.findByRole('tab', { name: 'Tattica' }));
     const dialog = await openEditor();
     fireEvent.change(within(dialog).getByLabelText('Che cosa vuoi?'), { target: { value: 'serve' } });
-    fireEvent.change(within(dialog).getByLabelText('Battitore'), { target: { value: 'role:setter' } });
+    fireEvent.change(within(dialog).getByLabelText('Chi batte'), { target: { value: 'role:setter' } });
     fireEvent.click(within(dialog).getByRole('button', { name: 'Aggiungi la richiesta' }));
     const grid = await waitFor(() => { const g = dialog.querySelector('.phase-grid'); if (!g) throw new Error('no grid'); return g as HTMLElement; });
     const cells = [...grid.querySelectorAll('[data-phase-cell]')];

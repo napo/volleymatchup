@@ -6,6 +6,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { loadCoach } from '../storage/coach';
 import { DB_NAME, closeDatabase } from '../storage/db';
+import { loadToday } from '../storage/today';
 import { App } from './App';
 
 beforeEach(() => { Object.defineProperty(navigator, 'language', { value: 'it-IT', configurable: true }); });
@@ -59,4 +60,48 @@ describe("today's match", () => {
     const outcomes = (await loadCoach()).history.map((d) => d.outcome);
     expect(outcomes).toEqual(['won', 'lost', 'won', 'lost', 'won']);
   }, 30000);
+
+  it('started with no team, takes the names of the teams chosen afterwards, until a set is saved', async () => {
+    render(<App />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Partita di oggi' }));
+    await waitFor(() => expect(q('#today-title')?.textContent).toMatch(/^Mia squadra - Avversario/));
+    fireEvent.click(screen.getByRole('button', { name: 'Squadre' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Usa le squadre di esempio' }));
+    fireEvent.click(q('[data-nav="wheel"]')!);
+    await waitFor(() => expect(q('#today-title')?.textContent).toMatch(/^Hollywood Blockers - Melodic Spikers/));
+    await waitFor(async () => expect((await loadToday())?.ownTeamId).toBe('demo-hollywood-blockers'));
+    expect(screen.getByRole('group', { name: 'Hollywood Blockers' })).toBeTruthy();
+    // a set played is a fact: the names written with it stay, also when the teams chosen change
+    await closeSet(true);
+    await waitFor(() => expect(q('[data-today-sets]')?.getAttribute('data-today-sets')).toBe('1-0'));
+    fireEvent.click(screen.getByRole('button', { name: 'Squadre' }));
+    fireEvent.click(await waitFor(() => { const el = q('[data-team-own="demo-melodic-spikers"]'); if (!el) throw new Error('no row yet'); return el; }));
+    fireEvent.click(q('[data-nav="wheel"]')!);
+    expect(await screen.findByLabelText('Partenza Melodic Spikers')).toBeTruthy();
+    await waitFor(() => expect(q('#today-title')?.textContent).toMatch(/^Hollywood Blockers - Melodic Spikers/));
+    expect((await loadToday())?.ownName).toBe('Hollywood Blockers');
+  });
+
+  it('can be folded, and preparing the wheel says what was set, right above the wheel', async () => {
+    render(<App />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Partita di oggi' }));
+    await waitFor(() => expect(q('[data-today="on"]')).toBeTruthy());
+    // the card is a block that closes, with the title and the score as its heading
+    const card = q('[data-today="on"]') as HTMLDetailsElement;
+    expect(card.tagName).toBe('DETAILS');
+    expect(card.open).toBe(true);
+    expect(card.querySelector(':scope > summary #today-title')).toBeTruthy();
+    await closeSet(true);
+    await waitFor(() => expect(q('[data-today-prepare]')).toBeTruthy());
+    expect(q('[data-advisor-notice]')).toBeNull();
+    fireEvent.click(q('[data-today-prepare]')!);
+    const notice = await waitFor(() => { const el = q('[data-advisor-notice="today"]'); if (!el) throw new Error('no notice yet'); return el; });
+    expect(notice.getAttribute('role')).toBe('status');
+    expect(notice.textContent).toMatch(/Rotellina pronta per il prossimo set: noi in P1 contro P1, batte per primo: loro\./);
+    // after the card and before the starts of the wheel, where the result shows
+    expect(card.compareDocumentPosition(notice) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(notice.compareDocumentPosition(q('[data-start-select="A"]')!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Ho capito' }));
+    expect(q('[data-advisor-notice]')).toBeNull();
+  });
 });

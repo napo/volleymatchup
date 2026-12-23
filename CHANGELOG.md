@@ -13,6 +13,16 @@ SPDX-License-Identifier: CC-BY-4.0
 - Information in short tabs (Info, Download, Weights, Data, Credits) that fit a phone screen without scrolling; downloads by platform in their own tab, with the update check.
 - The cloud services have icons in the line style of the app, always with their name.
 - FAQ: what a Data Volley (.dvw) or Tiebreak file brings in.
+- Tutorial: a slide on the court of the phase next to the wheel, and on the schemes that can be customised in Lineups.
+- First steps: with no team, Teams offers the example teams and the wheel points to Teams and to the tutorial; a team made by hand takes the first free place (mine, then opponent).
+- Deleting a match, a lineup, a scheme or a recorded choice asks for confirmation; manual data confirm the save and refresh the table.
+
+### Fixed
+
+- Phone: header entries no longer clipped on a deep link, "New team" stays inside the screen, the teams, matches and habits tables become cards, summaries show their open/closed marker again, download buttons no longer cover the text.
+- Wheel: phase numbers are written outside the hexagon and no longer cut. Court: the header is on two lines, so team names and actions are whole.
+- Printable board: the credit line at the foot stays inside the page.
+- Texts aligned with the screen: paths in the FAQ, one name for each place, "rotellina" and "scambi" throughout the Italian texts.
 
 ## 0.6.0 - 2026-12-22
 

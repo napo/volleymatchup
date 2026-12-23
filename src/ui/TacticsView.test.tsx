@@ -131,7 +131,7 @@ describe('tactics section', () => {
     await go('Tattica');
     tab('Richieste');
     fireEvent.change(screen.getByLabelText('Che cosa vuoi?'), { target: { value: 'serve' } });
-    const server = screen.getByLabelText('Battitore') as HTMLSelectElement;
+    const server = screen.getByLabelText('Chi batte') as HTMLSelectElement;
     fireEvent.change(server, { target: { value: [...server.options].find((o) => /Fogliati/.test(o.textContent ?? ''))!.value } });
     fireEvent.click(screen.getByRole('button', { name: 'Aggiungi la richiesta' }));
     await waitFor(() => expect(screen.getAllByText(/batte/).length).toBeGreaterThan(0));
@@ -196,7 +196,7 @@ describe('tactics section', () => {
     // the serve one, against their setter in P3
     fireEvent.change(screen.getByLabelText('Che cosa vuoi?'), { target: { value: 'serve' } });
     expect(document.querySelector('[data-hint="serve"]')!.textContent).toMatch(/il loro palleggiatore è in P3/);
-    const server = screen.getByLabelText('Battitore') as HTMLSelectElement;
+    const server = screen.getByLabelText('Chi batte') as HTMLSelectElement;
     fireEvent.change(server, { target: { value: [...server.options].find((o) => /Fogliati/.test(o.textContent ?? ''))!.value } });
     expect(screen.getByText('Sulla rotazione avversaria (nessuna scelta: qualsiasi)')).toBeTruthy();
     fireEvent.click(screen.getByLabelText('P3', { selector: 'fieldset input' }));

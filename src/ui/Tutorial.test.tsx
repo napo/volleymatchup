@@ -43,6 +43,16 @@ describe('tutorial', () => {
     expect(document.querySelector('[data-tutorial-slide]')).toBeNull();
   });
 
+  it('opens the section named on a slide, closing the tutorial', async () => {
+    await openTutorial();
+    while (slideId() !== 'teams') fireEvent.click(screen.getByRole('button', { name: 'Avanti' }));
+    expect([...document.querySelectorAll('[data-tutorial-go]')].map((b) => b.textContent)).toEqual(['Apri Squadre', 'Apri Moduli di gioco']);
+    fireEvent.click(screen.getByRole('button', { name: 'Apri Squadre' }));
+    expect(document.querySelector('[data-tutorial-slide]')).toBeNull();
+    await waitFor(() => expect(document.querySelector('[data-view="info"]')).toBeNull());
+    expect(await screen.findByRole('button', { name: 'Nuova squadra' })).toBeTruthy();
+  });
+
   it('turns the inner hexagon one step at a time, by hand and on its own', async () => {
     await openTutorial();
     vi.useFakeTimers();
@@ -58,6 +68,15 @@ describe('tutorial', () => {
     const paused = innerOffset();
     act(() => { vi.advanceTimersByTime(5000); });
     expect(innerOffset()).toBe(paused);
+  });
+
+  it('shows the court of the phase, following the phases, and says the schemes can be customised', async () => {
+    await openTutorial();
+    while (slideId() !== 'court') fireEvent.click(screen.getByRole('button', { name: 'Avanti' }));
+    expect(document.querySelector('[data-tutorial-court="1"] svg')).toBeTruthy();
+    expect(screen.getByText(/puoi personalizzarli: in Moduli di gioco/)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Un passo' }));
+    expect(document.querySelector('[data-tutorial-court="2"] svg')).toBeTruthy();
   });
 
   it('reads the demo file for the data slides, and shows the paper board with its download', async () => {

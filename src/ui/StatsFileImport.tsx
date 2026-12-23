@@ -48,6 +48,8 @@ interface Line { id: number; ok: boolean; text: string }
 interface Props {
   /** Called when the archive has changed, so the analysis can read it again. */
   onImported: () => void;
+  /** Called when the import put a team of the file in an empty place (my team, the opponent): the coach did not choose it. */
+  onPicked?: () => void;
 }
 
 const numbers = (xs: readonly string[]): string => xs.map((n) => `#${n}`).join(', ');
@@ -108,7 +110,7 @@ function zrvMatchFile(m: ZrvMatch): SideFile {
  * rally counts in the archive. Nothing leaves the device. Only a scoresheet asks something: who the setters are, per file and per
  * team, because it does not say.
  */
-export function StatsFileImport({ onImported }: Props) {
+export function StatsFileImport({ onImported, onPicked }: Props) {
   const { t, settings } = useApp();
   const roster = useRoster();
   const [busy, setBusy] = useState(false);
@@ -222,8 +224,10 @@ export function StatsFileImport({ onImported }: Props) {
     const patch: { ownTeamId?: string; oppTeamId?: string; ownChampionships?: string[]; oppChampionships?: string[] } = {};
     if (!places.own && ids[0]) { patch.ownTeamId = ids[0]; patch.ownChampionships = [champ]; places.own = ids[0]; }
     if (!places.opp && ids[1] && ids[1] !== places.own) { patch.oppTeamId = ids[1]; patch.oppChampionships = [champ]; places.opp = ids[1]; }
-    if (patch.ownTeamId || patch.oppTeamId) roster.setPick(patch);
-    setLines((cur) => [...cur, { id: job.id, ok: true, text: saved > 0 ? t('advisorImportDone', { name: job.label, names: reads.map((r) => r.data.team.name).join(', ') }) : kept > 0 ? t('advisorImportKeptOther', { name: job.label }) : t('advisorImportAlready', { name: job.label }) }]);
+    if (patch.ownTeamId || patch.oppTeamId) { roster.setPick(patch); onPicked?.(); }
+    // what was read, so the coach can check it is the match meant: the day and the rallies counted
+    const detail = `; ${[playedOnOf(reads[0]!.data) ?? job.file.date ?? '', t('advisorImportRallies', { n: reads[0]!.data.sample.rallies })].filter(Boolean).join(', ')}`;
+    setLines((cur) => [...cur, { id: job.id, ok: true, text: saved > 0 ? t('advisorImportDone', { name: job.label, names: reads.map((r) => r.data.team.name).join(', '), detail }) : kept > 0 ? t('advisorImportKeptOther', { name: job.label }) : t('advisorImportAlready', { name: job.label }) }]);
     return null;
   };
 

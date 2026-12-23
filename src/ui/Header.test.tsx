@@ -97,7 +97,7 @@ describe('header', () => {
     expect(screen.getByRole('button', { name: 'Accessibility and appearance' })).toBeTruthy();
   });
 
-  it('has no "Rotellina" entry: the logo leads to the wheel, from any section', async () => {
+  it('has no "Rotellina" entry in the bar: the logo leads to the wheel, from any section', async () => {
     render(<App />);
     expect(screen.queryByRole('button', { name: 'Rotellina' })).toBeNull();
     fireEvent.click(await screen.findByRole('button', { name: 'Squadre' }));
@@ -136,6 +136,20 @@ describe('header', () => {
       expect(screen.getByRole('button', { name: 'Altre sezioni' }).getAttribute('aria-current')).toBe('page');
     });
 
+    it('on a phone, where no entry fits in the bar, the menu starts with the wheel', async () => {
+      bar.mockReturnValue(300);
+      render(<App />);
+      fireEvent.click(await screen.findByRole('button', { name: 'Altre sezioni' }));
+      expect(document.querySelector('.topbar nav')!.children).toHaveLength(0);
+      expect(screen.getAllByRole('menuitem').map((e) => e.textContent)).toEqual(['Rotellina', 'Squadre', 'Moduli di gioco', 'Tattica', 'Dati', 'Storico', 'Fai da te', 'Informazioni', 'FAQ']);
+      expect(screen.getByRole('menuitem', { name: 'Rotellina' }).getAttribute('aria-current')).toBe('page');
+      fireEvent.click(screen.getByRole('menuitem', { name: 'Squadre' }));
+      expect(await screen.findByRole('heading', { name: 'Squadre e rose' })).toBeTruthy();
+      fireEvent.click(screen.getByRole('button', { name: 'Altre sezioni' }));
+      fireEvent.click(screen.getByRole('menuitem', { name: 'Rotellina' }));
+      expect(await screen.findByRole('heading', { name: 'Rotellina matchup' })).toBeTruthy();
+    });
+
     it('closes the hamburger menu with Escape', async () => {
       render(<App />);
       fireEvent.click(await screen.findByRole('button', { name: 'Altre sezioni' }));
@@ -143,5 +157,20 @@ describe('header', () => {
       fireEvent.keyDown(document, { key: 'Escape' });
       expect(screen.queryByRole('menu')).toBeNull();
     });
+  });
+  it('knows the size of the logo before the image arrives and measures the room again when the logo or the tools change width', async () => {
+    const observed: Element[] = [];
+    class Observer { observe(el: Element) { observed.push(el); } unobserve() {} disconnect() {} }
+    vi.stubGlobal('ResizeObserver', Observer);
+    try {
+      render(<App />);
+      await screen.findByRole('button', { name: 'FAQ' });
+      const logos = [...document.querySelectorAll<HTMLImageElement>('.topbar img.brand-logo')];
+      expect(logos).toHaveLength(2);
+      for (const img of logos) { expect(img.getAttribute('width')).toBe('506'); expect(img.getAttribute('height')).toBe('172'); }
+      expect(observed).toContain(document.querySelector('.topbar'));
+      expect(observed).toContain(document.querySelector('.topbar h1'));
+      expect(observed).toContain(document.querySelector('.header-fixed'));
+    } finally { vi.unstubAllGlobals(); }
   });
 });
