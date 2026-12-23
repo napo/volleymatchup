@@ -5,7 +5,7 @@ SPDX-License-Identifier: CC-BY-4.0
 
 # Changelog
 
-## Unreleased
+## 0.7.1 - 2026-12-23
 
 ### Changed
 
