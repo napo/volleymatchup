@@ -152,7 +152,7 @@ export function WheelView() {
         <div className="title-row">
           <h2 id="wheel-title">{t('wheelTitle')}</h2>
           <button type="button" className="advisor-open" title={t('advisorHint')} aria-label={t('advisorHint')} aria-haspopup="dialog" onClick={() => { setNotice(null); setAdvisorOpen(true); }} data-open-advisor="true">
-            <span aria-hidden="true">{'⚙ '}</span>{t('advisorButton')}
+            {t('advisorButton')}
           </button>
         </div>
         {!names.ownPicked && !names.oppPicked && (

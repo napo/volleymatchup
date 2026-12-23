@@ -20,8 +20,14 @@ import { useWeights } from './weights-state';
 const pct = (v: number | null): string => (v === null ? '-' : `${Math.round(v * 100)}%`);
 const key = (r: { ra0: number; aServesFirst: boolean }): string => `${r.ra0}-${r.aServesFirst}`;
 
-/** The starts judged by several criteria at once: the coach's requests, the data, a compromise and the worst case. */
-export function CriteriaPanel({ candidates, hasIntents, filter, intents = [] }: { candidates: Candidate[]; hasIntents: boolean; filter: Filter; intents?: unknown[] }) {
+/** The criteria that cannot be computed without the data of both teams. */
+const NEEDS_DATA: readonly Criterion[] = ['stats', 'compromise', 'robust'];
+
+/**
+ * The starts judged by several criteria at once: the coach's requests, the data, a compromise and the worst case.
+ * It opens on the requests, the one criterion that needs no data. `onRequests` sends to the place where requests are written.
+ */
+export function CriteriaPanel({ candidates, hasIntents, filter, intents = [], onRequests }: { candidates: Candidate[]; hasIntents: boolean; filter: Filter; intents?: unknown[]; onRequests?: () => void }) {
   const { t } = useApp();
   const coach = useCoach();
   const [reason, setReason] = useState('');
@@ -29,7 +35,7 @@ export function CriteriaPanel({ candidates, hasIntents, filter, intents = [] }: 
   const roster = useRoster();
   const go = useNav();
   const [stats, setStats] = useState<StatsByTeam>({});
-  const [criterion, setCriterion] = useState<Criterion>('compromise');
+  const [criterion, setCriterion] = useState<Criterion>('tactics');
   const weights = useWeights();
   const { tactics: wT, stats: wS } = weights.criteria;
   const setWT = (n: number) => weights.change({ ...weights, criteria: { ...weights.criteria, tactics: n } });
@@ -113,7 +119,10 @@ export function CriteriaPanel({ candidates, hasIntents, filter, intents = [] }: 
       <h2>{t('cr.title')}</h2>
       <p className="muted">{t('cr.intro')}</p>
       <div role="group" aria-label={t('cr.pick')} className="buttons">
-        {[...CRITERIA, ...(coach.profile.personalise ? (['personal'] as const) : [])].map((c) => <button key={c} type="button" aria-pressed={criterion === c} onClick={() => setCriterion(c)}>{t(`cr.c.${c}`)}</button>)}
+        {[...CRITERIA, ...(coach.profile.personalise ? (['personal'] as const) : [])].map((c) => {
+          const off = !haveStats && NEEDS_DATA.includes(c);
+          return <button key={c} type="button" aria-pressed={criterion === c} disabled={off} onClick={() => setCriterion(c)} data-criterion={c}>{t(`cr.c.${c}`)}{off ? ` (${t('cr.needsData')})` : ''}</button>;
+        })}
       </div>
       <p className="muted">{t(`cr.help.${criterion}`)}</p>
       {needsBoth && (
@@ -126,11 +135,11 @@ export function CriteriaPanel({ candidates, hasIntents, filter, intents = [] }: 
           </label>
         </div>
       )}
-      {!haveStats && <p>{t('cr.noStats')} <button type="button" onClick={() => go('stats')}>{t('navStats')}</button></p>}
-      {!hasIntents && <p>{t('cr.noIntents')}</p>}
-      {unavailable ? <p role="status">{criterion === 'personal' ? t('cr.personalNone', { n: MIN_DECISIONS }) : t('cr.unavailable')}</p> : (
+      {!haveStats && <p data-criteria-nodata="true">{t('cr.noStats')} <button type="button" onClick={() => go('stats')}>{t('navStats')}</button></p>}
+      {!hasIntents && <p data-criteria-norequests="true">{t('cr.noIntents')}{onRequests && <> <button type="button" onClick={onRequests}>{t('tacticsGoRequests')}</button></>}</p>}
+      {unavailable ? (criterion === 'tactics' && !hasIntents ? null : <p role="status">{criterion === 'personal' ? t('cr.personalNone', { n: MIN_DECISIONS }) : t('cr.unavailable')}</p>) : (
         <div className="table-wrap">
-          <table className="starts" data-table="criteria">
+          <table className="starts stacked" data-table="criteria">
             <thead><tr>
               <th scope="col">{t('colStart')}</th>
               <th scope="col">{t('cr.col.tactics')}</th><th scope="col">{t('cr.col.stats')}</th><th scope="col">{t('st.reliability')}</th>
@@ -140,21 +149,23 @@ export function CriteriaPanel({ candidates, hasIntents, filter, intents = [] }: 
               {rows.map((r) => (
                 <tr key={key(r)} data-start={key(r)} className={`${selected && key(r) === key(selected) ? 'is-selected ' : ''}${r.allowed ? '' : 'not-allowed'}`}>
                   <th scope="row"><button type="button" aria-pressed={selected ? key(r) === key(selected) : false} onClick={() => setChosen(key(r))}>{startText(r)}</button></th>
-                  <td>{r.tactical === null ? t('notMeasurable') : r.tactical}</td>
-                  <td>{pct(r.statWin)}</td>
-                  <td>{r.reliability ? t(`st.rel.${r.reliability}`) : '-'}</td>
-                  <td>{r.values.compromise === null ? '-' : Math.round(r.values.compromise * 100)}</td>
-                  <td>{r.values.robust === null ? '-' : Math.round(r.values.robust * 100)}</td>
-                  <td>{r.allowed ? t('mustNoneAsked') : t('cr.missed', { n: r.mandatoryFailures })}</td>
-                  <td>{r.nonDominated === null ? '-' : r.nonDominated ? t('yes') : t('no')}</td>
+                  <td data-label={t('cr.col.tactics')}>{r.tactical === null ? t('notMeasurable') : r.tactical}</td>
+                  <td data-label={t('cr.col.stats')} className={r.statWin === null ? 'no-value' : undefined}>{pct(r.statWin)}</td>
+                  <td data-label={t('st.reliability')} className={r.reliability ? undefined : 'no-value'}>{r.reliability ? t(`st.rel.${r.reliability}`) : '-'}</td>
+                  <td data-label={t('cr.c.compromise')} className={r.values.compromise === null ? 'no-value' : undefined}>{r.values.compromise === null ? '-' : Math.round(r.values.compromise * 100)}</td>
+                  <td data-label={t('cr.c.robust')} className={r.values.robust === null ? 'no-value' : undefined}>{r.values.robust === null ? '-' : Math.round(r.values.robust * 100)}</td>
+                  <td data-label={t('cr.col.must')}>{r.allowed ? t('mustNoneAsked') : t('cr.missed', { n: r.mandatoryFailures })}</td>
+                  <td data-label={t('cr.col.nd')} className={r.nonDominated === null ? 'no-value' : undefined}>{r.nonDominated === null ? '-' : r.nonDominated ? t('yes') : t('no')}</td>
                 </tr>
               ))}
             </tbody>
           </table>
         </div>
       )}
-      <p className="muted">{t('cr.scaleNote')}</p>
-      <div className="buttons"><button type="button" onClick={exportCsv} data-download="criteria-csv">{t('cr.csv')}</button></div>
+      {!unavailable && <>
+        <p className="muted">{t('cr.scaleNote')}</p>
+        <div className="buttons"><button type="button" onClick={exportCsv} data-download="criteria-csv">{t('cr.csv')}</button></div>
+      </>}
       {selected && !unavailable && (
         <div data-view="criteria-detail">
           <h3>{t('cr.why', { start: startText(selected) })}</h3>

@@ -7,6 +7,8 @@ import { downloadBytes } from '../platform/download';
 import type { MessageKey } from '../i18n/messages';
 import { useApp } from './app-state';
 import { useCoach } from './coach-state';
+import { useNav } from './nav';
+import { useTactics } from './tactics-state';
 import { useArchive } from './use-archive';
 
 const HABITS: ReadonlyArray<{ id: 'followsTactics' | 'followsData' | 'followsRecommendation' | 'startsServing'; fixable: keyof HabitOverrides | null }> = [
@@ -21,6 +23,8 @@ const SHARES = [0, 0.25, 0.5, 0.75, 1];
 export function HistoryView() {
   const { t, settings } = useApp();
   const c = useCoach();
+  const go = useNav();
+  const { setUi } = useTactics();
   const archive = useArchive();
   /** A set of today's match whose match was imported later: same team, same day, same opponent. Pointed out, never merged. */
   const importedMatch = (d: DecisionRecord) => {
@@ -87,7 +91,12 @@ export function HistoryView() {
       <section className="card" data-view="coach-history">
         <h2>{t('coach.hist.title')}</h2>
         <p className="muted">{t('coach.outcomeNote')}</p>
-        {c.mine.length === 0 ? <p>{t('coach.hist.empty')}</p> : (
+        {c.mine.length === 0 ? (
+          <div data-history-empty="true">
+            <p>{t('coach.hist.empty')}</p>
+            <div className="buttons"><button type="button" onClick={() => { setUi({ tab: 'criteria' }); go('tactics'); }} data-open-criteria="true">{t('coach.hist.openCriteria')}</button></div>
+          </div>
+        ) : (
           <ul className="decisions">
             {c.mine.map((d) => (
               <li key={d.id} data-decision={d.id}>

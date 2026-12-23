@@ -260,7 +260,7 @@ describe('links between the wheel and the side views (stacked layout)', () => {
   it('has links under the wheel to the court and to the tactics, and a link back to the wheel above them', async () => {
     await open();
     const links = [...document.querySelectorAll('[data-jump="down"] a')].map((a) => [a.textContent, a.getAttribute('href')]);
-    expect(links).toEqual([['Vedi il campo della fase', '#wheel-side'], ['Vedi la tattica', '#wheel-side']]);
+    expect(links).toEqual([['Vedi il campo della fase', '#wheel-side'], ['Vedi le richieste', '#wheel-side']]);
     expect(document.getElementById('wheel-side')).toBeTruthy();
     expect(document.getElementById('wheel-main')?.getAttribute('data-view')).toBe('wheel');
     const back = document.querySelector('.wheel-side [data-jump-to="wheel"]') as HTMLAnchorElement;
@@ -276,7 +276,7 @@ describe('links between the wheel and the side views (stacked layout)', () => {
     await waitFor(() => expect(scrolled).toContain('wheel-side'));
     expect(screen.getByRole('tab', { name: 'Campo della fase' }).getAttribute('aria-selected')).toBe('true');
     fireEvent.click(document.querySelector('[data-jump-to="tactics"]') as HTMLElement);
-    await waitFor(() => expect(screen.getByRole('tab', { name: 'Tattica' }).getAttribute('aria-selected')).toBe('true'));
+    await waitFor(() => expect(screen.getByRole('tab', { name: 'Richieste' }).getAttribute('aria-selected')).toBe('true'));
     fireEvent.click(document.querySelector('[data-jump-to="wheel"]') as HTMLElement);
     expect(scrolled).toContain('wheel-main');
   });
@@ -330,7 +330,7 @@ describe('tactics advisor, statistical analysis', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Squadre' }));
     fireEvent.click(screen.getByRole('button', { name: 'Nuova squadra' })); fireEvent.click(screen.getByRole('button', { name: 'Usa le squadre di esempio' }));
     fireEvent.click(await screen.findByRole('button', { name: 'MatchUp: vai alla rotellina' }));
-    fireEvent.click(await screen.findByRole('button', { name: /Scegli la tua tattica per conoscere/ }));
+    fireEvent.click(await screen.findByRole('button', { name: /Scegli la partenza: confronta/ }));
     fireEvent.click(await screen.findByRole('button', { name: /Analisi prestazioni per rotazione/ }));
     // one row per championship, no sum
     await waitFor(() => expect(document.querySelectorAll('[data-team-row="demo-hollywood-blockers"]')).toHaveLength(3));
@@ -360,7 +360,7 @@ describe('tactics advisor, statistical analysis', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Squadre' }));
     fireEvent.click(screen.getByRole('button', { name: 'Nuova squadra' })); fireEvent.click(screen.getByRole('button', { name: 'Usa le squadre di esempio' }));
     fireEvent.click(await screen.findByRole('button', { name: 'MatchUp: vai alla rotellina' }));
-    fireEvent.click(await screen.findByRole('button', { name: /Scegli la tua tattica per conoscere/ }));
+    fireEvent.click(await screen.findByRole('button', { name: /Scegli la partenza: confronta/ }));
     fireEvent.click(await screen.findByRole('button', { name: /Analisi prestazioni per rotazione/ }));
     await waitFor(() => expect(document.querySelector('[data-team-own="demo-hollywood-blockers"]')).toBeTruthy());
     fireEvent.click(document.querySelector('[data-team-own="demo-hollywood-blockers"]')!);
@@ -442,7 +442,7 @@ describe('tactics advisor, statistical analysis', () => {
 
   it('one button loads any number of files: both teams come from each file, the weighing can be turned on, other formats are refused', async () => {
     await open();
-    fireEvent.click(screen.getByRole('button', { name: /Scegli la tua tattica per conoscere/ }));
+    fireEvent.click(screen.getByRole('button', { name: /Scegli la partenza: confronta/ }));
     fireEvent.click(await screen.findByRole('button', { name: /Analisi prestazioni per rotazione/ }));
     const input = document.querySelector('[data-advisor-stats-import]') as HTMLInputElement;
     expect(input.getAttribute('accept')).toBe('.pdf,.dvw,.zrv,.db,.sqlite');
@@ -500,7 +500,7 @@ describe('tactics advisor, statistical analysis', () => {
 describe('tactics advisor, list of requests', () => {
   it('the first question offers the two ways; without data the analysis asks for data and cannot go on', async () => {
     await open();
-    fireEvent.click(screen.getByRole('button', { name: /Scegli la tua tattica per conoscere/ }));
+    fireEvent.click(screen.getByRole('button', { name: /Scegli la partenza: confronta/ }));
     expect(document.querySelectorAll('[data-advisor-mode]').length).toBe(2);
     fireEvent.click(await screen.findByRole('button', { name: /Analisi prestazioni per rotazione/ }));
     await waitFor(() => expect(document.querySelector('[data-advisor-stats-empty]')).toBeTruthy());
@@ -515,7 +515,7 @@ describe('tactics advisor, list of requests', () => {
   it('lists the requests, opens one on its own form and saves the change back to the list', async () => {
     await saveTactics({ ...emptyTactics(), intents: [{ id: 'i1', kind: 'structure', preference: 'want', priority: 1, mandatory: false, scope: { kind: 'all' }, note: '', mine: 'ATT3', theirs: 'ATT2' }] });
     await open();
-    fireEvent.click(screen.getByRole('button', { name: /Scegli la tua tattica per conoscere/ }));
+    fireEvent.click(screen.getByRole('button', { name: /Scegli la partenza: confronta/ }));
     fireEvent.click(await screen.findByRole('button', { name: /Scelta su caratteristiche di squadra/ }));
     fireEvent.click(await screen.findByRole('button', { name: 'P1' }));
     fireEvent.click(document.querySelector('[data-advisor-opp-first="serve"]')!);
@@ -540,19 +540,19 @@ describe('tactics advisor, list of requests', () => {
 describe('tactics advisor', () => {
   it('when the opponent start is not known, says so and offers only the requests that do not need it', async () => {
     await open();
-    fireEvent.click(screen.getByRole('button', { name: /Scegli la tua tattica per conoscere/ }));
+    fireEvent.click(screen.getByRole('button', { name: /Scegli la partenza: confronta/ }));
     fireEvent.click(await screen.findByRole('button', { name: /Scelta su caratteristiche di squadra/ }));
     fireEvent.click(await screen.findByRole('button', { name: 'Non lo so' }));
     fireEvent.click(document.querySelector('[data-advisor-opp-first="serve"]')!);
     fireEvent.click(document.querySelector('[data-advisor-next-step]')!);
     expect(document.querySelector('[data-advisor-opp-unknown-note]')!.textContent).toContain('Non sapevi');
     const kinds = [...document.querySelectorAll('[data-advisor-case-kind]')].map((b) => b.getAttribute('data-advisor-case-kind'));
-    expect(kinds).toEqual(['serveOwn']);
+    expect(kinds).toEqual(['serveOwn', 'start']);
   });
 
   it('shows one block at a time: the start of the opponent, then the kind of request, then the proposals', async () => {
     await open();
-    fireEvent.click(screen.getByRole('button', { name: /Scegli la tua tattica per conoscere/ }));
+    fireEvent.click(screen.getByRole('button', { name: /Scegli la partenza: confronta/ }));
     fireEvent.click(await screen.findByRole('button', { name: /Scelta su caratteristiche di squadra/ }));
     const next = () => document.querySelector('[data-advisor-next-step]') as HTMLButtonElement;
     expect(document.querySelector('[data-advisor-step]')!.textContent).toBe('Passo 1 di 3');
@@ -571,7 +571,10 @@ describe('tactics advisor', () => {
     fireEvent.click(next());
     expect(document.querySelector('[data-advisor-opp]')).toBeNull();
     const kinds = [...document.querySelectorAll('[data-advisor-case-kind]')].map((b) => b.getAttribute('data-advisor-case-kind'));
-    expect(kinds).toEqual(['matchup', 'serveOwn', 'serveOpp']);
+    expect(kinds).toEqual(['matchup', 'serveOwn', 'serveOpp', 'structure', 'start']);
+    // no start is in sight yet: nothing to apply here, and the way on is the main button
+    expect(document.querySelector('[data-advisor-apply]')).toBeNull();
+    expect(next().classList.contains('primary')).toBe(true);
     expect(document.querySelector('[data-advisor-stats]')).toBeNull();
     expect(document.querySelector('.advisor form')).toBeNull();
     fireEvent.click(document.querySelector('[data-advisor-case-kind="serveOpp"]')!);
@@ -580,8 +583,15 @@ describe('tactics advisor', () => {
     fireEvent.click(document.querySelector('[data-advisor-case-kind="matchup"]')!);
     expect(document.querySelector('[data-block-step]')!.textContent).toBe('Blocco 1 di 3');
     expect(screen.queryByLabelText('Volte in ricezione (CP)')).toBeNull();
+    // who comes first: without the two sides the form says so and does not ask how many times
     fireEvent.click(document.querySelector('[data-block-next]')!);
-    expect(screen.getByLabelText('Volte in ricezione (CP)')).toBeTruthy();
+    expect(document.querySelector('[data-intent-missing="matchup"]')).toBeTruthy();
+    expect(document.querySelector('[data-block-step]')!.textContent).toBe('Blocco 1 di 3');
+    const mine = screen.getByLabelText('Atleta mia squadra') as HTMLSelectElement;
+    fireEvent.change(mine, { target: { value: mine.options[1]!.value } });
+    fireEvent.click(document.querySelector('.advisor form fieldset input[type="checkbox"]')!);
+    fireEvent.click(document.querySelector('[data-block-next]')!);
+    expect(document.querySelector('[data-block-step]')!.textContent).toBe('Blocco 2 di 3');
     expect(screen.queryByLabelText('Atleta mia squadra')).toBeNull();
     fireEvent.click(document.querySelector('[data-block-back]')!);
     fireEvent.click(document.querySelector('[data-advisor-case-back]')!);
@@ -590,15 +600,15 @@ describe('tactics advisor', () => {
     expect(document.querySelector('[data-advisor-case-kind]')).toBeNull();
     expect(document.querySelector('[data-block-step]')!.textContent).toBe('Blocco 1 di 2');
     fireEvent.click(document.querySelector('[data-advisor-case-back]')!);
-    expect(document.querySelectorAll('[data-advisor-case-kind]').length).toBe(3);
+    expect(document.querySelectorAll('[data-advisor-case-kind]').length).toBe(5);
     expect(document.querySelector('.advisor form')).toBeNull();
-    expect(document.querySelector('[data-advisor-apply]')).toBeTruthy();
+    expect(document.querySelector('[data-advisor-apply]')).toBeNull();
     fireEvent.click(document.querySelector('[data-advisor-back]')!);
     expect(document.querySelector('[data-advisor-opp]')).toBeTruthy();
   });
   it('says there is nothing to compare when no request is written', async () => {
     await open();
-    fireEvent.click(screen.getByRole('button', { name: /Scegli la tua tattica per conoscere/ }));
+    fireEvent.click(screen.getByRole('button', { name: /Scegli la partenza: confronta/ }));
     fireEvent.click(await screen.findByRole('button', { name: /Scelta su caratteristiche di squadra/ }));
     fireEvent.click(await screen.findByRole('button', { name: 'P1' }));
     fireEvent.click(document.querySelector('[data-advisor-opp-first="serve"]')!);
@@ -611,7 +621,7 @@ describe('tactics advisor', () => {
     await saveTactics({ ...emptyTactics(), intents: [{ id: 'i1', kind: 'structure', preference: 'want', priority: 1, mandatory: false, scope: { kind: 'all' }, note: '', mine: 'ATT3', theirs: 'ATT2' }] });
     await open();
     await waitFor(() => expect(document.querySelector('[data-marks-legend]')).toBeTruthy());
-    fireEvent.click(screen.getByRole('button', { name: /Scegli la tua tattica per conoscere/ }));
+    fireEvent.click(screen.getByRole('button', { name: /Scegli la partenza: confronta/ }));
     fireEvent.click(await screen.findByRole('button', { name: /Scelta su caratteristiche di squadra/ }));
     fireEvent.click(await screen.findByRole('button', { name: 'P3' }));
     fireEvent.click(document.querySelector('[data-advisor-opp-first="serve"]')!);

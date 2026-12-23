@@ -13,6 +13,8 @@ SPDX-License-Identifier: CC-BY-4.0
 - Information in short tabs (Info, Download, Weights, Data, Credits) that fit a phone screen without scrolling; downloads by platform in their own tab, with the update check.
 - The cloud services have icons in the line style of the app, always with their name.
 - FAQ: what a Data Volley (.dvw) or Tiebreak file brings in.
+- Tactics in four tabs always visible at the top: Requests (the list first, the form in steps behind "New request", with edit), Starts (what is known of the opponent, warnings only when needed, the comparison as a table or as blocks on the phone), Detail (the start that was tapped, with the one button that moves the wheel) and Criteria. The "More" toggle and the summary card are gone.
+- "Tactics" now names only the section: on the wheel the button is "Choose the start" and the side tab is "Requests". No start is labelled as the best: the wording says "highest index" and states ties.
 - Tutorial: a slide on the court of the phase next to the wheel, and on the schemes that can be customised in Lineups.
 - First steps: with no team, Teams offers the example teams and the wheel points to Teams and to the tutorial; a team made by hand takes the first free place (mine, then opponent).
 - Deleting a match, a lineup, a scheme or a recorded choice asks for confirmation; manual data confirm the save and refresh the table.

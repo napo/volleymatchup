@@ -4,7 +4,7 @@ import { SystemNote } from './SystemNote';
 import { useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
 import type { CourtPos } from '../core/rotation/types';
-import { countOptionsOf, maxCountsOf, readRequests } from '../core/tactics/evaluate';
+import { countOptionsOf, maxCountsOf, readRequests, ROLE_PREFIX } from '../core/tactics/evaluate';
 import { INTENT_KINDS } from '../core/tactics/types';
 import type { Intent, IntentKind, Preference, Priority, Scope } from '../core/tactics/types';
 import { makeId } from '../core/team/team';
@@ -14,6 +14,9 @@ import { describeIntent } from './tactics-text';
 import { Switch } from './Switch';
 import { TeamPicker } from './TeamPicker';
 import { useTactics, useTacticsEnv } from './tactics-state';
+import type { FixedCase } from './request-cases';
+
+export type { FixedCase } from './request-cases';
 
 const POSITIONS: readonly CourtPos[] = [1, 2, 3, 4, 5, 6];
 
@@ -75,14 +78,36 @@ function intentFromDraft(d: Draft): Intent | null {
   }
 }
 
+const isRole = (id: string): boolean => id.startsWith(ROLE_PREFIX);
+
+interface Props {
+  /** Rendered at the bottom. */
+  extra?: ReactNode;
+  onSelectPhase?: (index: number) => void;
+  selectedPhase?: number;
+  /** The form is for one case only (chosen before), so the type and the side are not asked again and the form goes in steps. */
+  fixed?: FixedCase;
+  showList?: boolean;
+  /** No form: only the list. */
+  listOnly?: boolean;
+  onAdded?: () => void;
+  /** The request to change: the form opens filled with it. */
+  edit?: Intent;
+  /** A request of the list was asked to be opened for a change. */
+  onOpen?: (intent: Intent) => void;
+  /** With `listOnly` and `onOpen`: the full list (reading on the 12 phases, priority, must) with a button to change, not the short one. */
+  richList?: boolean;
+  /** The choice of teams and lineups above the form (off where the screen already has one way to change them). */
+  teams?: boolean;
+  /** Stepped form: leaves the form from its first step (back to the choice of the kind). */
+  onCancel?: () => void;
+}
+
 /**
  * The form of the requests and the list of the ones already made, each read on the 12 phases of the start in the wheel.
- * Used in the window of the main page and in the Requests tab of the Tactics section. `extra` is rendered at the bottom.
+ * Used in the window of the main page, under the wheel and in the Requests tab of the Tactics section.
  */
-export interface FixedCase { kind: IntentKind; side?: 'own' | 'opp' }
-
-/** `fixed`: the form is for one case only (the wizard chooses it), so the type and the side are not asked again. */
-export function RequestsEditor({ extra, onSelectPhase, selectedPhase, fixed, showList = true, listOnly = false, onAdded, edit, onOpen }: { extra?: ReactNode; onSelectPhase?: (index: number) => void; selectedPhase?: number; fixed?: FixedCase; showList?: boolean; listOnly?: boolean; onAdded?: () => void; edit?: Intent; onOpen?: (intent: Intent) => void }) {
+export function RequestsEditor({ extra, onSelectPhase, selectedPhase, fixed, showList = true, listOnly = false, onAdded, edit, onOpen, richList = false, teams = true, onCancel }: Props) {
   const { t, settings } = useApp();
   const { state, change } = useTactics();
   const env = useTacticsEnv();
@@ -92,6 +117,8 @@ export function RequestsEditor({ extra, onSelectPhase, selectedPhase, fixed, sho
   const blocked = fixed !== undefined;
   const blocks: readonly string[] = !blocked ? ['all'] : draft.kind === 'matchup' ? ['who', 'howmany', 'details'] : ['what', 'details'];
   const [blockNo, setBlockNo] = useState(0);
+  /** Something is missing for the request to be read: said when the coach tries to go on. */
+  const [missing, setMissing] = useState(false);
   const block = blocks[Math.min(blockNo, blocks.length - 1)]!;
   const first = blocks[0]!;
   const lastBlock = blockNo >= blocks.length - 1;
@@ -120,22 +147,30 @@ export function RequestsEditor({ extra, onSelectPhase, selectedPhase, fixed, sho
   // "at least as many as the phases" is the same as "always": the last number is left to "Sempre"
   const oftenCap = alwaysPossible ? scopeLength - 1 : reachable;
   const readings = useMemo(() => readRequests(state.intents, settings.wheel, env.ctx), [state.intents, settings.wheel, env.ctx]);
-  const set = <K extends keyof Draft>(key: K, value: Draft[K]): void => setDraft((d) => ({ ...d, [key]: value }));
+  const set = <K extends keyof Draft>(key: K, value: Draft[K]): void => { setMissing(false); setDraft((d) => ({ ...d, [key]: value })); };
   const togglePos = (p: CourtPos): void => setDraft((d) => ({ ...d, rotations: d.rotations.includes(p) ? d.rotations.filter((x) => x !== p) : [...d.rotations, p].sort() as CourtPos[] }));
-  const toggleTheirs = (id: string): void => setDraft((d) => ({ ...d, theirPlayerIds: d.theirPlayerIds.includes(id) ? d.theirPlayerIds.filter((x) => x !== id) : [...d.theirPlayerIds, id] }));
-  const players = (side: 'own' | 'opp', value: string, onChange: (v: string) => void) => (
-    <select value={value} onChange={(e) => onChange(e.target.value)}>
-      <option value="">-</option>
-      {env.playersOf(side).map((p) => <option key={p.id} value={p.id}>{p.text}</option>)}
-    </select>
-  );
+  const toggleTheirs = (id: string): void => { setMissing(false); setDraft((d) => ({ ...d, theirPlayerIds: d.theirPlayerIds.includes(id) ? d.theirPlayerIds.filter((x) => x !== id) : [...d.theirPlayerIds, id] })); };
+  // The athletes of the lineup first, then the six roles apart: a request on a role holds for whoever plays it.
+  const players = (side: 'own' | 'opp', value: string, onChange: (v: string) => void) => {
+    const all = env.playersOf(side); const athletes = all.filter((p) => !isRole(p.id)); const roles = all.filter((p) => isRole(p.id));
+    const options = (list: typeof all) => list.map((p) => <option key={p.id} value={p.id}>{p.text}</option>);
+    return (
+      <select value={value} onChange={(e) => onChange(e.target.value)}>
+        <option value="">-</option>
+        {athletes.length === 0 ? options(roles) : <><optgroup label={t('groupLineup')}>{options(athletes)}</optgroup><optgroup label={t('groupRoles')}>{options(roles)}</optgroup></>}
+      </select>
+    );
+  };
+  const theirBoxes = (list: Array<{ id: string; text: string }>) => list.map((p) => <label key={p.id} className="check"><input type="checkbox" checked={draft.theirPlayerIds.includes(p.id)} onChange={() => toggleTheirs(p.id)} />{p.text}</label>);
+  const oppAthletes = env.playersOf('opp').filter((p) => !isRole(p.id));
+  const oppRoles = env.playersOf('opp').filter((p) => isRole(p.id));
   const sentence = (p: Preference): string => t(p === 'want' ? 'prefWant' : 'prefAvoid');
 
   return (
     <div className="requests-editor" data-view="requests">
       {!listOnly && <>
-      {(!env.hasOwnLineup || !env.hasOppLineup) && inBlock(first) && <p className="muted">{t('tacticsNeedLineup')}</p>}
-      {inBlock(first) && <details>
+      {teams && (!env.hasOwnLineup || !env.hasOppLineup) && inBlock(first) && <p className="muted">{t('tacticsNeedLineup')}</p>}
+      {teams && inBlock(first) && <details>
         <summary>{t('lineupOwn')} / {t('lineupOpponent')}</summary>
         <TeamPicker />
       </details>}
@@ -143,6 +178,8 @@ export function RequestsEditor({ extra, onSelectPhase, selectedPhase, fixed, sho
       {!blocked && <h3>{t('intentFormTitle')}</h3>}
       <form onSubmit={(e) => {
         e.preventDefault();
+        // What the request is about comes first: nothing goes on, and nothing is silently dropped, while it is missing.
+        if (intentFromDraft(draft) === null && (blockNo === 0 || lastBlock)) { setMissing(true); return; }
         if (!lastBlock) { setBlockNo(blockNo + 1); return; }
         const made = intentFromDraft(draft); const i = made && edit ? ({ ...made, id: edit.id } as Intent) : made;
         if (i) { change({ ...state, intents: edit ? state.intents.map((x) => (x.id === edit.id ? i : x)) : [...state.intents, i] }); setDraft({ ...start(), kind: draft.kind, side: draft.side }); onAdded?.(); }
@@ -170,7 +207,9 @@ export function RequestsEditor({ extra, onSelectPhase, selectedPhase, fixed, sho
             <label>{t('fieldMyPlayer')}{players('own', draft.myPlayerId, (v) => set('myPlayerId', v))}</label>
             <fieldset className="controls">
               <legend>{t('fieldTheirPlayers')}</legend>
-              {env.playersOf('opp').map((p) => <label key={p.id} className="check"><input type="checkbox" checked={draft.theirPlayerIds.includes(p.id)} onChange={() => toggleTheirs(p.id)} />{p.text}</label>)}
+              {theirBoxes(oppAthletes)}
+              {oppAthletes.length > 0 && <span className="group-label" data-group="roles">{t('groupRoles')}</span>}
+              {theirBoxes(oppRoles)}
             </fieldset>
           </>}
           {draft.kind === 'matchup' && inBlock('howmany') && countOpts && (
@@ -245,7 +284,9 @@ export function RequestsEditor({ extra, onSelectPhase, selectedPhase, fixed, sho
             <label>{t('intentNote')}<input value={draft.note} onChange={(e) => set('note', e.target.value)} /></label>
           </div>
         )}
+        {missing && <p role="alert" className="error" data-intent-missing={draft.kind}>{t(`intentMissing.${draft.kind}`)}</p>}
         <div className="controls">
+          {blocked && blockNo === 0 && onCancel && <button type="button" onClick={onCancel} data-block-cancel="true">{t('advisorBack')}</button>}
           {blocked && blockNo > 0 && <button type="button" onClick={() => setBlockNo(blockNo - 1)} data-block-back="true">{t('advisorBack')}</button>}
           {lastBlock
             ? <button type="submit" className="primary">{t(edit ? 'intentSave' : 'intentAdd')}</button>
@@ -255,7 +296,7 @@ export function RequestsEditor({ extra, onSelectPhase, selectedPhase, fixed, sho
 
       </>}
 
-      {listOnly && onOpen ? (state.intents.length === 0 ? <p>{t('intentNone')}</p> : (
+      {listOnly && onOpen && !richList ? (state.intents.length === 0 ? <p>{t('intentNone')}</p> : (
         <ul className="intent-list" data-intent-list="true">
           {state.intents.map((i, n) => (
             <li key={i.id}>
@@ -277,6 +318,7 @@ export function RequestsEditor({ extra, onSelectPhase, selectedPhase, fixed, sho
                     <select value={i.priority} onChange={(e) => patch({ priority: Number(e.target.value) as Priority })}><option value={1}>{t('priorityHigh')}</option><option value={2}>{t('priorityMid')}</option><option value={3}>{t('priorityLow')}</option></select>
                   </label>
                   <Switch checked={i.mandatory} onChange={(v) => patch({ mandatory: v })} label={t('intentMandatory')} yes={t('yes')} no={t('no')} />
+                  {onOpen && <button type="button" aria-label={t('intentEdit', { n: n + 1 })} onClick={() => onOpen(i)} data-intent-open={i.id}>{t('intentEditShort')}</button>}
                   <button type="button" aria-label={t('intentDelete', { n: n + 1 })} onClick={() => change({ ...state, intents: state.intents.filter((x) => x.id !== i.id) })}>{t('intentDeleteShort')}</button>
                 </div>
               </li>

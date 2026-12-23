@@ -5,7 +5,7 @@ import { emptyTactics } from '../core/tactics/types';
 import { defaultSettings } from '../storage/settings';
 import { useApp } from './app-state';
 import { useRoster } from './roster-state';
-import { useTactics } from './tactics-state';
+import { emptyTacticsUi, useTactics } from './tactics-state';
 
 /**
  * Start again, after a confirmation: no teams chosen, the wheel at its first start, no estimate from the data, no requests.
@@ -14,12 +14,13 @@ import { useTactics } from './tactics-state';
 export function ResetAll({ onDone }: { onDone?: () => void }) {
   const { t, update } = useApp();
   const { setPick } = useRoster();
-  const { change } = useTactics();
+  const { change, ui, setUi } = useTactics();
   const [asking, setAsking] = useState(false);
   const run = () => {
     setPick({ ownTeamId: '', ownLineupId: '', oppTeamId: '', oppLineupId: '' });
     update({ wheel: defaultSettings().wheel, dataEdges: false });
     change(emptyTactics());
+    setUi({ ...emptyTacticsUi(), tab: ui.tab });
     setAsking(false);
     onDone?.();
   };

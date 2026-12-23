@@ -472,3 +472,30 @@ button.text-link { background: none; border: 0; padding: 0; min-height: 44px; co
   .team-data .team-data-seq { display: block; font-size: .8rem; }
   .team-data [data-team-championship-line] { font-weight: 400; }
 }
+
+/* Tactics: a short strip with the two teams, then the four tabs on one line (360 px phones included). */
+.tactics-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: .1rem .75rem; margin-bottom: .5rem; }
+.tactics-head h2 { margin: 0; font-size: 1.15rem; min-width: 0; overflow-wrap: anywhere; }
+.tactics-head p { flex-basis: 100%; margin: .15rem 0 0; font-size: .9rem; }
+.tactics-head button.link { background: none; border: 0; color: var(--accent); text-decoration: underline; font-weight: 600; min-height: 44px; padding: 0 .4rem; }
+.tactics-view .subtabs { flex-wrap: nowrap; gap: .15rem; }
+.tactics-view .subtabs button { flex: 0 1 auto; min-width: 0; padding-inline: .6rem; white-space: nowrap; }
+@media (max-width: 420px) { .tactics-view .subtabs button { padding-inline: .35rem; font-size: .9rem; } }
+.tactics-view [role='tabpanel'] h2[tabindex='-1']:focus { outline: none; }
+.tactics-extras details + details { border-top: 1px solid var(--line); }
+.tactics-extras summary { font-weight: 600; cursor: pointer; }
+.detail-values { margin: .5rem 0; }
+.group-label { flex-basis: 100%; color: var(--muted); font-size: .9rem; }
+.starts.stacked tbody tr.is-selected { border-color: var(--ink); }
+@media (max-width: 820px) {
+  .stacked .wide-only { display: none; }
+  /* A value that does not exist (no data yet) takes no line in the block of a start: the columns stay apart on the wide table. */
+  .stacked tbody td.no-value { display: none; }
+  /* One start per block: its name is the title of the block and the whole line is the target. */
+  .starts.stacked tbody th button { width: 100%; min-height: 44px; padding-inline: 0; }
+  .stacked thead tr[data-sort-label]::before { content: attr(data-sort-label); color: var(--muted); font-size: .9rem; }
+}
+@media (max-width: 600px) {
+  table.six { width: 100%; table-layout: fixed; }
+  .six td { min-width: 0; padding: .4rem .2rem; overflow-wrap: anywhere; font-size: .9rem; }
+}

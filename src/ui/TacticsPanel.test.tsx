@@ -16,7 +16,7 @@ const loadDemo = async () => {
   fireEvent.click(await screen.findByRole('button', { name: 'Squadre' }));
   fireEvent.click(screen.getByRole('button', { name: 'Nuova squadra' })); fireEvent.click(screen.getByRole('button', { name: 'Usa le squadre di esempio' }));
   fireEvent.click(screen.getByRole('button', { name: 'MatchUp: vai alla rotellina' }));
-  fireEvent.click(await screen.findByRole('tab', { name: 'Tattica' }));
+  fireEvent.click(await screen.findByRole('tab', { name: 'Richieste' }));
 };
 /** The requests are written in the tab itself, below the list: no window. */
 const openEditor = async () => {
@@ -28,7 +28,7 @@ const marks = () => [...document.querySelectorAll('.wheel-stage text[data-want]'
 describe('the tactics on the main page', () => {
   it('is the default start: no request, nothing pre-entered, the wheel shows no mark, the structure counts are there', async () => {
     render(<App />);
-    fireEvent.click(await screen.findByRole('tab', { name: 'Tattica' }));
+    fireEvent.click(await screen.findByRole('tab', { name: 'Richieste' }));
     expect(document.querySelector('[data-view="tactics-panel"] [data-empty]')).toBeTruthy();
     expect(document.querySelectorAll('[data-request]')).toHaveLength(0);
     expect(marks()).toHaveLength(0);
@@ -40,7 +40,7 @@ describe('the tactics on the main page', () => {
 
   it('writes the requests in the tab itself, below the list, with no window, and closes them with the same button', async () => {
     render(<App />);
-    fireEvent.click(await screen.findByRole('tab', { name: 'Tattica' }));
+    fireEvent.click(await screen.findByRole('tab', { name: 'Richieste' }));
     expect(document.querySelector('#requests-editor')).toBeNull();
     const dialog = await openEditor();
     expect(screen.queryByRole('dialog')).toBeNull();
@@ -56,7 +56,7 @@ describe('the tactics on the main page', () => {
 
   it('a request of the structure marks on the wheel the phases where it happens, with a symbol, and counts them over the 12', async () => {
     render(<App />);
-    fireEvent.click(await screen.findByRole('tab', { name: 'Tattica' }));
+    fireEvent.click(await screen.findByRole('tab', { name: 'Richieste' }));
     const dialog = await openEditor();
     fireEvent.change(within(dialog).getByLabelText('Che cosa vuoi?'), { target: { value: 'structure' } });
     fireEvent.change(within(dialog).getByLabelText('La mia struttura'), { target: { value: 'ATT3' } });
@@ -79,7 +79,7 @@ describe('the tactics on the main page', () => {
 
   it('marks a situation to avoid with ! and not with the mark of the ones asked for', async () => {
     render(<App />);
-    fireEvent.click(await screen.findByRole('tab', { name: 'Tattica' }));
+    fireEvent.click(await screen.findByRole('tab', { name: 'Richieste' }));
     const dialog = await openEditor();
     fireEvent.click(within(dialog).getByRole('button', { name: 'Evita' }));
     fireEvent.change(within(dialog).getByLabelText('Che cosa vuoi?'), { target: { value: 'structure' } });
@@ -113,7 +113,7 @@ describe('the tactics on the main page', () => {
 
   it('keeps the requests after reopening the app', async () => {
     render(<App />);
-    fireEvent.click(await screen.findByRole('tab', { name: 'Tattica' }));
+    fireEvent.click(await screen.findByRole('tab', { name: 'Richieste' }));
     const dialog = await openEditor();
     fireEvent.change(within(dialog).getByLabelText('Che cosa vuoi?'), { target: { value: 'structure' } });
     fireEvent.change(within(dialog).getByLabelText('La mia struttura'), { target: { value: 'ATT3' } });
@@ -123,13 +123,13 @@ describe('the tactics on the main page', () => {
     cleanup();
     await closeDatabase();
     render(<App />);
-    fireEvent.click(await screen.findByRole('tab', { name: 'Tattica' }));
+    fireEvent.click(await screen.findByRole('tab', { name: 'Richieste' }));
     await waitFor(() => expect(document.querySelectorAll('[data-view="tactics-panel"] [data-request]').length).toBe(1));
   });
 
   it('without teams and lineups a request names the roles (P, O, S1, S2, C1, C2) and is measured all the same', async () => {
     render(<App />);
-    fireEvent.click(await screen.findByRole('tab', { name: 'Tattica' }));
+    fireEvent.click(await screen.findByRole('tab', { name: 'Richieste' }));
     const dialog = await openEditor();
     expect(within(dialog).getByText(/Senza squadra e formazione puoi indicare i ruoli/)).toBeTruthy();
     fireEvent.change(within(dialog).getByLabelText('Che cosa vuoi?'), { target: { value: 'matchup' } });
@@ -159,7 +159,7 @@ describe('the tactics on the main page', () => {
 
   it('shows the 12 phases of a request by rotation of ours: Px, then the phase where we receive and the one where we serve', async () => {
     render(<App />);
-    fireEvent.click(await screen.findByRole('tab', { name: 'Tattica' }));
+    fireEvent.click(await screen.findByRole('tab', { name: 'Richieste' }));
     const dialog = await openEditor();
     fireEvent.change(within(dialog).getByLabelText('Che cosa vuoi?'), { target: { value: 'structure' } });
     fireEvent.change(within(dialog).getByLabelText('La mia struttura'), { target: { value: 'ATT3' } });
@@ -181,7 +181,7 @@ describe('the tactics on the main page', () => {
 
   it('a request of the serve is read only where we serve: the receive cells are not drawn, each cell says the rotation of the opponents', async () => {
     render(<App />);
-    fireEvent.click(await screen.findByRole('tab', { name: 'Tattica' }));
+    fireEvent.click(await screen.findByRole('tab', { name: 'Richieste' }));
     const dialog = await openEditor();
     fireEvent.change(within(dialog).getByLabelText('Che cosa vuoi?'), { target: { value: 'serve' } });
     fireEvent.change(within(dialog).getByLabelText('Chi batte'), { target: { value: 'role:setter' } });
@@ -199,15 +199,15 @@ describe('the tactics on the main page', () => {
     }
   });
 
-  it('deletes a request with the word ELIMINA, not with a letter', async () => {
+  it('deletes a request with the word Elimina, not with a letter', async () => {
     render(<App />);
-    fireEvent.click(await screen.findByRole('tab', { name: 'Tattica' }));
+    fireEvent.click(await screen.findByRole('tab', { name: 'Richieste' }));
     const dialog = await openEditor();
     fireEvent.change(within(dialog).getByLabelText('Che cosa vuoi?'), { target: { value: 'structure' } });
     fireEvent.change(within(dialog).getByLabelText('La mia struttura'), { target: { value: 'ATT3' } });
     fireEvent.click(within(dialog).getByRole('button', { name: 'Aggiungi la richiesta' }));
     const del = await within(dialog).findByRole('button', { name: 'Elimina la richiesta 1' });
-    expect(del.textContent).toBe('ELIMINA');
+    expect(del.textContent).toBe('Elimina');
     fireEvent.click(del);
     await waitFor(() => expect(dialog.querySelectorAll('[data-request]')).toHaveLength(0));
   });

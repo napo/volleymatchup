@@ -19,19 +19,16 @@ const go = async (name: string) => {
   await waitFor(() => expect(screen.getByRole('button', { name }).getAttribute('aria-current')).toBe('page'));
   await waitFor(() => expect(document.querySelector('[data-loading-section]')).toBeNull());
 };
-// Tactics: the summary and the requests are always in view; the comparison opens with "Approfondisci", then its tabs.
-const tab = (name: string) => {
-  const find = () => screen.queryByRole('tab', { name: new RegExp(`^${name}`) });
-  if (!find()) { const more = document.querySelector('[data-tactics-more][aria-expanded="false"]'); if (more) fireEvent.click(more); }
-  const el = find();
-  if (el) fireEvent.click(el);
-};
+// Tactics: four tabs always in view (Richieste, Partenze, Dettaglio, Criteri).
+const tab = (name: string) => fireEvent.click(screen.getByRole('tab', { name }));
 const rows = () => [...document.querySelectorAll('table[data-table="criteria"] tbody tr')];
 const addStructure = (extra?: () => void) => {
   tab('Richieste');
-  fireEvent.change(screen.getByLabelText('Che cosa vuoi?'), { target: { value: 'structure' } });
+  fireEvent.click(document.querySelector('[data-new-request]')!);
+  fireEvent.click(document.querySelector('[data-request-kind="structure"]')!);
   fireEvent.change(screen.getByLabelText('La mia struttura'), { target: { value: 'ATT3' } });
   fireEvent.change(screen.getByLabelText('La loro struttura'), { target: { value: 'ATT2' } });
+  fireEvent.click(document.querySelector('[data-block-next]')!);
   fireEvent.change(screen.getByLabelText('Quando vale'), { target: { value: 'first' } });
   fireEvent.change(screen.getByLabelText('Quante fasi'), { target: { value: '1' } });
   extra?.();
@@ -53,12 +50,26 @@ describe('criteria tab', () => {
     await withDemo();
     addStructure();
     tab('Criteri');
-    fireEvent.click(screen.getByRole('button', { name: 'Secondo le mie richieste' }));
+    // it opens on the one criterion that needs no data, with its table; the others say what they need and cannot be pressed
+    expect(screen.getByRole('button', { name: 'Secondo le mie richieste' }).getAttribute('aria-pressed')).toBe('true');
     expect(screen.getByText(/Mancano i dati di una o di entrambe le squadre/)).toBeTruthy();
+    expect(within(document.querySelector('[data-criteria-nodata]') as HTMLElement).getByRole('button', { name: 'Dati' })).toBeTruthy();
     expect(rows()).toHaveLength(12);
     expect(rows()[0]!.textContent).toMatch(/\d/);
-    fireEvent.click(screen.getByRole('button', { name: 'Secondo i dati' }));
-    expect(screen.getByRole('status').textContent).toMatch(/non si può calcolare/);
+    for (const name of ['Secondo i dati (servono i dati)', 'Miglior compromesso (servono i dati)', 'Più robusta (caso peggiore) (servono i dati)']) expect((screen.getByRole('button', { name }) as HTMLButtonElement).disabled).toBe(true);
+    expect(screen.queryByLabelText('Peso dei dati')).toBeNull();
+    // the choice can be saved to the history with the demo teams and no data
+    expect(document.querySelector('[data-action="save-decision"]')).toBeTruthy();
+  });
+
+  it('without data and without requests says what is needed, with the two ways out, and no empty table', async () => {
+    await withDemo();
+    tab('Criteri');
+    expect(document.querySelector('table[data-table="criteria"]')).toBeNull();
+    expect(document.querySelector('[data-download="criteria-csv"]')).toBeNull();
+    expect(within(document.querySelector('[data-criteria-nodata]') as HTMLElement).getByRole('button', { name: 'Dati' })).toBeTruthy();
+    fireEvent.click(within(document.querySelector('[data-criteria-norequests]') as HTMLElement).getByRole('button', { name: 'Vai alle richieste' }));
+    expect(screen.getByRole('tab', { name: 'Richieste' }).getAttribute('aria-selected')).toBe('true');
   });
 
   it('with data and a request, shows both axes apart, lets you change criterion and weights, and explains a start', async () => {
@@ -116,12 +127,14 @@ describe('phase weighting by expected visits', () => {
     await withStats();
     await withDemo();
     tab('Richieste');
-    fireEvent.change(screen.getByLabelText('Che cosa vuoi?'), { target: { value: 'structure' } });
+    fireEvent.click(document.querySelector('[data-new-request]')!);
+    fireEvent.click(document.querySelector('[data-request-kind="structure"]')!);
     fireEvent.change(screen.getByLabelText('La mia struttura'), { target: { value: 'ATT3' } });
     fireEvent.change(screen.getByLabelText('La loro struttura'), { target: { value: 'ATT2' } });
+    fireEvent.click(document.querySelector('[data-block-next]')!);
     fireEvent.click(screen.getByRole('button', { name: 'Aggiungi la richiesta' }));
-    tab('Confronto');
-    const scores = () => [...document.querySelectorAll('table.starts tbody tr')].map((r) => r.querySelectorAll('td')[0]!.textContent);
+    tab('Partenze');
+    const scores = () => [...document.querySelectorAll('table[data-table="starts"] tbody tr')].map((r) => r.querySelectorAll('td')[0]!.textContent);
     const before = scores();
     tab('Richieste');
     fireEvent.click(screen.getByRole('button', { name: 'Apri i pesi' }));
@@ -129,10 +142,9 @@ describe('phase weighting by expected visits', () => {
     await waitFor(() => expect((screen.getByRole('button', { name: 'Per frequenza attesa (dai dati)' }) as HTMLButtonElement).disabled).toBe(false));
     fireEvent.click(screen.getByRole('button', { name: 'Per frequenza attesa (dai dati)' }));
     await go('Tattica');
-    tab('Confronto');
+    tab('Partenze');
     await waitFor(() => expect(scores()).not.toEqual(before));
     expect(scores().every((x) => /\d/.test(x ?? ''))).toBe(true);
-    tab('Squadre');
     expect(screen.getByText(/pesate per frequenza attesa/)).toBeTruthy();
   });
 });

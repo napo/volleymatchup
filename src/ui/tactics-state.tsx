@@ -8,15 +8,35 @@ import { ROLE_PREFIX, roleId } from '../core/tactics/evaluate';
 import type { TacticsContext } from '../core/tactics/evaluate';
 import { emptyTactics } from '../core/tactics/types';
 import type { TacticsState } from '../core/tactics/types';
+import type { CourtPos } from '../core/rotation/types';
 import { loadTactics, saveTactics } from '../storage/tactics';
 import { useApp } from './app-state';
 import { sidesOf, useRoster } from './roster-state';
+
+export const TACTICS_TABS = ['requests', 'starts', 'detail', 'criteria'] as const;
+export type TacticsTab = (typeof TACTICS_TABS)[number];
+
+/**
+ * Where the coach left the Tactics section: the open tab, what is known of the opponent and the start opened in the detail.
+ * Kept while the app stays open (not on the device), so that leaving the section and coming back finds it again.
+ */
+export interface TacticsUi {
+  /** null: no tab opened yet, the section picks the first one. */
+  tab: TacticsTab | null;
+  oppStart: '' | CourtPos;
+  firstServe: 'both' | 'own' | 'opp';
+  /** The start opened in the detail ("ra0-aServesFirst"), or null when none was tapped. */
+  chosen: string | null;
+}
+export const emptyTacticsUi = (): TacticsUi => ({ tab: null, oppStart: '', firstServe: 'both', chosen: null });
 
 /** The coach's requests, shared by the main page (wheel) and the Tactics section. Memory first, then the device. */
 interface TacticsShared {
   state: TacticsState;
   change: (next: TacticsState) => void;
   loaded: boolean;
+  ui: TacticsUi;
+  setUi: (patch: Partial<TacticsUi>) => void;
 }
 
 const Context = createContext<TacticsShared | null>(null);
@@ -31,7 +51,9 @@ export function TacticsProvider({ children }: { children: ReactNode }) {
     return () => { cancelled = true; };
   }, []);
   const change = useCallback((next: TacticsState) => { touched.current = true; setState(next); void saveTactics(next); }, []);
-  const value = useMemo(() => ({ state, change, loaded }), [state, change, loaded]);
+  const [ui, setUiState] = useState<TacticsUi>(emptyTacticsUi);
+  const setUi = useCallback((patch: Partial<TacticsUi>) => setUiState((cur) => ({ ...cur, ...patch })), []);
+  const value = useMemo(() => ({ state, change, loaded, ui, setUi }), [state, change, loaded, ui, setUi]);
   return <Context.Provider value={value}>{children}</Context.Provider>;
 }
 

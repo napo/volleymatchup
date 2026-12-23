@@ -21,13 +21,8 @@ const go = async (name: string) => {
   await waitFor(() => expect(screen.getByRole('button', { name }).getAttribute('aria-current')).toBe('page'));
   await waitFor(() => expect(document.querySelector('[data-loading-section]')).toBeNull());
 };
-// Tactics: the summary and the requests are always in view; the comparison opens with "Approfondisci", then its tabs.
-const tab = (name: string) => {
-  const find = () => screen.queryByRole('tab', { name: new RegExp(`^${name}`) });
-  if (!find()) { const more = document.querySelector('[data-tactics-more][aria-expanded="false"]'); if (more) fireEvent.click(more); }
-  const el = find();
-  if (el) fireEvent.click(el);
-};
+// Tactics: four tabs always in view (Richieste, Partenze, Dettaglio, Criteri).
+const tab = (name: string) => fireEvent.click(screen.getByRole('tab', { name }));
 
 const record = (i: number): DecisionRecord => ({
   id: `r${i}`, profileId: 'p1', date: `2026-02-0${i}T10:00:00.000Z`, ownTeamId: 'a', ownTeamName: 'Squadra A', oppTeamId: 'b', oppTeamName: 'Squadra B', ownLineupId: '', oppLineupId: '',
@@ -47,6 +42,14 @@ const habitRow = (id: string): HTMLElement => document.querySelector(`tr[data-ha
 const share = (id: string): string => habitRow(id).querySelectorAll('td')[0]!.textContent ?? '';
 
 describe('history and profile', () => {
+  it('when empty says what is needed to record a choice and opens the Criteria of Tactics', async () => {
+    render(<App />);
+    await go('Storico');
+    expect((await screen.findByText(/Nessuna scelta registrata/)).textContent).toMatch(/serve almeno una richiesta o i dati delle due squadre/);
+    fireEvent.click(screen.getByRole('button', { name: 'Apri i Criteri di Tattica' }));
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Tattica' }).getAttribute('aria-current')).toBe('page'));
+    await waitFor(() => expect(screen.getByRole('tab', { name: 'Criteri' }).getAttribute('aria-selected')).toBe('true'));
+  });
   it('starts empty and says so, with one profile', async () => {
     render(<App />);
     await go('Storico');
@@ -171,9 +174,11 @@ describe('history and profile', () => {
 describe('recording a choice and the personal criterion', () => {
   const addStructure = (): void => {
     tab('Richieste');
-    fireEvent.change(screen.getByLabelText('Che cosa vuoi?'), { target: { value: 'structure' } });
+    fireEvent.click(document.querySelector('[data-new-request]')!);
+    fireEvent.click(document.querySelector('[data-request-kind="structure"]')!);
     fireEvent.change(screen.getByLabelText('La mia struttura'), { target: { value: 'ATT3' } });
     fireEvent.change(screen.getByLabelText('La loro struttura'), { target: { value: 'ATT2' } });
+    fireEvent.click(document.querySelector('[data-block-next]')!);
     fireEvent.change(screen.getByLabelText('Quando vale'), { target: { value: 'first' } });
     fireEvent.change(screen.getByLabelText('Quante fasi'), { target: { value: '1' } });
     fireEvent.click(screen.getByRole('button', { name: 'Aggiungi la richiesta' }));
