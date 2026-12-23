@@ -256,29 +256,134 @@ describe('phase sentence', () => {
   });
 });
 
-describe('links between the wheel and the side views (stacked layout)', () => {
-  it('has links under the wheel to the court and to the tactics, and a link back to the wheel above them', async () => {
+/** Makes the window say it is as large as asked (jsdom has no layout): the one-window layout of the wheel page is chosen from this. */
+function fakeWindow(width: number, height: number): () => void {
+  const before = window.matchMedia;
+  window.matchMedia = ((query: string) => {
+    const w = Number(/min-width: (\d+)px/.exec(query)?.[1] ?? 0);
+    const h = Number(/min-height: (\d+)px/.exec(query)?.[1] ?? 0);
+    const max = Number(/max-width: (\d+)px/.exec(query)?.[1] ?? Infinity);
+    return { matches: width >= w && height >= h && width <= max, media: query, addEventListener: () => {}, removeEventListener: () => {} };
+  }) as unknown as typeof window.matchMedia;
+  return () => { window.matchMedia = before; };
+}
+
+describe('the wheel page in one window (wide screens) and as a scrolling page (phones)', () => {
+  it('scrolling page: the starts and the two buttons, then the hexagon and its phase row, then the three side tabs with the court first', async () => {
     await open();
-    const links = [...document.querySelectorAll('[data-jump="down"] a')].map((a) => [a.textContent, a.getAttribute('href')]);
-    expect(links).toEqual([['Vedi il campo della fase', '#wheel-side'], ['Vedi le richieste', '#wheel-side']]);
-    expect(document.getElementById('wheel-side')).toBeTruthy();
-    expect(document.getElementById('wheel-main')?.getAttribute('data-view')).toBe('wheel');
-    const back = document.querySelector('.wheel-side [data-jump-to="wheel"]') as HTMLAnchorElement;
+    expect(document.documentElement.dataset.fit).toBeUndefined();
+    expect(document.querySelector('.wheel-view')!.getAttribute('data-fit')).toBe('false');
+    const main = document.getElementById('wheel-main')!;
+    expect(main.getAttribute('data-view')).toBe('wheel');
+    // one block of controls above the hexagon: nothing else before it but the first-step buttons
+    const before = (a: Element, b: Element) => !!(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
+    const controls = main.querySelector('.wheel-controls')!;
+    expect(controls.querySelector('[data-start-select="A"]')).toBeTruthy();
+    expect(controls.querySelector('[data-start-select="B"]')).toBeTruthy();
+    expect(controls.querySelector('[data-first-serve="A"]')).toBeTruthy();
+    expect(controls.querySelector('[data-open-advisor]')!.textContent).toBe('Scegli la partenza');
+    expect(controls.querySelector('[data-today-open]')!.textContent).toBe('Partita di oggi');
+    const stage = main.querySelector('.wheel-stage')!;
+    expect(before(main.querySelector('[data-first-steps]')!, controls)).toBe(true);
+    expect(before(controls, stage)).toBe(true);
+    expect(before(stage, main.querySelector('[data-turn="back"]')!)).toBe(true);
+    // the phase row is the last thing of the wheel: the tabs and the court come right after it
+    expect(main.lastElementChild!.lastElementChild).toBe(main.querySelector('.phase-nav'));
+    const summary = main.querySelector('[data-phase-summary]')!;
+    expect(summary.getAttribute('role')).toBe('region');
+    expect(summary.getAttribute('aria-label')).toBe('Fase scelta');
+    expect(summary.getAttribute('tabindex')).toBe('0');
+    const side = document.getElementById('wheel-side')!;
+    expect(side.firstElementChild!.getAttribute('role')).toBe('tablist');
+    expect(screen.getAllByRole('tab').map((x) => x.textContent)).toEqual(['Campo della fase', 'Richieste', 'Partita di oggi']);
+    // each panel is a named region that can take the focus (it scrolls inside itself on a wide screen)
+    for (const id of ['ws-court-panel', 'ws-tactics-panel', 'ws-today-panel']) {
+      const panel = document.getElementById(id)!;
+      expect(panel.getAttribute('tabindex')).toBe('0');
+      expect(document.getElementById(panel.getAttribute('aria-labelledby')!)!.getAttribute('role')).toBe('tab');
+    }
+    // in the court panel the court is first: the arrows of the phase, the orientation and the help follow it
+    const court = document.querySelector('#ws-court-panel [data-testid="court"]')!;
+    const card = document.querySelector('[data-view="phase-court"]')!;
+    expect(card.querySelector(':scope > :not(h2)')).toBe(court);
+    expect(before(court, card.querySelector('[data-court-nav]')!)).toBe(true);
+    expect(before(court, screen.getByRole('group', { name: 'Orientamento' }))).toBe(true);
+    expect(before(court, screen.getByText(/Il campo segue la fase scelta/))).toBe(true);
+    // the links down to the court and to the requests are gone (the tabs are right under the phase row); the way back is after the panels
+    expect(document.querySelector('[data-jump="down"]')).toBeNull();
+    const back = side.querySelector('[data-jump-to="wheel"]') as HTMLAnchorElement;
     expect(back.getAttribute('href')).toBe('#wheel-main');
     expect(back.textContent).toContain('Torna alla rotellina matchup');
+    expect(before(document.getElementById('ws-today-panel')!, back)).toBe(true);
+    const scrolled: string[] = [];
+    Element.prototype.scrollIntoView = function scroll(this: Element) { scrolled.push(this.id); };
+    fireEvent.click(back);
+    expect(scrolled).toContain('wheel-main');
   });
 
-  it('opens the tactics when asked, and the court when asked, and slides to the section', async () => {
+  it('one window: the first step, the notice and the switch of the data are beside the hexagon, not above it', async () => {
+    const restore = fakeWindow(1280, 800);
+    try {
+      await open();
+      await waitFor(() => expect(document.documentElement.dataset.fit).toBe('wheel'));
+      expect(document.querySelector('.wheel-view')!.getAttribute('data-fit')).toBe('true');
+      const main = document.getElementById('wheel-main')!;
+      const top = document.querySelector('#wheel-side > [data-side-top]')!;
+      expect(top.querySelector('[data-first-steps]')!.getAttribute('role')).toBe('note');
+      expect(main.querySelector('[data-first-steps]')).toBeNull();
+      // above the hexagon only the row of the controls
+      expect(main.querySelector(':scope > :not(h2)')!.classList.contains('wheel-controls')).toBe(true);
+      // "Partita di oggi" opens in the side panel: the hexagon does not move
+      fireEvent.click(screen.getByRole('button', { name: 'Partita di oggi' }));
+      await waitFor(() => expect(document.querySelector('#ws-today-panel [data-today="on"]')).toBeTruthy());
+      expect(screen.getByRole('tab', { name: 'Partita di oggi' }).getAttribute('aria-selected')).toBe('true');
+      expect(main.querySelector('[data-today]')).toBeNull();
+      // leaving the page gives the window back to the pages that scroll
+      fireEvent.click(screen.getByRole('button', { name: 'Squadre' }));
+      await waitFor(() => expect(document.documentElement.dataset.fit).toBeUndefined());
+    } finally { restore(); }
+  });
+
+  it('is the scrolling page when the window is too low, and asks for a larger window with larger text', async () => {
+    const restore = fakeWindow(1280, 600);
+    try {
+      await open();
+      expect(document.documentElement.dataset.fit).toBeUndefined();
+    } finally { restore(); cleanup(); }
+    const again = fakeWindow(1200, 720);
+    try {
+      await open();
+      await waitFor(() => expect(document.documentElement.dataset.fit).toBe('wheel'));
+      fireEvent.click(screen.getByRole('button', { name: 'Accessibilità e aspetto' }));
+      // 1200 x 720 is enough at the normal size (1180 x 700), not with the largest text (22 px: 1623 x 963)
+      fireEvent.click(screen.getByRole('button', { name: 'Molto grande' }));
+      await waitFor(() => expect(document.documentElement.dataset.fit).toBeUndefined());
+    } finally { again(); }
+  });
+
+  it('names the two hexagons and the marks in short, with the whole sentence for who cannot see the drawing', async () => {
+    await saveTactics({ ...emptyTactics(), intents: [{ id: 'i1', kind: 'structure', preference: 'want', priority: 1, mandatory: false, scope: { kind: 'all' }, note: '', mine: 'ATT3', theirs: 'ATT2' }] });
+    await open();
+    const marks = await waitFor(() => { const el = document.querySelector('.wheel-caption [data-marks-legend]'); expect(el).toBeTruthy(); return el!; });
+    expect(marks.querySelector('[aria-hidden="true"]')!.textContent).toBe('✓ = favorita, ! = da evitare');
+    expect(marks.querySelector('.visually-hidden')!.textContent).toMatch(/situazione favorita presente/);
+    // the caption is with the drawing, after it and before the turn buttons
+    const area = document.querySelector('.wheel-area')!;
+    expect(area.firstElementChild!.querySelector('.wheel-stage')).toBeTruthy();
+    expect(area.lastElementChild).toBe(marks.parentElement);
+  });
+
+  it('opens the requests and today\'s match in the side tabs, and slides to them on the scrolling page', async () => {
     await open();
     const scrolled: string[] = [];
     Element.prototype.scrollIntoView = function scroll(this: Element) { scrolled.push(this.id); };
-    fireEvent.click(document.querySelector('[data-jump-to="court"]') as HTMLElement);
+    fireEvent.click(screen.getByRole('tab', { name: 'Richieste' }));
+    expect(screen.getByRole('tab', { name: 'Richieste' }).getAttribute('aria-selected')).toBe('true');
+    expect(document.getElementById('ws-court-panel')!.hidden).toBe(true);
+    fireEvent.click(document.querySelector('[data-today-open]') as HTMLElement);
     await waitFor(() => expect(scrolled).toContain('wheel-side'));
-    expect(screen.getByRole('tab', { name: 'Campo della fase' }).getAttribute('aria-selected')).toBe('true');
-    fireEvent.click(document.querySelector('[data-jump-to="tactics"]') as HTMLElement);
-    await waitFor(() => expect(screen.getByRole('tab', { name: 'Richieste' }).getAttribute('aria-selected')).toBe('true'));
-    fireEvent.click(document.querySelector('[data-jump-to="wheel"]') as HTMLElement);
-    expect(scrolled).toContain('wheel-main');
+    expect(screen.getByRole('tab', { name: 'Partita di oggi' }).getAttribute('aria-selected')).toBe('true');
+    expect(document.getElementById('ws-today-panel')!.hidden).toBe(false);
   });
 
   it('puts the PDF button next to the court of the phase and opens a window in the middle with the choice of format', async () => {
@@ -662,7 +767,7 @@ describe('tactics advisor', () => {
     Element.prototype.scrollIntoView = function scroll(this: Element) { scrolled.push(this.id); };
     fireEvent.click(document.querySelector('[data-advisor-apply]')!);
     await waitFor(() => expect(document.querySelector('[data-advisor-notice]')?.textContent).toMatch(/Prosegui con lo studio/));
-    // the notice sits under the card of today's match: the page slides to it, or it would be out of sight
+    // on the scrolling page the notice is above the starts: the page slides to it, or it would be out of sight
     await waitFor(() => expect(scrolled).toContain('wheel-notice'));
     expect((document.querySelector('[data-start-select="B"]') as HTMLSelectElement).value).toBe(String(rotationIndexFromSetterPosition(3)));
   });

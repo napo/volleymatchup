@@ -8,6 +8,7 @@ import { DonateButton } from './DonateButton';
 import { AppStateProvider, useApp } from './app-state';
 import { LineupsView } from './LineupsView';
 import { NavContext, hashForSection, sectionFromHash } from './nav';
+import { requestInfoTab } from './info-tab';
 import type { Section } from './nav';
 import { REMOTE_CHANGE_EVENT, STORAGE_ERROR_EVENT } from '../storage/db';
 import { Header } from './Header';
@@ -130,6 +131,10 @@ function Shell() {
           {section === 'faq' && <FaqView />}
         </Suspense>
       </main>
+      {/* which version this is, at the foot of every page: it leads to Information */}
+      <footer className="app-foot">
+        <button type="button" className="text-link" aria-label={t('versionLineHint', { v: APP_VERSION })} title={t('versionLineHint', { v: APP_VERSION })} onClick={() => { requestInfoTab('about'); go('info'); }} data-version-line={APP_VERSION}>{t('versionLine', { v: APP_VERSION })}</button>
+      </footer>
     </NavContext.Provider>
   );
 }

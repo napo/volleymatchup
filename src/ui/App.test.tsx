@@ -5,6 +5,7 @@ import 'fake-indexeddb/auto';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { DB_NAME, STORAGE_ERROR_EVENT, closeDatabase } from '../storage/db';
+import { APP_VERSION } from '../config';
 import { App } from './App';
 
 beforeEach(() => { Object.defineProperty(navigator, 'language', { value: 'it-IT', configurable: true }); });
@@ -19,6 +20,26 @@ describe('app shell', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Squadre' }));
     expect(window.location.hash).toBe('#/teams');
     await waitFor(() => expect(screen.getByRole('button', { name: 'Squadre' }).getAttribute('aria-current')).toBe('page'));
+  });
+
+  it('shows the version at the foot of every page, and it leads to Information', async () => {
+    window.location.hash = '#/teams';
+    render(<App />);
+    const line = await screen.findByRole('button', { name: `MatchUp ${APP_VERSION}: apri Informazioni` });
+    expect(line.textContent).toBe(`MatchUp ${APP_VERSION}`);
+    expect(line.closest('footer')).toBeTruthy();
+    // after the page, on each of them
+    for (const name of ['Rotellina', 'Squadre', 'Tattica', 'Dati', 'FAQ']) {
+      if (name === 'Rotellina') fireEvent.click(document.querySelector('[data-nav="wheel"]')!); else fireEvent.click(screen.getByRole('button', { name }));
+      await waitFor(() => expect(document.querySelector('[data-loading-section]')).toBeNull());
+      const foot = document.querySelector('footer.app-foot')!;
+      expect(foot.querySelector('[data-version-line]')!.getAttribute('data-version-line')).toBe(APP_VERSION);
+      expect(document.querySelector('main')!.compareDocumentPosition(foot) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    }
+    fireEvent.click(document.querySelector('[data-version-line]')!);
+    expect(window.location.hash).toBe('#/info');
+    await waitFor(() => expect(document.querySelector('[data-app-version]')?.textContent).toContain(APP_VERSION));
+    expect(screen.getByRole('tab', { name: 'App' }).getAttribute('aria-selected')).toBe('true');
   });
 
   it('says so when saving on the device fails, instead of losing work silently', async () => {

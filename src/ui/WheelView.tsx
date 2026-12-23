@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { SystemNote } from './SystemNote';
 import { useSideNames } from './roster-state';
-import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Suspense, lazy, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { KeyboardEvent } from 'react';
 import { phasesOf } from '../core/clash/phases';
 import { systemsOf } from '../core/tactics/evaluate';
@@ -32,25 +32,35 @@ import { useDataEdges, wheelEdges } from './use-data-edges';
 import { EDGE_SIGN, rotationReading, type TeamStats } from '../core/stats/profile';
 import { useWheelDrag } from './use-wheel-drag';
 import { useInnerTurn } from './use-inner-turn';
-import { TodayMatchCard } from './TodayMatchCard';
+import { TodayMatchCard, useTodayMatch } from './TodayMatchCard';
+import { setsWon } from '../core/match/today';
 import { useNav } from './nav';
 // The tutorial is loaded when it is asked for: the first screen stays light.
 const Tutorial = lazy(() => import('./Tutorial').then((m) => ({ default: m.Tutorial })));
 
 const DEFAULT_START: MatchupStart = { ra0: 0, rb0: 0, aServesFirst: true };
 
-/** True on a phone-sized screen: the wheel is then drawn with larger labels. */
-function useCompactScreen(): boolean {
-  const query = '(max-width: 600px)';
-  const [compact, setCompact] = useState(() => typeof window.matchMedia === 'function' && window.matchMedia(query).matches);
+/**
+ * The no-scroll layout of the wheel page (hexagon and side panel in one window) needs at least this window, at the normal text size:
+ * below it the controls take two rows and the hexagon would be smaller than on the scrolling page (measured: 250 px at 1000 x 650).
+ */
+export const FIT_MIN_WIDTH = 1180;
+export const FIT_MIN_HEIGHT = 700;
+const TEXT_SCALE: Record<string, number> = { large: 19 / 16, xlarge: 22 / 16 };
+
+/** True while the window matches the media query (false where the browser cannot tell). */
+function useMedia(query: string): boolean {
+  const read = () => typeof window.matchMedia === 'function' && window.matchMedia(query).matches;
+  const [matches, setMatches] = useState(read);
   useEffect(() => {
     if (typeof window.matchMedia !== 'function') return;
     const mq = window.matchMedia(query);
-    const on = () => setCompact(mq.matches);
+    const on = () => setMatches(mq.matches);
+    on();
     mq.addEventListener('change', on);
     return () => mq.removeEventListener('change', on);
-  }, []);
-  return compact;
+  }, [query]);
+  return matches;
 }
 
 export function WheelView() {
@@ -92,7 +102,17 @@ export function WheelView() {
   // The reasons of the phase (observed data of the two rotations), shown whenever both teams have data, also with the natural colours.
   const reasonEdge = useMemo(() => (data.ready ? data.edgesOf(start)?.[selectedPhase] ?? null : null), [data, start, selectedPhase]);
 
-  const compact = useCompactScreen();
+  // True on a phone-sized screen: the wheel is then drawn with larger labels.
+  const compact = useMedia('(max-width: 600px)');
+  // Wide and high enough: the page takes the window exactly, the hexagon takes the height left and the side panel scrolls inside itself.
+  const scale = TEXT_SCALE[settings.textSize] ?? 1;
+  const fit = useMedia(`(min-width: ${Math.round(FIT_MIN_WIDTH * scale)}px) and (min-height: ${Math.round(FIT_MIN_HEIGHT * scale)}px)`);
+  useLayoutEffect(() => {
+    if (!fit) return;
+    document.documentElement.dataset.fit = 'wheel';
+    return () => { delete document.documentElement.dataset.fit; };
+  }, [fit]);
+  const today = useTodayMatch();
   const svg = useMemo(() => sceneToSvg(buildWheelScene({
     start, compact,
     selectedPhase,
@@ -134,7 +154,7 @@ export function WheelView() {
     }
   };
 
-  const [side, setSide] = useState<'court' | 'tactics'>('court');
+  const [side, setSide] = useState<'court' | 'tactics' | 'today'>('court');
   const rotationOptions = (team: 'ra0' | 'rb0') => ROTATION_INDEXES.map((r) => <option key={`${team}${r}`} value={r}>{t('rotation', { n: setterPositionOfRotation(r) })}</option>);
   /** Slides to an element; the motion is skipped when the user asked for none. */
   const slideTo = (id: string) => {
@@ -143,120 +163,149 @@ export function WheelView() {
     el.scrollIntoView?.({ behavior: settings.still ? 'auto' : 'smooth', block: 'start' });
     el.focus({ preventScroll: true });
   };
-  const go = (event: { preventDefault: () => void }, which: 'court' | 'tactics') => { event.preventDefault(); setSide(which); setTimeout(() => slideTo('wheel-side'), 0); };
+  /** Shows what was set on the wheel: beside it in the one-window layout, above it (and in sight) in the scrolling one. */
+  const announce = (next: MatchupStart, from: 'advisor' | 'today') => { setStart(next); setNoticeFrom(from); setNotice(next); setTimeout(() => slideTo('wheel-notice'), 0); };
   const backToWheel = (event: { preventDefault: () => void }) => { event.preventDefault(); slideTo('wheel-main'); };
+  /** Today's match lives in the side panel: the button starts it (once) and opens it, so the hexagon never moves. */
+  const openToday = () => {
+    today.begin();
+    setSide('today');
+    if (!fit) setTimeout(() => slideTo('wheel-side'), 0);
+  };
+  const won = today.match && today.match.sets.length > 0 ? setsWon(today.match) : null;
+
+  const noticeEl = notice && (
+    <p className="notice" role="status" id="wheel-notice" tabIndex={-1} data-advisor-notice={noticeFrom}>
+      {t(noticeFrom === 'today' ? 'today.prepared' : 'advisorDone', { a: setterPositionOfRotation(notice.ra0), b: setterPositionOfRotation(notice.rb0), who: notice.aServesFirst ? t('firstOwn') : t('firstOpp') })}
+      {' '}<button type="button" onClick={() => setNotice(null)}>{t('advisorDoneClose')}</button>
+    </p>
+  );
+  const firstEl = !names.ownPicked && !names.oppPicked && (
+    <p className="first-steps" role="note" data-first-steps="true">
+      <span>{t('wheelFirstHint')}</span>
+      <button type="button" onClick={() => goTo('teams')} data-first-steps-teams="true">{t('goTeams')}</button>
+      <button type="button" onClick={() => setTutorialOpen(true)} data-open-tutorial="true">{t('tut.open')}</button>
+    </p>
+  );
+  const edgesEl = data.ready && (
+    <div className="data-edges-toggle" data-edges-toggle="true">
+      <Switch checked={settings.dataEdges} onChange={(v) => update({ dataEdges: v })} label={t('wheelEdgesLabel')} yes={t('wheelEdgesOn')} no={t('wheelEdgesOff')} />
+      {edges && <HowToRead text={t('wheelEdgesLegend', { own: data.ownName, opp: data.oppName })} />}
+    </div>
+  );
+  const ownLabel = names.ownPicked ? t('startOwnNamed', { team: names.own }) : t('startOwn');
+  const oppLabel = names.oppPicked ? t('startOppNamed', { team: names.opp }) : t('startOpponent');
+  const serveLabel = names.ownPicked ? t('firstServeNamed', { team: names.own }) : t('firstServe');
+  const whoShown = !!(data.ownName && data.oppName);
 
   return (
-    <div className="wheel-view">
-      <section className="card" id="wheel-main" aria-labelledby="wheel-title" data-view="wheel">
-        <div className="title-row">
-          <h2 id="wheel-title">{t('wheelTitle')}</h2>
-          <button type="button" className="advisor-open" title={t('advisorHint')} aria-label={t('advisorHint')} aria-haspopup="dialog" onClick={() => { setNotice(null); setAdvisorOpen(true); }} data-open-advisor="true">
-            {t('advisorButton')}
-          </button>
-        </div>
-        {!names.ownPicked && !names.oppPicked && (
-          <p className="first-steps" data-first-steps="true">
-            <span>{t('wheelFirstHint')}</span>
-            <button type="button" onClick={() => goTo('teams')} data-first-steps-teams="true">{t('goTeams')}</button>
-            <button type="button" onClick={() => setTutorialOpen(true)} data-open-tutorial="true">{t('tut.open')}</button>
-          </p>
-        )}
+    <div className="wheel-view" data-fit={fit ? 'true' : 'false'}>
+      <section className="card" id="wheel-main" aria-labelledby="wheel-title" data-view="wheel" tabIndex={-1}>
+        <h2 id="wheel-title" className="visually-hidden">{t('wheelTitle')}</h2>
         {tutorialOpen && <Suspense fallback={null}><Tutorial onClose={() => setTutorialOpen(false)} /></Suspense>}
-        <TodayMatchCard start={settings.wheel} onStart={(next) => { setStart(next); setNoticeFrom('today'); setNotice(next); setTimeout(() => slideTo('wheel-notice'), 0); }} data={data} />
-        {advisorOpen && <Suspense fallback={null}><TacticsAdvisor onApply={(next) => { setStart(next); setNoticeFrom('advisor'); setNotice(next); setTimeout(() => slideTo('wheel-notice'), 0); }} onClose={closeAdvisor} /></Suspense>}
-        {/* right above the starts and the wheel: what was set is read where it shows */}
-        {notice && (
-          <p className="notice" role="status" id="wheel-notice" tabIndex={-1} data-advisor-notice={noticeFrom}>
-            {t(noticeFrom === 'today' ? 'today.prepared' : 'advisorDone', { a: setterPositionOfRotation(notice.ra0), b: setterPositionOfRotation(notice.rb0), who: notice.aServesFirst ? t('firstOwn') : t('firstOpp') })}
-            {' '}<button type="button" onClick={() => setNotice(null)}>{t('advisorDoneClose')}</button>
-          </p>
-        )}
-        <div className="controls">
-          <label>{names.ownPicked ? t('startOwnNamed', { team: names.own }) : t('startOwn')}
+        {advisorOpen && <Suspense fallback={null}><TacticsAdvisor onApply={(next) => announce(next, 'advisor')} onClose={closeAdvisor} /></Suspense>}
+        {/* Scrolling layout: what to do first and what was just set are read right above the starts. In the one-window layout they are beside the wheel. */}
+        {!fit && firstEl}
+        {!fit && noticeEl}
+        <div className="controls wheel-controls">
+          <label title={ownLabel}><span className="ctl-label">{ownLabel}</span>
             <select value={settings.wheel.ra0} onChange={(e) => setStart({ ...settings.wheel, ra0: Number(e.target.value) as RotationIndex })} data-start-select="A">{rotationOptions('ra0')}</select>
           </label>
-          <label>{names.oppPicked ? t('startOppNamed', { team: names.opp }) : t('startOpponent')}
+          <label title={oppLabel}><span className="ctl-label">{oppLabel}</span>
             <select value={settings.wheel.rb0} onChange={(e) => setStart({ ...settings.wheel, rb0: Number(e.target.value) as RotationIndex })} data-start-select="B">{rotationOptions('rb0')}</select>
           </label>
           <div className="field-group">
-            <span id="first-serve-label">{names.ownPicked ? t('firstServeNamed', { team: names.own }) : t('firstServe')}</span>
-          <div role="group" aria-labelledby="first-serve-label" className="segmented">
-            <button type="button" aria-pressed={settings.wheel.aServesFirst} onClick={() => setStart({ ...settings.wheel, aServesFirst: true })} data-first-serve="A">{t('firstServeOwn')}</button>
-            <button type="button" aria-pressed={!settings.wheel.aServesFirst} onClick={() => setStart({ ...settings.wheel, aServesFirst: false })} data-first-serve="B">{t('firstServeOpponent')}</button>
+            <span id="first-serve-label" className="ctl-label" title={serveLabel}>{serveLabel}</span>
+            <div role="group" aria-labelledby="first-serve-label" className="segmented">
+              <button type="button" aria-pressed={settings.wheel.aServesFirst} onClick={() => setStart({ ...settings.wheel, aServesFirst: true })} data-first-serve="A">{t('firstServeOwn')}</button>
+              <button type="button" aria-pressed={!settings.wheel.aServesFirst} onClick={() => setStart({ ...settings.wheel, aServesFirst: false })} data-first-serve="B">{t('firstServeOpponent')}</button>
+            </div>
           </div>
+          <div className="wheel-actions">
+            <button type="button" className="advisor-open" title={t('advisorHint')} aria-label={t('advisorHint')} aria-haspopup="dialog" onClick={() => { setNotice(null); setAdvisorOpen(true); }} data-open-advisor="true">
+              {t('advisorButton')}
+            </button>
+            <button type="button" className="today-open" aria-controls="ws-today-panel" onClick={openToday} data-today-open="true">
+              {t('today.start')}{won && <> <span data-today-open-sets={`${won.own}-${won.opp}`}>{won.own}-{won.opp}</span></>}
+            </button>
           </div>
         </div>
 
-        {data.ready && (
-          <div className="data-edges-toggle" data-edges-toggle="true">
-            <Switch checked={settings.dataEdges} onChange={(v) => update({ dataEdges: v })} label={t('wheelEdgesLabel')} yes={t('wheelEdgesOn')} no={t('wheelEdgesOff')} />
-            {edges && <HowToRead text={t('wheelEdgesLegend', { own: data.ownName, opp: data.oppName })} />}
+        <div className="wheel-area">
+          <div className="wheel-fit">
+            <div
+              className="wheel-stage"
+              ref={stage}
+              tabIndex={0}
+              role="group"
+              aria-label={`${t('wheelTitle')}. ${t('wheelHelp')}`}
+              {...wheelDrag.handlers}
+              onClick={onClick}
+              onKeyDown={onKeyDown}
+              // The string comes from our own renderer, which escapes every text it is given.
+              dangerouslySetInnerHTML={{ __html: svg }}
+            />
           </div>
-        )}
-        {data.ownName && data.oppName && <p className="wheel-who" data-wheel-who="true">{t('wheelWhoInner', { team: data.ownName })}<br />{t('wheelWhoOuter', { team: data.oppName })}</p>}
-        <div
-          className="wheel-stage"
-          ref={stage}
-          tabIndex={0}
-          role="group"
-          aria-label={`${t('wheelTitle')}. ${t('wheelHelp')}`}
-          {...wheelDrag.handlers}
-          onClick={onClick}
-          onKeyDown={onKeyDown}
-          // The string comes from our own renderer, which escapes every text it is given.
-          dangerouslySetInnerHTML={{ __html: svg }}
-        />
-
-        <div className="buttons">
-          <button type="button" onClick={() => turn(-1)} data-turn="back" aria-label={t('turnBack')}>{'↺'}<span className="visually-hidden">{t('turnBack')}</span></button>
-          <button type="button" onClick={() => turn(1)} data-turn="forward" aria-label={t('turnForward')}>{'↻'}<span className="visually-hidden">{t('turnForward')}</span></button>
-          <button type="button" onClick={reset} data-reset="true">{t('reset')}</button>
-          <button type="button" className="help-toggle" onClick={() => setHelpOpen(!helpOpen)} aria-expanded={helpOpen} aria-controls="wheel-help" aria-label={t('wheelHelpToggle')} title={t('wheelHelpToggle')} data-help-toggle="true">?</button>
+          {/* Who is on which hexagon and what the marks mean: short words in the empty corners of the drawing (or one line under it), the whole sentence for who cannot see them. */}
+          {(whoShown || anyMarks) && (
+            <p className="wheel-caption">
+              {whoShown && <span className="cap-inner" data-wheel-who="inner" title={t('wheelWhoInner', { team: data.ownName })}><span aria-hidden="true">{t('wheelWhoInnerShort', { team: data.ownName })}</span><span className="visually-hidden">{t('wheelWhoInner', { team: data.ownName })}. </span></span>}
+              {whoShown && <span className="cap-outer" data-wheel-who="outer" title={t('wheelWhoOuter', { team: data.oppName })}><span aria-hidden="true">{t('wheelWhoOuterShort', { team: data.oppName })}</span><span className="visually-hidden">{t('wheelWhoOuter', { team: data.oppName })}. </span></span>}
+              {anyMarks && <span className="cap-marks" data-marks-legend="true" title={t('wheelMarksLegend')}><span aria-hidden="true">{t('wheelMarksShort')}</span><span className="visually-hidden">{t('wheelMarksLegend')}</span></span>}
+            </p>
+          )}
         </div>
-        {helpOpen && <p id="wheel-help" className="muted" role="note">{t('wheelHelp')}</p>}
-        {/* only when there is something to remove: with no team and no request the button above already puts the wheel back */}
-        {(names.ownPicked || names.oppPicked || tactics.intents.length > 0) && <div className="reset-all-row"><ResetAll onDone={() => { setSelectedPhase(0); setPhaseView('state'); }} /></div>}
 
-        <div className="phase-nav">
-          <button type="button" onClick={() => setSelectedPhase((selectedPhase + 11) % 12)} aria-label={t('phasePrev')} data-phase-nav="previous">{'←'}</button>
-          <div aria-live="polite" data-phase-summary="true">
-            <p><strong>{t('phaseCounter', { n: selectedPhase + 1, total: 12 })}</strong></p>
-            {phaseView === 'data' && reasonEdge && data.A && data.B ? (
-              <>
-                <PhaseReasons own={data.A} opp={data.B} ownName={data.ownName} oppName={data.oppName} ownRotation={phase.A.rotation} oppRotation={phase.B.rotation} ownServes={phase.aServes} />
-                <p data-phase-edge={reasonEdge.tone}>
-                  {t('wheelEdgePhase', { sign: EDGE_SIGN[reasonEdge.tone], tone: t(`wheelEdgeTone.${reasonEdge.tone}`), own: data.ownName, opp: data.oppName, a: Math.round(reasonEdge.pA * 100), b: 100 - Math.round(reasonEdge.pA * 100) })}
-                  {reasonEdge.lowData && <> {t('wheelEdgeLow', { n: reasonEdge.minRallies })}</>}
-                </p>
-                <p className="phase-switch"><button type="button" className="link" onClick={() => setPhaseView('state')} data-phase-view="state">{t('phaseShowState')}</button></p>
-              </>
-            ) : (
-              <>
-                <p><PhaseSentence ownServes={phase.aServes} ownSetter={phase.A.setterPosition} oppSetter={phase.B.setterPosition} /></p>
-                <p data-structures={`${phase.A.structure}-${phase.B.structure}`}>{t('clashPlain', { a: phase.A.structure === 'ATT3' ? 3 : 2, b: phase.B.structure === 'ATT3' ? 3 : 2 })}</p>
-                <SystemNote />
-                {reasonEdge && <p className="phase-switch"><button type="button" className="link" onClick={() => setPhaseView('data')} data-phase-view="data">{t('phaseShowData')}</button></p>}
-              </>
-            )}
+        <div className="wheel-foot">
+          <div className="buttons wheel-turns">
+            <button type="button" onClick={() => turn(-1)} data-turn="back" aria-label={t('turnBack')}>{'↺'}<span className="visually-hidden">{t('turnBack')}</span></button>
+            <button type="button" onClick={() => turn(1)} data-turn="forward" aria-label={t('turnForward')}>{'↻'}<span className="visually-hidden">{t('turnForward')}</span></button>
           </div>
-          <button type="button" onClick={() => setSelectedPhase((selectedPhase + 1) % 12)} aria-label={t('phaseNext')} data-phase-nav="next">{'→'}</button>
+          <div className="buttons wheel-tools">
+            <button type="button" onClick={reset} data-reset="true">{t('reset')}</button>
+            <button type="button" className="help-toggle" onClick={() => setHelpOpen(!helpOpen)} aria-expanded={helpOpen} aria-controls="wheel-help" aria-label={t('wheelHelpToggle')} title={t('wheelHelpToggle')} data-help-toggle="true">?</button>
+            {!fit && edgesEl}
+          </div>
+          {helpOpen && <p id="wheel-help" className="muted" role="note">{t('wheelHelp')}</p>}
+
+          <div className="phase-nav">
+            <button type="button" onClick={() => setSelectedPhase((selectedPhase + 11) % 12)} aria-label={t('phasePrev')} data-phase-nav="previous">{'←'}</button>
+            {/* a region that scrolls inside itself when the data of the phase are read: it never pushes the hexagon */}
+            <div aria-live="polite" role="region" aria-label={t('phaseSummaryLabel')} tabIndex={0} className="phase-summary" data-phase-summary="true">
+              <p><strong>{t('phaseCounter', { n: selectedPhase + 1, total: 12 })}</strong></p>
+              {phaseView === 'data' && reasonEdge && data.A && data.B ? (
+                <>
+                  <PhaseReasons own={data.A} opp={data.B} ownName={data.ownName} oppName={data.oppName} ownRotation={phase.A.rotation} oppRotation={phase.B.rotation} ownServes={phase.aServes} />
+                  <p data-phase-edge={reasonEdge.tone}>
+                    {t('wheelEdgePhase', { sign: EDGE_SIGN[reasonEdge.tone], tone: t(`wheelEdgeTone.${reasonEdge.tone}`), own: data.ownName, opp: data.oppName, a: Math.round(reasonEdge.pA * 100), b: 100 - Math.round(reasonEdge.pA * 100) })}
+                    {reasonEdge.lowData && <> {t('wheelEdgeLow', { n: reasonEdge.minRallies })}</>}
+                  </p>
+                  <p className="phase-switch"><button type="button" className="link" onClick={() => setPhaseView('state')} data-phase-view="state">{t('phaseShowState')}</button></p>
+                </>
+              ) : (
+                <>
+                  <p><PhaseSentence ownServes={phase.aServes} ownSetter={phase.A.setterPosition} oppSetter={phase.B.setterPosition} /></p>
+                  <p data-structures={`${phase.A.structure}-${phase.B.structure}`}>{t('clashPlain', { a: phase.A.structure === 'ATT3' ? 3 : 2, b: phase.B.structure === 'ATT3' ? 3 : 2 })}</p>
+                  <SystemNote />
+                  {reasonEdge && <p className="phase-switch"><button type="button" className="link" onClick={() => setPhaseView('data')} data-phase-view="data">{t('phaseShowData')}</button></p>}
+                </>
+              )}
+            </div>
+            <button type="button" onClick={() => setSelectedPhase((selectedPhase + 1) % 12)} aria-label={t('phaseNext')} data-phase-nav="next">{'→'}</button>
+          </div>
         </div>
-        {/* Stacked layout only (phone, narrow tablet): the court and the table are below, these links slide there. */}
-        {anyMarks && <p className="muted" data-marks-legend="true">{t('wheelMarksLegend')}</p>}
-        <nav className="jump-links" aria-label={t('jumpLabel')} data-jump="down">
-          <a href="#wheel-side" onClick={(e) => go(e, 'court')} data-jump-to="court">{t('jumpCourt')}</a>
-          <a href="#wheel-side" onClick={(e) => go(e, 'tactics')} data-jump-to="tactics">{t('jumpTactic')}</a>
-        </nav>
       </section>
 
       <div className="wheel-side" id="wheel-side" tabIndex={-1}>
-        <p className="back-to-wheel"><a href="#wheel-main" onClick={backToWheel} data-jump-to="wheel">{'↑ '}{t('jumpWheel')}</a></p>
+        {/* One-window layout: what does not belong to the drawing is read beside it, so the hexagon keeps its height. */}
+        {fit && (firstEl || noticeEl || edgesEl) && <div className="side-top" data-side-top="true">{firstEl}{noticeEl}{edgesEl}</div>}
         <div role="tablist" aria-label={t('wheelSideTabs')} className="subtabs">
           <button type="button" role="tab" id="ws-court" aria-selected={side === 'court'} aria-pressed={side === 'court'} aria-controls="ws-court-panel" data-tab="court" onClick={() => setSide('court')}>{t('phaseCourtTitle')}</button>
           <button type="button" role="tab" id="ws-tactics" aria-selected={side === 'tactics'} aria-pressed={side === 'tactics'} aria-controls="ws-tactics-panel" data-tab="tactics" onClick={() => setSide('tactics')}>{t('tacticPanelTitle')}</button>
+          <button type="button" role="tab" id="ws-today" aria-selected={side === 'today'} aria-pressed={side === 'today'} aria-controls="ws-today-panel" data-tab="today" onClick={() => setSide('today')}>{t('today.start')}</button>
         </div>
-        <div role="tabpanel" id="ws-court-panel" aria-labelledby="ws-court" hidden={side !== 'court'}>
+        {/* each panel is a region that scrolls inside itself in the one-window layout: reachable with the keyboard, named by its tab */}
+        <div role="tabpanel" className="side-panel" id="ws-court-panel" aria-labelledby="ws-court" tabIndex={0} hidden={side !== 'court'}>
           <PhaseCourt
             ownSetter={phase.A.setterPosition}
             oppSetter={phase.B.setterPosition}
@@ -279,8 +328,17 @@ export function WheelView() {
             </section>
           )}
         </div>
-        <div role="tabpanel" id="ws-tactics-panel" aria-labelledby="ws-tactics" hidden={side !== 'tactics'}>
+        <div role="tabpanel" className="side-panel" id="ws-tactics-panel" aria-labelledby="ws-tactics" tabIndex={0} hidden={side !== 'tactics'}>
           <TacticsPanel phases={phases} selectedPhase={selectedPhase} onSelectPhase={setSelectedPhase} />
+        </div>
+        <div role="tabpanel" className="side-panel" id="ws-today-panel" aria-labelledby="ws-today" tabIndex={0} hidden={side !== 'today'}>
+          <TodayMatchCard start={settings.wheel} onStart={(next) => announce(next, 'today')} data={data} today={today} />
+        </div>
+        <div className="side-foot">
+          {/* Scrolling layout only: after a long panel, the way back to the hexagon. */}
+          <p className="back-to-wheel"><a href="#wheel-main" onClick={backToWheel} data-jump-to="wheel">{'↑ '}{t('jumpWheel')}</a></p>
+          {/* only when there is something to remove: with no team and no request the button under the wheel already puts it back */}
+          {(names.ownPicked || names.oppPicked || tactics.intents.length > 0) && <div className="reset-all-row"><ResetAll onDone={() => { setSelectedPhase(0); setPhaseView('state'); }} /></div>}
         </div>
       </div>
     </div>

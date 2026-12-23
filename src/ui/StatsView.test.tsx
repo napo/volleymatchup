@@ -271,7 +271,7 @@ describe('archive of matches', () => {
     expect((fresh.querySelector('[data-team-opp]') as HTMLInputElement).checked).toBe(true);
     expect((row.querySelector('[data-team-own]') as HTMLInputElement).checked).toBe(true);
     fireEvent.click(document.querySelector('[data-nav="wheel"]')!);
-    await waitFor(() => expect(document.querySelector('[data-wheel-who]')?.textContent).toMatch(/Nuova Prova/));
+    await waitFor(() => expect(document.querySelector('[data-wheel-who="outer"]')?.textContent).toMatch(/Nuova Prova/));
     // the labels take the names of the teams chosen
     expect(screen.getByLabelText('Partenza Nuova Prova')).toBeTruthy();
     expect(screen.getByLabelText('Partenza Hollywood Blockers')).toBeTruthy();

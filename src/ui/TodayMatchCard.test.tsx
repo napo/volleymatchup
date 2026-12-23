@@ -40,6 +40,9 @@ describe("today's match", () => {
     await closeDatabase();
     render(<App />);
     await waitFor(() => expect(q('[data-today-sets]')?.getAttribute('data-today-sets')).toBe('1-0'));
+    // the page opens on the court: the button beside the wheel says the score and opens the match again
+    await waitFor(() => expect(q('[data-today-open]')?.textContent).toBe('Partita di oggi 1-0'));
+    fireEvent.click(q('[data-today-open]')!);
 
     await closeSet(false);
     await waitFor(() => expect(q('[data-today-sets]')?.getAttribute('data-today-sets')).toBe('1-1'));
@@ -70,6 +73,7 @@ describe("today's match", () => {
     fireEvent.click(q('[data-nav="wheel"]')!);
     await waitFor(() => expect(q('#today-title')?.textContent).toMatch(/^Hollywood Blockers - Melodic Spikers/));
     await waitFor(async () => expect((await loadToday())?.ownTeamId).toBe('demo-hollywood-blockers'));
+    fireEvent.click(q('[data-today-open]')!);
     expect(screen.getByRole('group', { name: 'Hollywood Blockers' })).toBeTruthy();
     // a set played is a fact: the names written with it stay, also when the teams chosen change
     await closeSet(true);
@@ -86,6 +90,8 @@ describe("today's match", () => {
     render(<App />);
     fireEvent.click(await screen.findByRole('button', { name: 'Partita di oggi' }));
     await waitFor(() => expect(q('[data-today="on"]')).toBeTruthy());
+    // it opens in its tab beside the wheel, not above the hexagon
+    expect(screen.getByRole('tab', { name: 'Partita di oggi' }).getAttribute('aria-selected')).toBe('true');
     // the card is a block that closes, with the title and the score as its heading
     const card = q('[data-today="on"]') as HTMLDetailsElement;
     expect(card.tagName).toBe('DETAILS');
@@ -98,9 +104,12 @@ describe("today's match", () => {
     const notice = await waitFor(() => { const el = q('[data-advisor-notice="today"]'); if (!el) throw new Error('no notice yet'); return el; });
     expect(notice.getAttribute('role')).toBe('status');
     expect(notice.textContent).toMatch(/Rotellina pronta per il prossimo set: noi in P1 contro P1, batte per primo: loro\./);
-    // after the card and before the starts of the wheel, where the result shows
-    expect(card.compareDocumentPosition(notice) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    // the card is in the side tab, the notice right above the starts of the wheel, where the result shows
+    expect(q('#ws-today-panel')!.contains(card)).toBe(true);
+    expect(q('#wheel-main')!.contains(notice)).toBe(true);
     expect(notice.compareDocumentPosition(q('[data-start-select="A"]')!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    // the button next to the wheel carries the score once a set is saved, and opens the same card
+    expect(q('[data-today-open] [data-today-open-sets]')?.getAttribute('data-today-open-sets')).toBe('1-0');
     fireEvent.click(screen.getByRole('button', { name: 'Ho capito' }));
     expect(q('[data-advisor-notice]')).toBeNull();
   });

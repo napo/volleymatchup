@@ -52,21 +52,19 @@ export function PhaseCourt({ ownSetter, oppSetter, ownServes, phase, onPrevious,
   const toggle = (s: Selection): void => setSelection((cur) => (cur?.side === s.side && cur.role === s.role ? null : s));
   return (
     <section className="card" data-view="phase-court" aria-label={t('phaseCourtTitle')}>
-      <h2>{t('phaseCourtTitle')}</h2>
-      <p className="muted">{t('phaseCourtHelp')}</p>
-      <div className="controls">
-        <div role="group" aria-label={t('orientation')} className="segmented">
-          <button type="button" aria-pressed={orientation === 'vertical'} onClick={() => setOrientation('vertical')}>{t('orientVertical')}</button>
-          <button type="button" aria-pressed={orientation === 'horizontal'} onClick={() => setOrientation('horizontal')}>{t('orientHorizontal')}</button>
-        </div>
-      </div>
+      <h2 className="visually-hidden">{t('phaseCourtTitle')}</h2>
+      {/* the court first: it is what is looked at; who is where in words, the options and the help follow */}
+      <CourtStage svg={sceneToSvg(built.scene)} orientation={orientation} label={t('courtDescription')} onToggle={(side, role) => toggle({ side, role })} />
       <div className="court-nav" data-court-nav="true">
         <button type="button" onClick={onPrevious} aria-label={t('phasePrev')} data-court-nav-button="previous">{'←'}</button>
         <p className="court-nav-title" aria-live="polite"><strong>{t('phaseCounter', { n: phase + 1, total: 12 })}</strong> <span><PhaseSentence ownServes={ownServes} ownSetter={ownSetter} oppSetter={oppSetter} /></span></p>
         <button type="button" onClick={onNext} aria-label={t('phaseNext')} data-court-nav-button="next">{'→'}</button>
       </div>
-      <CourtStage svg={sceneToSvg(built.scene)} orientation={orientation} label={t('courtDescription')} onToggle={(side, role) => toggle({ side, role })} />
       <div className="controls">
+        <div role="group" aria-label={t('orientation')} className="segmented">
+          <button type="button" aria-pressed={orientation === 'vertical'} onClick={() => setOrientation('vertical')}>{t('orientVertical')}</button>
+          <button type="button" aria-pressed={orientation === 'horizontal'} onClick={() => setOrientation('horizontal')}>{t('orientHorizontal')}</button>
+        </div>
         <label className="check"><input type="checkbox" checked={liberoOn} onChange={(e) => setLiberoOn(e.target.checked)} />{t('courtLibero')}</label>
         <label className="check"><input type="checkbox" checked={captions} onChange={(e) => setCaptions(e.target.checked)} />{t('courtCaptions')}</label>
         {/* The export is where the courts are: the PDF with the courts of the 12 phases, in the format chosen in the window. */}
@@ -76,6 +74,7 @@ export function PhaseCourt({ ownSetter, oppSetter, ownServes, phase, onPrevious,
         </button>
       </div>
       <p className="muted">{t('courtSelectHint')} {t('courtMarks')}</p>
+      <p className="muted">{t('phaseCourtHelp')}</p>
       <div className="buttons">
         {ROTATING_ROLES.map((r) => <button key={`A${r}`} type="button" aria-pressed={selection?.side === 'A' && selection.role === r} onClick={() => toggle({ side: 'A', role: r })}>{playerName(own, r, roleCode)}</button>)}
         {ROTATING_ROLES.map((r) => <button key={`B${r}`} type="button" aria-pressed={selection?.side === 'B' && selection.role === r} onClick={() => toggle({ side: 'B', role: r })}>{t('opponentShort')}: {playerName(opp, r, roleCode)}</button>)}

@@ -5,6 +5,16 @@ SPDX-License-Identifier: CC-BY-4.0
 
 # Changelog
 
+## Unreleased
+
+### Changed
+
+- Wheel page on wide screens (from 1180 x 700): everything fits the window with no page scroll. One row of controls, the hexagon in all the height left, the phase row; on the side three tabs (Court of the phase, Requests, Today's match) over a panel that scrolls inside itself, with the court first.
+- "Choose the start" opens over the side column on wide screens, so the hexagon stays in sight.
+- Phone: the hexagon comes first, as wide as the screen, then the tabs and the court.
+- The version is at the foot of every page and leads to About.
+- Tactics: the tab picked when the saved requests are read never overrides a tab opened in the meantime.
+
 ## 0.7.0 - 2026-12-23
 
 ### Changed

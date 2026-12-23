@@ -191,13 +191,9 @@ button.danger { border-color: var(--danger); color: var(--danger); font-weight: 
 .lang-menu ul button:hover { background: var(--selected); }
 .formats { border: 1px solid var(--line); border-radius: .5rem; padding: .5rem .75rem; }
 .formats .format { display: flex; align-items: flex-start; gap: .5rem; margin: .4rem 0; }
-.jump-links { display: flex; flex-wrap: wrap; gap: .5rem 1.25rem; margin-top: .75rem; padding-top: .75rem; border-top: 1px solid var(--line); }
-.jump-links a, .back-to-wheel a { font-weight: 600; text-decoration: underline; text-underline-offset: .2em; }
-.jump-links a::after { content: ' \2193'; }
-.back-to-wheel { margin: 0 0 .5rem; }
+.back-to-wheel a { font-weight: 600; text-decoration: underline; text-underline-offset: .2em; }
+.back-to-wheel { margin: 0; }
 .wheel-side:focus { outline: none; }
-/* Side by side, both views are in sight: the links are only for the stacked layout. */
-@media (min-width: 760px) { .jump-links, .back-to-wheel { display: none; } }
 .court-export { display: inline-flex; align-items: center; gap: .4rem; margin-left: auto; }
 .modal-backdrop { position: fixed; inset: 0; z-index: 50; display: flex; align-items: center; justify-content: center; padding: 1rem; background: rgba(0, 0, 0, .55); }
 .modal { width: min(32rem, 100%); max-height: 90vh; overflow: auto; padding: 1rem; border: 1px solid var(--line); border-radius: .75rem; background: var(--card); color: var(--ink); box-shadow: 0 8px 32px rgba(0, 0, 0, .4); }
@@ -293,7 +289,7 @@ button.danger { border-color: var(--danger); color: var(--danger); font-weight: 
 
 /* Phone: links that act as buttons get a 44px touch target. */
 @media (max-width: 600px) {
-  .jump-links a, .back-to-wheel a { display: inline-flex; align-items: center; min-height: 44px; }
+  .back-to-wheel a { display: inline-flex; align-items: center; min-height: 44px; }
   details > summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; }
   /* display: flex drops the native triangle: the same sign is drawn here, so a folded block still reads as one that opens. */
   details > summary::before { content: '\25B8'; flex: none; width: 1.1em; }
@@ -509,3 +505,119 @@ button.text-link { background: none; border: 0; padding: 0; min-height: 44px; co
   table.six { width: 100%; table-layout: fixed; }
   .six td { min-width: 0; padding: .4rem .2rem; overflow-wrap: anywhere; font-size: .9rem; }
 }
+
+/* The version at the foot of every page: one small line that leads to Information. */
+.app-foot { text-align: center; padding: 0 1rem .2rem; font-size: .8rem; line-height: 1.2; }
+.app-foot button.text-link { min-height: 1.5rem; padding: .1rem .6rem; font-size: inherit; font-weight: 400; color: var(--muted); text-decoration: none; }
+.app-foot button.text-link:hover { text-decoration: underline; }
+@media (max-width: 600px) { .app-foot button.text-link { min-height: 44px; } }
+
+/* The wheel page. In every layout: one compact block of controls, then the hexagon, its caption and the row of the phase; the court and
+   the other panels follow (below on a phone, beside on a wide screen). */
+#wheel-main { container: wheelmain / inline-size; }
+#wheel-main:focus { outline: none; }
+.wheel-controls { gap: .4rem .6rem; margin-bottom: .5rem; }
+.wheel-controls > label { flex: 1 1 8rem; }
+/* a long team name goes on a second line instead of being cut (the whole label is in the title too) */
+.wheel-controls .ctl-label { font-size: .85rem; overflow: hidden; max-width: 100%; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; line-height: 1.15; }
+.wheel-controls .field-group { min-width: 0; }
+.wheel-actions { display: flex; flex-wrap: wrap; gap: .4rem; margin-left: auto; }
+.wheel-actions button { font-size: .85rem; padding: .3rem .6rem; background: transparent; white-space: nowrap; }
+.wheel-caption { display: flex; flex-wrap: wrap; justify-content: center; gap: .1rem 1rem; margin: .25rem 0 0; font-size: .8rem; font-weight: 600; line-height: 1.25; }
+.wheel-foot { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; margin-top: .5rem; }
+.wheel-foot .buttons { margin: 0; align-items: center; }
+.wheel-foot .data-edges-toggle { margin: 0; }
+.wheel-foot .phase-nav, .wheel-foot #wheel-help { flex: 1 1 100%; margin: 0; }
+.side-top { display: grid; gap: .4rem; margin-bottom: .4rem; }
+.side-top > * { margin: 0; }
+.side-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem; }
+.side-foot .reset-all-row { margin: 0 0 0 auto; }
+.wheel-side .court-stage { margin-top: 0; }
+.wheel-side .court-nav { margin: .25rem 0 .5rem; }
+/* The first step on a phone: the two buttons in one line, the sentence for who cannot see them (the hexagon stays in the first screen). */
+@media (max-width: 600px) {
+  .first-steps { padding: .25rem .5rem; margin: 0 0 .4rem; }
+  .first-steps span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .first-steps button { flex: 1 1 auto; font-size: .9rem; padding-inline: .4rem; }
+  #wheel-main.card { padding: .5rem; margin-bottom: 0; }
+  /* the hexagon as wide as the card: no padding beside it */
+  .wheel-area { margin-inline: -.5rem; }
+  .wheel-view { gap: .5rem; }
+  .wheel-side .subtabs { margin-bottom: .4rem; }
+  .wheel-side .card { padding: .5rem; }
+  .wheel-controls > label { flex-basis: 40%; }
+  .wheel-actions { margin-left: 0; flex: 1 1 auto; } .wheel-actions button { flex: 1 1 auto; }
+}
+/* Room for one row: the two starts, who serves first and the two buttons on a line;
+   under the hexagon one row too, with the turn buttons, the phase and the other tools. */
+@container wheelmain (min-width: 38rem) {
+  .wheel-controls { flex-wrap: nowrap; }
+  .wheel-controls > label { flex: 0 1 auto; min-width: 5.5rem; }
+  /* the two buttons of the first serve are never squeezed: their label takes their width */
+  .wheel-controls .field-group { flex: none; }
+  .wheel-controls .field-group .ctl-label { width: 0; min-width: 100%; }
+  .wheel-controls .segmented { flex: none; align-self: flex-start; }
+  .wheel-controls .segmented button { padding-inline: .6rem; }
+  .wheel-actions { flex: none; flex-wrap: nowrap; }
+  .wheel-foot { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; }
+  .wheel-foot .wheel-turns { grid-column: 1; grid-row: 1; }
+  .wheel-foot .phase-nav { grid-column: 2; grid-row: 1; }
+  .wheel-foot .wheel-tools { grid-column: 3; grid-row: 1; flex-wrap: nowrap; }
+  .wheel-foot #wheel-help { grid-column: 1 / -1; }
+  .wheel-foot .wheel-tools button { font-size: .85rem; padding-inline: .6rem; }
+}
+
+/* Wide and high window (data-fit is set by WheelView, from 1180 x 700 px at the normal text size): the page is the window. The header and the
+   version line stay, the hexagon takes all the height left between its two rows, the side panel has a fixed height and scrolls inside itself.
+   Below that size the page scrolls as usual: nothing is ever cut. */
+:root[data-fit='wheel'] #root { height: 100vh; height: 100dvh; display: flex; flex-direction: column; }
+:root[data-fit='wheel'] #root > * { flex: none; }
+:root[data-fit='wheel'] #root > main { flex: 1 1 0; min-height: 0; width: 100%; max-width: 1800px; padding: .5rem 1rem .25rem; }
+:root[data-fit='wheel'] .wheel-view { height: 100%; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); align-items: stretch; }
+:root[data-fit='wheel'] #wheel-main { position: relative; top: auto; margin: 0; padding: .6rem .75rem; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; }
+:root[data-fit='wheel'] .wheel-controls { margin-bottom: .4rem; flex: none; }
+:root[data-fit='wheel'] .wheel-controls .ctl-label { font-size: .8rem; }
+:root[data-fit='wheel'] .wheel-foot { flex: none; margin-top: .4rem; }
+:root[data-fit='wheel'] .phase-summary { position: relative; font-size: .85rem; line-height: 1.35; max-height: 6.2rem; overflow-y: auto; }
+/* the way to the data of the phase on the line of the structures: no line of its own */
+:root[data-fit='wheel'] .phase-summary [data-structures], :root[data-fit='wheel'] .phase-summary .phase-switch { display: inline; }
+:root[data-fit='wheel'] .phase-summary .phase-switch { margin-left: .6rem; }
+:root[data-fit='wheel'] .phase-summary p { margin: 0; }
+:root[data-fit='wheel'] .phase-switch button.link { min-height: 1.6rem; padding: 0; }
+:root[data-fit='wheel'] .phase-reasons ul { margin: 0; }
+:root[data-fit='wheel'] .wheel-side { display: flex; flex-direction: column; min-height: 0; }
+:root[data-fit='wheel'] .wheel-side .subtabs { flex: none; margin-bottom: .4rem; }
+:root[data-fit='wheel'] .side-top { position: relative; flex: none; max-height: 45%; overflow-y: auto; }
+:root[data-fit='wheel'] .side-top .first-steps, :root[data-fit='wheel'] .side-top .notice { padding: .35rem .6rem; font-size: .85rem; }
+:root[data-fit='wheel'] .side-top .first-steps span { flex-basis: 12rem; }
+:root[data-fit='wheel'] .side-top button { min-height: 2.25rem; }
+/* position: relative, so that what is taken out of the flow inside a panel (the texts for screen readers) scrolls with it and never makes the page longer */
+:root[data-fit='wheel'] .side-panel { position: relative; flex: 1 1 0; min-height: 0; overflow-y: auto; scrollbar-gutter: stable; container: sidepanel / size; }
+:root[data-fit='wheel'] .side-panel > .card { padding: .75rem; margin-bottom: .5rem; }
+:root[data-fit='wheel'] .side-panel > :last-child { margin-bottom: 0; }
+:root[data-fit='wheel'] .side-panel:focus-visible { outline-offset: -3px; }
+:root[data-fit='wheel'] .side-foot { flex: none; padding-top: .25rem; }
+:root[data-fit='wheel'] .side-foot .back-to-wheel { display: none; }
+:root[data-fit='wheel'] .side-foot .reset-all { min-height: 2rem; padding-block: .1rem; font-size: .85rem; }
+@supports (width: 1cqw) {
+  /* The drawing gets the box that is free and fits in it whole, as wide and as high as it can be: an inline SVG, sharp at every size. */
+  :root[data-fit='wheel'] .wheel-area { flex: 1 1 0; min-height: 15rem; position: relative; display: flex; flex-direction: column; container: wheelarea / size; }
+  :root[data-fit='wheel'] .wheel-fit { flex: 1 1 0; min-height: 0; display: grid; place-items: center; container-type: size; }
+  :root[data-fit='wheel'] .wheel-stage { width: min(100cqw, 100cqh * 190 / 176); max-width: none; margin: 0; }
+  /* The court is seen whole in its panel, whatever its orientation. */
+  :root[data-fit='wheel'] .side-panel .court-stage svg { max-height: calc(100cqh - 1.6rem); }
+  /* The box is wider than the drawing: the captions go in its empty corners and cost no height. */
+  @container wheelarea (min-aspect-ratio: 5 / 4) and (min-height: 24rem) {
+    :root[data-fit='wheel'] .wheel-caption { position: absolute; inset: 0; margin: 0; display: block; pointer-events: none; font-size: .75rem; }
+    :root[data-fit='wheel'] .wheel-caption > span { position: absolute; max-width: calc(50cqw - 27cqh - 2.5rem); pointer-events: auto; }
+    :root[data-fit='wheel'] .cap-inner { top: 0; left: 0; }
+    :root[data-fit='wheel'] .cap-outer { top: 0; right: 0; text-align: right; }
+    :root[data-fit='wheel'] .cap-marks { bottom: 0; left: 0; }
+  }
+}
+/* "Scegli la partenza" in the one-window layout: the window takes the place of the side column, so the hexagon stays in sight while the
+   requests are written (the marks appear on it). The synthesis of the data keeps the middle: it has its own wheel. */
+:root[data-fit='wheel'] .modal-backdrop:has(.advisor):not(:has([data-stats-advisor='synthesis'])) { justify-content: flex-end; align-items: stretch; padding: .5rem max(1rem, calc((100vw - 1800px) / 2 + 1rem)) .5rem 0; background: rgba(0, 0, 0, .18); }
+:root[data-fit='wheel'] .modal-backdrop:has(.advisor):not(:has([data-stats-advisor='synthesis'])) .modal { width: calc((min(100vw, 1800px) - 3rem) / 2.3); max-height: none; }
+.side-top .data-edges-toggle { display: flex; flex-wrap: wrap; align-items: center; gap: .25rem .6rem; }
+.side-top .data-edges-toggle .how-to-read { flex: 1 1 8rem; margin: 0; }

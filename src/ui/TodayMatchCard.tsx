@@ -18,6 +18,8 @@ interface Props {
   start: MatchupStart;
   onStart: (start: MatchupStart) => void;
   data: DataEdges;
+  /** The match and how to store it (`useTodayMatch`): the button that opens the card, next to the wheel, shares it. */
+  today: TodayState;
 }
 
 const todayIso = (): string => new Date().toISOString().slice(0, 10);
@@ -37,27 +39,46 @@ function Score({ label, value, onChange }: { label: string; value: number; onCha
   );
 }
 
-/**
- * Today's match, for the minutes between sets: close the set just played in a few taps, then prepare the next one. What the coach
- * writes here is a sensation of this match, shown apart from the imported data and never turned into a statistic.
- */
-export function TodayMatchCard({ start, onStart, data }: Props) {
+export interface TodayState {
+  match: TodayMatch | null;
+  loaded: boolean;
+  store: (m: TodayMatch | null) => void;
+  /** Starts today's match with the two teams picked now, unless there is one already. */
+  begin: () => void;
+}
+
+/** Today's match as it is stored on the device. Until a set is saved it follows the teams picked: started with no team, it takes their names when they are chosen. */
+export function useTodayMatch(): TodayState {
   const { t } = useApp();
   const roster = useRoster();
-  const coach = useCoach();
   const [match, setMatch] = useState<TodayMatch | null>(null);
   const [loaded, setLoaded] = useState(false);
   useEffect(() => { void loadToday().then((m) => { setMatch(m); setLoaded(true); }); }, []);
   const store = (m: TodayMatch | null) => { setMatch(m); void saveToday(m); };
-  const [open, setOpen] = useState(true);
-
-  // Until a set is saved the match follows the teams picked: started with no team, it takes their names when they are chosen.
   const ownTeam = roster.teams.find((x) => x.id === roster.pick.ownTeamId);
   const oppTeam = roster.teams.find((x) => x.id === roster.pick.oppTeamId);
   const sides = { ownTeamId: ownTeam?.id ?? '', ownName: ownTeam?.name ?? t('courtOwnName'), oppTeamId: oppTeam?.id ?? '', oppName: oppTeam?.name ?? t('courtOppName') };
   const stale = roster.loaded && !!match && match.sets.length === 0 && !match.closed && (match.ownTeamId !== sides.ownTeamId || match.oppTeamId !== sides.oppTeamId || match.ownName !== sides.ownName || match.oppName !== sides.oppName);
   // biome-ignore lint/correctness/useExhaustiveDependencies: the names are written again only when they differ from the teams picked
   useEffect(() => { if (stale && match) { const next = { ...match, ...sides }; setMatch(next); void saveToday(next); } }, [stale, sides.ownTeamId, sides.oppTeamId, sides.ownName, sides.oppName]);
+  const create = () => store(newTodayMatch(newId(), todayIso(), { id: sides.ownTeamId, name: sides.ownName }, { id: sides.oppTeamId, name: sides.oppName }));
+  // Asked before the stored match was read: it starts as soon as it is known that there is none.
+  const [asked, setAsked] = useState(false);
+  const begin = () => { if (!loaded) setAsked(true); else if (!match) create(); };
+  // biome-ignore lint/correctness/useExhaustiveDependencies: runs once, when the stored match has been read
+  useEffect(() => { if (loaded && asked) { setAsked(false); if (!match) create(); } }, [loaded, asked]);
+  return { match, loaded, store, begin };
+}
+
+/**
+ * Today's match, for the minutes between sets: close the set just played in a few taps, then prepare the next one. What the coach
+ * writes here is a sensation of this match, shown apart from the imported data and never turned into a statistic.
+ */
+export function TodayMatchCard({ start, onStart, data, today }: Props) {
+  const { t } = useApp();
+  const coach = useCoach();
+  const { match, loaded, store } = today;
+  const [open, setOpen] = useState(true);
 
   const n = match ? nextSetNumber(match) : 1;
   const target = targetOf(n);
@@ -85,7 +106,7 @@ export function TodayMatchCard({ start, onStart, data }: Props) {
   if (!match) {
     return (
       <section className="today" data-today="none">
-        <button type="button" onClick={() => store(newTodayMatch(newId(), todayIso(), { id: sides.ownTeamId, name: sides.ownName }, { id: sides.oppTeamId, name: sides.oppName }))} data-today-start="true">{t('today.start')}</button>
+        <button type="button" onClick={today.begin} data-today-start="true">{t('today.start')}</button>
         <span className="muted"> {t('today.startHint')}</span>
       </section>
     );
