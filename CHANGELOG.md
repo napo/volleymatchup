@@ -5,6 +5,12 @@ SPDX-License-Identifier: CC-BY-4.0
 
 # Changelog
 
+## Unreleased
+
+### Changed
+
+- FAQ: what the tactical index is.
+
 ## 0.7.2 - 2026-12-23
 
 ### Fixed

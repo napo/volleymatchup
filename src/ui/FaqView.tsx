@@ -8,7 +8,7 @@ import { PaypalButton } from './PaypalButton';
 import { useNav } from './nav';
 import { Tutorial } from './Tutorial';
 
-const QUESTIONS = ['what', 'quick', 'offline', 'data', 'att', 'letters', 'decide', 'stats', 'dvw', 'zrv', 'refertoClean', 'archive', 'print', 'download', 'ai', 'cost', 'help'] as const;
+const QUESTIONS = ['what', 'quick', 'offline', 'data', 'att', 'letters', 'decide', 'index', 'stats', 'dvw', 'zrv', 'refertoClean', 'archive', 'print', 'download', 'ai', 'cost', 'help'] as const;
 
 /** Frequent questions: one closed answer each, native disclosure (works with keyboard and screen readers). */
 export function FaqView() {
@@ -32,6 +32,7 @@ export function FaqView() {
             <li>{link(MAZZANTI_VIDEO_URL, t('faq.linkVideo'))}</li>
             <li>{link(OPENVOLLEYSCOUT_APP_URL, 'OpenVolleyScout')}</li>
           </ul>}
+          {q === 'index' && <><p>{t('faq.a.index.how')}</p><p>{t('faq.a.index.example')}</p><p>{t('faq.a.index.limits')}</p></>}
           {q === 'quick' && <p><button type="button" className="text-link" onClick={() => setTutorial(true)} data-open-tutorial="true">{t('faq.openTutorial')}</button></p>}
           {(q === 'zrv' || q === 'refertoClean') && <p>{link(REFERTO_VOLLEY_URL, 'Referto Volley')}</p>}
           {q === 'stats' && <p><button type="button" onClick={() => go('stats')}>{t('navStats')}</button></p>}
