@@ -289,7 +289,7 @@ describe('tactics section', () => {
     fireEvent.change(mine, { target: { value: [...mine.options].find((o) => /Scarano/.test(o.textContent ?? ''))!.value } });
     fireEvent.click(screen.getByRole('checkbox', { name: /Pausini/ }));
     add();
-    await waitFor(() => expect(screen.getAllByText(/atleta #12 Scarano \(\w+\) contro atleta #11 Pausini \(\w+\)/).length).toBeGreaterThan(0));
+    await waitFor(() => expect(screen.getAllByText(/atleta #12 Scarano \(\w+\) contro atleta avv\. #11 Pausini \(\w+\)/).length).toBeGreaterThan(0));
     tab('Partenze');
     // measurable on the lineups: every start has a score, and not every start gives the same one
     expect(rows().every((r) => /\d/.test(r.querySelectorAll('td')[0]!.textContent ?? ''))).toBe(true);
@@ -323,7 +323,7 @@ describe('tactics section', () => {
     render(<App />);
     await demo();
     newRequest('matchup');
-    expect(q('[data-hint="matchup"]').textContent).toMatch(/contro la loro divisa 5 o la loro divisa 9/);
+    expect(q('[data-hint="matchup"]').textContent).toMatch(/contro atleta avv\. #5 o #9/);
     const mine = screen.getByLabelText('Atleta mia squadra') as HTMLSelectElement;
     fireEvent.change(mine, { target: { value: [...mine.options].find((o) => /Scarano/.test(o.textContent ?? ''))!.value } });
     fireEvent.click(screen.getByRole('checkbox', { name: /Pausini/ }));
@@ -340,7 +340,7 @@ describe('tactics section', () => {
     expect(screen.queryByLabelText('Quanto spesso')).toBeNull();
     fireEvent.change(times, { target: { value: 'always' } });
     add();
-    await waitFor(() => expect(screen.getAllByText(/Favorisci: atleta #12 Scarano \(\w+\) contro atleta #11 Pausini \(\w+\) \(sempre\)/).length).toBeGreaterThan(0));
+    await waitFor(() => expect(screen.getAllByText(/Favorisci: atleta #12 Scarano \(\w+\) contro atleta avv\. #11 Pausini \(\w+\) \(sempre\)/).length).toBeGreaterThan(0));
     // the serve one, against their setter in P3
     newRequest('serveOwn');
     expect(q('[data-hint="serve"]').textContent).toMatch(/il loro palleggiatore è in P3/);

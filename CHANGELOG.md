@@ -12,7 +12,8 @@ SPDX-License-Identifier: CC-BY-4.0
 - Choose the start, from the requests: a request is written on one screen instead of two or three, with every option still there; how the opponent starts is already filled with the start on the wheel.
 - The form of the requests is easier to use on phone, tablet and computer: larger choices to tap, two columns where there is room.
 - The starts compared are one compact list, all of them with their index; the reasons open under the one you tap.
-- Athlete against athlete: a line says what it means, and the opponents never met at the net are marked.
+- Players are written in one way in the requests: "atleta #7 contro atleta avv. #12" ("player #7 against opp. player #12").
+- Player against player: a line says what it means, and the opponents never met at the net are marked.
 
 ### Fixed
 

@@ -165,7 +165,7 @@ describe('the tactics on the main page', () => {
     fireEvent.click(within(panel()).getByRole('checkbox', { name: /^C2/ }));
     add();
     const made = await request();
-    expect(made.textContent).toContain('Favorisci: atleta C1 contro atleta C1 o C2');
+    expect(made.textContent).toContain('Favorisci: atleta C1 contro atleta avv. C1 o C2');
     expect(made.querySelector('[data-unresolved]')).toBeNull();
     // C1 faces C1 or C2 whenever the two centres meet: 3 pairs in each phase, one of them is the centres' pair in 3
     expect(Number(made.getAttribute('data-count'))).toBeGreaterThan(0);
