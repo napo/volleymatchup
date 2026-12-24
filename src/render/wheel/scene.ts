@@ -5,7 +5,7 @@
 // hexagons and the assembled wheel of the instructions.
 
 import { group, polar, round } from '../scene';
-import type { Node, Scene } from '../scene';
+import type { Attrs, Node, Scene } from '../scene';
 import { SLOTS, WHEEL_SLICES, alignmentOf, hexRadiusAt, mod12 } from './geometry';
 import type { Alignment, SliceKind, SliceSpec } from './geometry';
 import { PALETTES } from './palette';
@@ -70,7 +70,7 @@ interface Tint { fill: string; fillOpacity: number }
 
 /** Width of a text in bold Arial or Helvetica, as a multiple of its size. */
 export function boldWidth(text: string): number {
-  return [...text].reduce((sum, char) => sum + (char === ' ' ? 0.28 : /\d/.test(char) ? 0.56 : char === 'M' ? 0.84 : char === 'O' ? 0.78 : 0.72), 0);
+  return [...text].reduce((sum, char) => sum + (char === ' ' ? 0.28 : /\d/.test(char) ? 0.56 : char === 'M' ? 0.84 : char === 'O' ? 0.78 : char === '%' ? 0.89 : char === '\u2713' ? 0.85 : /[+=-]/.test(char) ? 0.58 : char === '!' ? 0.33 : 0.72), 0);
 }
 
 /**
@@ -270,31 +270,52 @@ function startOutline(alignment: Alignment, cx: number, cy: number): Node {
   return { kind: 'poly', points, fillOpacity: 0, stroke: '#000000', strokeWidth: 2.6, attrs: { 'data-mark': 'start-phase', 'data-phase': 1 } };
 }
 
+/**
+ * What stands next to a phase number, beside the wheel. On one line, growing away from the wheel; near the two side corners of the
+ * hexagon, where the paper is narrow, a line that would run out of the drawing goes on two lines, one over the other, clear of the edge.
+ */
+function besideNumber(head: string, tail: string, gap: string, x: number, y: number, cx: number, cy: number, size: number, fill: string, attrs: Attrs, phase: number): Node[] {
+  const text = `${head}${gap}${tail}`;
+  const dx = x - cx;
+  const anchor: 'start' | 'middle' | 'end' = dx > 25 ? 'start' : dx < -25 ? 'end' : 'middle';
+  const shift = anchor === 'start' ? -2 : anchor === 'end' ? 2 : 0;
+  const room = anchor === 'start' ? WHEEL_SCENE_SIZE.width - 0.5 - (x + shift) : x + shift - 0.5;
+  const common = { size, anchor, bold: true, fill } as const;
+  if (anchor === 'middle' || boldWidth(text) * size <= room) return [{ kind: 'text', x: round(x + shift), y: round(y + 1.2), text, ...common, attrs }];
+  const above = y < cy;
+  const near = y + 1.2 + (above ? -1 : 1) * size * 0.15;
+  const [headY, tailY] = above ? [near - size, near] : [near, near + size];
+  // The end of the letters closest to the horizontal axis, where the hexagon is widest.
+  const closest = above ? cy - near : near - size * 0.72 - cy;
+  const edge = OUTER_RADIUS - closest * Math.tan(Math.PI / 6) + 1;
+  const reach = Math.min(edge, WHEEL_SCENE_SIZE.width / 2 - 0.5 - Math.max(boldWidth(head), boldWidth(tail)) * size);
+  const at = round(anchor === 'start' ? cx + reach : cx - reach);
+  return [
+    { kind: 'text', x: at, y: round(headY), text: head, ...common, attrs: { 'data-phase': phase } },
+    { kind: 'text', x: at, y: round(tailY), text: tail, ...common, attrs },
+  ];
+}
+
 /** Order of play on the rim of the outer hexagon, with the marks of the coach's requests and the sign of the data estimate when given. */
 function phaseNumbers(alignment: Alignment, cx: number, cy: number, palette: WheelPalette, marks?: ReadonlyArray<{ want: number; avoid: number }>, size = 3.4, edges?: WheelSceneOptions['edges']): Node {
-  const nodes: Node[] = alignment.phaseSlots.map((slot, index): Node => {
+  const nodes: Node[] = alignment.phaseSlots.flatMap((slot, index): Node[] => {
     // Outside the hexagon, clear of its edge by a little more than half the text: a number never sits on the labels of a slice.
     const [x, y] = polar(cx, cy, hexRadiusAt(slot * 30 + 15, OUTER_RADIUS) + size * 0.7 + 0.8, slot * 30 + 15);
     const edge = edges?.[index];
     if (edge) {
-      const text = `${index + 1}${EDGE_SIGN[edge.tone]}${edge.pct !== undefined ? ` ${edge.pct}%` : ''}`;
-      // A longer text grows away from the wheel, so it does not cover the slices.
-      const dx = x - cx;
-      const anchor: 'start' | 'middle' | 'end' = edge.pct === undefined ? 'middle' : dx > 25 ? 'start' : dx < -25 ? 'end' : 'middle';
-      const shift = anchor === 'start' ? -2 : anchor === 'end' ? 2 : 0;
-      return { kind: 'text', x: round(x + shift), y: round(y + 1.2), text, size: size * 1.15, anchor, bold: true, fill: palette.edgeInk[edge.tone], attrs: { 'data-phase': index + 1, 'data-edge-sign': edge.tone, ...(edge.pct !== undefined ? { 'data-edge-pct': edge.pct } : {}) } };
+      const head = `${index + 1}${EDGE_SIGN[edge.tone]}`;
+      const fill = palette.edgeInk[edge.tone];
+      const attrs = { 'data-phase': index + 1, 'data-edge-sign': edge.tone, ...(edge.pct !== undefined ? { 'data-edge-pct': edge.pct } : {}) };
+      if (edge.pct === undefined) return [{ kind: 'text', x: round(x), y: round(y + 1.2), text: head, size: size * 1.15, anchor: 'middle', bold: true, fill, attrs }];
+      return besideNumber(head, `${edge.pct}%`, ' ', x, y, cx, cy, size * 1.15, fill, attrs, index + 1);
     }
     const m = marks?.[index];
     const want = m?.want ?? 0;
     const avoid = m?.avoid ?? 0;
     const tail = `${want ? `\u2713${want > 1 ? want : ''}` : ''}${avoid ? `${want ? ' ' : ''}!${avoid > 1 ? avoid : ''}` : ''}`;
-    if (!tail) return { kind: 'text', x: round(x), y: round(y + size * 0.35), text: String(index + 1), size, anchor: 'middle', fill: palette.muted, attrs: { 'data-phase': index + 1 } };
-    // A longer text grows away from the wheel, so it does not cover the labels of the slices.
-    const dx = x - cx;
-    const anchor: 'start' | 'middle' | 'end' = dx > 25 ? 'start' : dx < -25 ? 'end' : 'middle';
-    const shift = anchor === 'start' ? -2 : anchor === 'end' ? 2 : 0;
+    if (!tail) return [{ kind: 'text', x: round(x), y: round(y + size * 0.35), text: String(index + 1), size, anchor: 'middle', fill: palette.muted, attrs: { 'data-phase': index + 1 } }];
     const fill = want && !avoid ? palette.good : avoid && !want ? palette.bad : palette.ink;
-    return { kind: 'text', x: round(x + shift), y: round(y + 1.2), text: `${index + 1}${tail}`, size, anchor, bold: true, fill, attrs: { 'data-phase': index + 1, 'data-want': want, 'data-avoid': avoid } };
+    return besideNumber(String(index + 1), tail, '', x, y, cx, cy, size, fill, { 'data-phase': index + 1, 'data-want': want, 'data-avoid': avoid }, index + 1);
   });
   return group('Order of play', nodes);
 }

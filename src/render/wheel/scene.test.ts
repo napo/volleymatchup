@@ -47,6 +47,30 @@ describe('phase numbers', () => {
 });
 
 describe('phases read from the data', () => {
+  it('keeps the percentages and the marks inside the drawing and off the hexagon, on the phone and on the desktop, from every start', () => {
+    const edges = Array.from({ length: 12 }, (_, i) => ({ tone: (['strongAdvantage', 'even', 'strongDisadvantage'] as const)[i % 3]!, lowData: false, pct: 40 + i * 4 }));
+    const marks = Array.from({ length: 12 }, () => ({ want: 2, avoid: 3 }));
+    for (const compact of [false, true]) for (const ra0 of [0, 1, 2, 3, 4, 5]) for (const extra of [{ edges }, { marks }]) {
+      const scene = buildWheelScene({ start: { ra0, rb0: 2, aServesFirst: ra0 % 2 === 0 } as never, structureLabel: () => '', phaseNumbers: true, compact, codeOnly: compact, ...extra });
+      const svg = sceneToSvg(scene, { physicalSize: false });
+      const texts = [...svg.matchAll(/<text([^>]*)>([^<]*)</g)].filter((m) => m[1]!.includes('data-phase='));
+      expect(texts.map((m) => m[2]).join(' ')).toContain('edges' in extra ? '84%' : '!3');
+      for (const [, tag, text] of texts) {
+        const num = (name: string): number => Number(new RegExp(` ${name}="([\\d.-]+)"`).exec(tag!)![1]);
+        const [x, y, size] = [num('x'), num('y'), num('font-size')];
+        const w = boldWidth(text!) * size;
+        const left = tag!.includes('"start"') ? x : tag!.includes('"end"') ? x - w : x - w / 2;
+        expect(left).toBeGreaterThanOrEqual(0);
+        expect(left + w).toBeLessThanOrEqual(WHEEL_SCENE_SIZE.width);
+        expect(y - size * 0.72).toBeGreaterThanOrEqual(0);
+        expect(y).toBeLessThanOrEqual(WHEEL_SCENE_SIZE.height);
+        for (const px of [left, left + w]) for (const py of [y, y - size * 0.72]) {
+          const [dx, dy] = [px - WHEEL_SCENE_SIZE.width / 2, py - WHEEL_SCENE_SIZE.height / 2];
+          expect(Math.hypot(dx, dy)).toBeGreaterThan(hexRadiusAt((Math.atan2(dx, -dy) * 180) / Math.PI, OUTER_RADIUS) - 0.5);
+        }
+      }
+    }
+  });
   it('tints each phase and writes its sign next to the number, dashed when the data are few', () => {
     const edges = Array.from({ length: 12 }, (_, i) => ({ tone: (['advantage', 'even', 'disadvantage'] as const)[i % 3]!, lowData: i === 0 }));
     const scene = buildWheelScene({ start: { ra0: 0, rb0: 0, aServesFirst: true }, structureLabel: () => '', phaseNumbers: true, edges });

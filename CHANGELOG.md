@@ -13,6 +13,10 @@ SPDX-License-Identifier: CC-BY-4.0
 - The form of the requests is easier to use on phone, tablet and computer: larger choices to tap, two columns where there is room.
 - Athlete against athlete: a line says what it means, and the opponents never met at the net are marked.
 
+### Fixed
+
+- Wheel on the phone: the percentages of the data and the marks of the requests are no longer cut at the two sides; there they go on two lines.
+
 ## 0.7.4 - 2026-12-24
 
 ### Changed
