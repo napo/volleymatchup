@@ -5,12 +5,17 @@ SPDX-License-Identifier: CC-BY-4.0
 
 # Changelog
 
-## Unreleased
+## 0.7.6 - 2026-12-24
 
 ### Added
 
 - Wheel on phone and tablet: the number of front-row attackers in every slice, and a strip with the front row and the attackers of the two teams in the chosen phase, under the wheel or beside it. On a tablet on its side the slices also have the front-row roles.
 - Printable board: the playing system of each team (5-1, 4-2, 6-2) is chosen there, for that print only, and written on the page.
+- New-version notice: a button that installs at once (on Android it opens the APK to download), without going through Information.
+
+### Changed
+
+- Downloads: large buttons by platform, with yours marked.
 
 ### Fixed
 
