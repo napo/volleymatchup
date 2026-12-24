@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Maurizio Napolitano <maurizio.napolitano@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { describe, expect, it } from 'vitest';
-import { ROTATING_ROLES, courtPositionOfRole, frontRowRoles, roleAtPosition, sequenceOf } from '../roles';
+import { ROTATING_ROLES, courtPositionOfRole, frontRowRoles, roleAtPosition, sequenceOf, settingPosition } from '../roles';
 import type { CourtPos } from '../rotation/types';
 import { faultsOfLayout, planOfMoment, resolveScheme, standardLayout } from './schemes';
 import { checkPositionalFaults } from './faults';
@@ -104,5 +104,32 @@ describe('moments', () => {
     expect(planOfMoment('attack', true)).toMatchObject({ A: { view: 'defense' }, B: { view: 'attack' } });
     expect(planOfMoment('counter', true)).toMatchObject({ A: { view: 'attack' }, B: { view: 'defense', context: 'afterReception' } });
     expect(planOfMoment('block', false)).toMatchObject({ A: { view: 'block' }, B: { view: 'block' } });
+  });
+});
+
+describe('teams with two setters', () => {
+  const both = ['PSC', 'PCS'] as const;
+  it('knows who sets: the front one in a 4-2, the back one in a 6-2', () => {
+    expect(POS.map((p) => settingPosition(p, '5-1'))).toEqual([...POS]);
+    expect(([1, 2, 3, 4, 5, 6] as const).map((p) => settingPosition(p, '4-2'))).toEqual([4, 2, 3, 4, 2, 3]);
+    expect(([1, 2, 3, 4, 5, 6] as const).map((p) => settingPosition(p, '6-2'))).toEqual([1, 5, 6, 1, 5, 6]);
+  });
+
+  it('keeps the reception without positional faults in every rotation', () => {
+    for (const system of ['4-2', '6-2'] as const) for (const seq of both) for (const sp of POS) {
+      expect(faultsOfLayout(standardLayout({ view: 'reception' }, sp, seq, system), sp, seq)).toEqual([]);
+    }
+  });
+
+  it('gives the second setter the spot of the setter when he is the one who sets', () => {
+    // 6-2, first setter in 4: the second is in 1 and sets, so he stands where the setter in 1 of a 5-1 stands
+    for (const view of ['reception', 'defense'] as const) {
+      const five = standardLayout({ view }, 1);
+      const six = standardLayout({ view }, 4, 'PSC', '6-2');
+      expect(six.opposite).toEqual(five.setter);
+      expect(six.setter).toEqual(five.opposite);
+      expect(six.outside1).toEqual(five.outside2);
+      expect(standardLayout({ view }, 1, 'PSC', '6-2')).toEqual(five);
+    }
   });
 });

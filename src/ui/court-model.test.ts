@@ -102,3 +102,20 @@ describe('court model', () => {
     expect(playerName(model(1), 'setter', code)).toBe('#10');
   });
 });
+
+describe('the court of a team with two setters', () => {
+  it('writes P on both setters, with the ring, and never an opposite; the 5-1 keeps its opposite', () => {
+    const generic = (system: '5-1' | '4-2' | '6-2'): SideModel => ({ team: null, lineup: { id: 'l', teamId: '', name: '', system, assignment: {}, setterPosition: 1, notes: '', updatedAt: '' }, setterPosition: 1 });
+    const texts = (system: '5-1' | '4-2' | '6-2') => {
+      const m = generic(system);
+      return tokensOf({ side: 'A', model: m, layout: standardLayout({ view: 'rotation' }, 1), serverAtLine: false, liberoOn: false, captions: true, roleCode: (r) => r, selection: null, facing: new Set(), paired: new Set(), faultRoles: new Set() });
+    };
+    for (const system of ['4-2', '6-2'] as const) {
+      expect(texts(system).filter((k) => k.setter)).toHaveLength(2);
+      expect(texts(system).map((k) => k.jersey)).not.toContain('opposite');
+      expect(texts(system).map((k) => k.caption)).not.toContain('opposite');
+    }
+    expect(texts('5-1').map((k) => k.jersey)).toContain('opposite');
+    expect(texts('5-1').filter((k) => k.setter)).toHaveLength(1);
+  });
+});

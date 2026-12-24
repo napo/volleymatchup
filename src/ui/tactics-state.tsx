@@ -2,7 +2,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
-import { ROTATING_ROLES, sequenceOf } from '../core/roles';
+import { ROTATING_ROLES, playedRole, sequenceOf } from '../core/roles';
+import { systemOfSide } from './court-model';
 import type { Role } from '../core/roles';
 import { ROLE_PREFIX, roleId } from '../core/tactics/evaluate';
 import type { TacticsContext } from '../core/tactics/evaluate';
@@ -82,7 +83,10 @@ export function useTacticsEnv(): TacticsEnv {
   const { t } = useApp();
   const roster = useRoster();
   const { own, opp } = sidesOf(roster, null, 1);
+  const ownSystem = systemOfSide(own);
+  const oppSystem = systemOfSide(opp);
   return useMemo(() => {
+    const systemOf = (side: 'own' | 'opp') => (side === 'own' ? ownSystem : oppSystem);
     const lineupOf = (side: 'own' | 'opp') => (side === 'own' ? own.lineup : opp.lineup);
     /** The role an athlete plays in the lineup of the side, when there is one. */
     const roleIn = (side: 'own' | 'opp', id: string): Role | null => {
@@ -90,21 +94,25 @@ export function useTacticsEnv(): TacticsEnv {
       return map ? (ROTATING_ROLES.find((r) => map[r] === id) ?? null) : null;
     };
     /** "#7 Rossi (S1)": the jersey, the name and the role; or only the role ("S1") for a request made by role. */
+    const twoSetters = (side: 'own' | 'opp') => systemOf(side) !== '5-1';
     const nameOf = (side: 'own' | 'opp', id: string): string => {
-      if (id.startsWith(ROLE_PREFIX)) return t(`role.${id.slice(ROLE_PREFIX.length) as Role}`);
+      if (id.startsWith(ROLE_PREFIX)) {
+        const role = id.slice(ROLE_PREFIX.length) as Role;
+        return t(role === 'opposite' && twoSetters(side) ? 'role.setter2' : `role.${role}`);
+      }
       const team = side === 'own' ? own.team : opp.team;
       const p = team?.players.find((x) => x.id === id);
       if (!p) return id || '?';
       const role = roleIn(side, id);
-      return `#${p.jersey}${p.label ? ` ${p.label}` : ''}${role ? ` (${t(`role.${role}`)})` : ''}`;
+      return `#${p.jersey}${p.label ? ` ${p.label}` : ''}${role ? ` (${t(`role.${playedRole(role, systemOf(side))}`)})` : ''}`;
     };
     /** What to choose from: the athletes of the lineup when there is one, and always the six roles (they need no lineup). */
     const playersOf = (side: 'own' | 'opp'): Array<{ id: string; text: string }> => {
       const lineup = lineupOf(side);
       const athletes = lineup ? ROTATING_ROLES.flatMap((r) => (lineup.assignment[r] ? [{ id: lineup.assignment[r]!, text: nameOf(side, lineup.assignment[r]!) }] : [])) : [];
-      const roles = ROTATING_ROLES.map((r) => ({ id: roleId(r), text: `${t(`role.${r}`)} - ${t(`roleName.${r}`)}` }));
+      const roles = ROTATING_ROLES.map((r) => ({ id: roleId(r), text: r === 'opposite' && twoSetters(side) ? `${t('role.setter')} - ${t('roleName.setter2')}` : `${t(`role.${r}`)} - ${t(`roleName.${r}`)}` }));
       return [...athletes, ...roles];
     };
-    return { ctx: { own: own.lineup?.assignment ?? null, opp: opp.lineup?.assignment ?? null, ownSequence: sequenceOf(own.lineup), oppSequence: sequenceOf(opp.lineup), ownSystem: own.lineup?.system ?? own.team?.system ?? '5-1', oppSystem: opp.lineup?.system ?? opp.team?.system ?? '5-1' }, nameOf, playersOf, hasOwnLineup: !!own.lineup, hasOppLineup: !!opp.lineup };
-  }, [own.team, own.lineup, opp.team, opp.lineup, t]);
+    return { ctx: { own: own.lineup?.assignment ?? null, opp: opp.lineup?.assignment ?? null, ownSequence: sequenceOf(own.lineup), oppSequence: sequenceOf(opp.lineup), ownSystem, oppSystem }, nameOf, playersOf, hasOwnLineup: !!own.lineup, hasOppLineup: !!opp.lineup };
+  }, [own.team, own.lineup, opp.team, opp.lineup, ownSystem, oppSystem, t]);
 }

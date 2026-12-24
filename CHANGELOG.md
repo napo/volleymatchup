@@ -5,6 +5,19 @@ SPDX-License-Identifier: CC-BY-4.0
 
 # Changelog
 
+## Unreleased
+
+### Added
+
+- Wheel on phone and tablet: the number of front-row attackers in every slice, and a strip with the front row and the attackers of the two teams in the chosen phase, under the wheel or beside it. On a tablet on its side the slices also have the front-row roles.
+- Printable board: the playing system of each team (5-1, 4-2, 6-2) is chosen there, for that print only, and written on the page.
+
+### Fixed
+
+- Court, lineups and requests of a 4-2 and a 6-2: the second setter is a setter, not an opposite, and in reception and defence the players stand as for the setter who sets in that rotation. A new lineup takes both setters of the roster.
+- Front-row roles of the 4-2 and the 6-2, on the wheel and in the PDFs: the second setter was written as an opposite.
+- Printable board: the front-row roles no longer touch the line to cut.
+
 ## 0.7.5 - 2026-12-24
 
 ### Changed

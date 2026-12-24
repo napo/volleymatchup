@@ -257,13 +257,13 @@ describe('phase sentence', () => {
 });
 
 /** Makes the window say it is as large as asked (jsdom has no layout): the one-window layout of the wheel page is chosen from this. */
-function fakeWindow(width: number, height: number): () => void {
+function fakeWindow(width: number, height: number, coarse = false): () => void {
   const before = window.matchMedia;
   window.matchMedia = ((query: string) => {
     const w = Number(/min-width: (\d+)px/.exec(query)?.[1] ?? 0);
     const h = Number(/min-height: (\d+)px/.exec(query)?.[1] ?? 0);
     const max = Number(/max-width: (\d+)px/.exec(query)?.[1] ?? Infinity);
-    return { matches: width >= w && height >= h && width <= max, media: query, addEventListener: () => {}, removeEventListener: () => {} };
+    return { matches: query.includes('pointer') ? coarse : width >= w && height >= h && width <= max, media: query, addEventListener: () => {}, removeEventListener: () => {} };
   }) as unknown as typeof window.matchMedia;
   return () => { window.matchMedia = before; };
 }
@@ -771,13 +771,35 @@ describe('tactics advisor', () => {
   });
 });
 
+describe('the wheel on a tablet', () => {
+  it.each([[820, 1180, false, 'under'], [1080, 810, false, 'beside'], [1366, 1024, true, 'beside'], [1366, 1024, false, 'none']] as const)('at %i x %i (fingers: %s) the strip is %s', async (width, height, coarse, where) => {
+    const restore = fakeWindow(width, height, coarse);
+    try {
+      await open();
+      const strip = document.querySelector('[data-strip]');
+      const wheel = document.querySelector('.wheel-stage')!.textContent!;
+      if (where === 'none') {
+        expect(strip).toBeNull();
+        expect(wheel).not.toMatch(/att\./);
+        return;
+      }
+      expect(strip!.parentElement!.id).toBe(where === 'under' ? 'wheel-main' : 'wheel-side');
+      expect(wheel).toMatch(/3 att\./);
+      // held upright the wheel is as small as on the phone: the roles are only in the strip
+      expect(/O C2 S1/.test(wheel)).toBe(where === 'beside');
+    } finally { restore(); }
+  });
+});
+
 describe('the wheel on a phone', () => {
-  it('draws only the codes, writes the front-row roles of the chosen phase under the wheel and says in short where to begin', async () => {
+  it('writes the attackers in the slices, the front-row roles of the chosen phase in the strip under the wheel and says in short where to begin', async () => {
     const restore = fakeWindow(375, 812);
     try {
       await open();
       expect(document.querySelector('.wheel-stage')!.textContent).not.toMatch(/P C1 S2|O C2 S1/);
-      expect(document.querySelector('[data-front-row]')!.textContent).toBe('Prima linea: O C2 S1 contro O C2 S1');
+      expect(document.querySelector('.wheel-stage')!.textContent).toMatch(/3 att\./);
+      expect([...document.querySelectorAll('[data-strip-roles]')].map((e) => e.textContent)).toEqual(['O C2 S1', 'O C2 S1']);
+      expect([...document.querySelectorAll('[data-strip-attackers]')].map((e) => e.textContent)).toEqual(['3', '3']);
       expect(document.querySelector('[data-first-steps]')!.textContent).toMatch(/Scegli le squadre/);
     } finally { restore(); }
   });

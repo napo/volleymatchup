@@ -19,10 +19,11 @@ export function useMatchSystems(): { own: PlayingSystem; opp: PlayingSystem; own
 /**
  * Shown wherever ATT2/ATT3 are shown or used to decide, when a team of the match plays with two setters: in a 4-2 the counts are
  * always ATT2, in a 6-2 always ATT3, not the 5-1 alternation. It says how the number was computed, never that it is good or bad.
+ * `systems` replaces the ones of the match, where they are chosen on the spot (the printable board).
  */
-export function SystemNote() {
+export function SystemNote({ systems }: { systems?: { own: PlayingSystem; opp: PlayingSystem } } = {}) {
   const { t } = useApp();
-  const s = useMatchSystems();
+  const s = { ...useMatchSystems(), ...systems };
   const notes = (['4-2', '6-2'] as const).map((system) => ({
     system,
     names: [s.own === system ? s.ownName || t('courtOwnName') : null, s.opp === system ? s.oppName || t('courtOppName') : null].filter((x): x is string => x !== null),

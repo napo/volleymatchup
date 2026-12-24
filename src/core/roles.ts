@@ -9,7 +9,7 @@
 // PSC puts the outside next to the setter, PCS puts the middle there. The number 1 is the
 // player next to the setter, the number 2 the one facing him in the pair.
 
-import { netPositionOfGroup, type CourtPos, type NetPosition, type RoleGroup } from './rotation/types';
+import { FRONT_ROW_POSITIONS, netPositionOfGroup, type AttackSystem, type CourtPos, type NetPosition, type RoleGroup } from './rotation/types';
 
 export type Role = 'setter' | 'opposite' | 'outside1' | 'outside2' | 'middle1' | 'middle2' | 'libero';
 
@@ -54,9 +54,29 @@ export function roleAtPosition(position: CourtPos, setterPosition: CourtPos, seq
   return ROLE_SEQUENCES[sequence][(position - 1 + turns) % 6] as Exclude<Role, 'libero'>;
 }
 
-/** Roles in the front row for a setter in `setterPosition`, in rotation positions 4, 3, 2 (the libero never plays there). */
-export function frontRowRoles(setterPosition: CourtPos, sequence: RoleSequence = 'PSC'): Exclude<Role, 'libero'>[] {
-  return ([4, 3, 2] as const).map((position) => roleAtPosition(position, setterPosition, sequence));
+/**
+ * Roles in the front row for a setter in `setterPosition`, in rotation positions 4, 3, 2 (the libero never plays there). In a 4-2 and
+ * in a 6-2 the player in diagonal with the setter is the second setter, not an opposite: `setterPosition` is the one of the first.
+ */
+export function frontRowRoles(setterPosition: CourtPos, sequence: RoleSequence = 'PSC', system: AttackSystem = '5-1'): Exclude<Role, 'libero'>[] {
+  return ([4, 3, 2] as const).map((position) => playedRole(roleAtPosition(position, setterPosition, sequence), system) as Exclude<Role, 'libero'>);
+}
+
+/** In diagonal: the setter and the opposite (the second setter in a 4-2 and a 6-2), the two outsides, the two middles. */
+export const DIAGONAL_ROLE: Record<Exclude<Role, 'libero'>, Exclude<Role, 'libero'>> = {
+  setter: 'opposite', opposite: 'setter', outside1: 'outside2', outside2: 'outside1', middle1: 'middle2', middle2: 'middle1',
+};
+
+/** The role as it is played in the system: with two setters the place of the opposite is the one of the second setter. */
+export const playedRole = (role: Role, system: AttackSystem = '5-1'): Role => (system !== '5-1' && role === 'opposite' ? 'setter' : role);
+
+/**
+ * Court position of who sets. 5-1: the setter. 4-2: the one of the two setters in the front row. 6-2: the one in the back row.
+ * `setterPosition` is the position of the first setter; the second stands in diagonal.
+ */
+export function settingPosition(setterPosition: CourtPos, system: AttackSystem = '5-1'): CourtPos {
+  if (system === '5-1') return setterPosition;
+  return FRONT_ROW_POSITIONS.includes(setterPosition) === (system === '4-2') ? setterPosition : ((((setterPosition + 2) % 6) + 1) as CourtPos);
 }
 
 /** Where a front-row role goes at the net after the exchange (4 outside, 3 middle, 2 opposite or setter). */

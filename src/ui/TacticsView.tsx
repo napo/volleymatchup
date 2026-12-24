@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Role } from '../core/roles';
-import { roleAtPosition, sequenceOf } from '../core/roles';
+import { playedRole, roleAtPosition, sequenceOf } from '../core/roles';
 import { rotationIndexFromSetterPosition, setterPositionOfRotation } from '../core/rotation/types';
 import type { CourtPos, RotationIndex } from '../core/rotation/types';
 import { analyzeMatchups } from '../core/tactics/conflicts';
@@ -216,7 +216,7 @@ export function TacticsView() {
                 <tr key={r}>{row.map((pos) => {
                   const role: Role = roleAtPosition(pos as CourtPos, setterPositionOfRotation(selected.ra0), sequenceOf(own.lineup));
                   const id = own.lineup?.assignment[role];
-                  return <td key={pos}><strong>{t('rotation', { n: pos })}</strong><br />{id ? nameOf('own', id) : t(`role.${role}`)}<br /><span className="muted">{t(`roleName.${role}`)}</span></td>;
+                  return <td key={pos}><strong>{t('rotation', { n: pos })}</strong><br />{id ? nameOf('own', id) : t(`role.${playedRole(role, ctx.ownSystem)}`)}<br /><span className="muted">{t(role === 'opposite' && ctx.ownSystem !== '5-1' ? 'roleName.setter2' : `roleName.${role}`)}</span></td>;
                 })}</tr>
               ))}
             </tbody></table>

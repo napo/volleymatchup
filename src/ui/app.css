@@ -68,6 +68,18 @@ main { max-width: 1280px; margin: 0 auto; padding: 1rem; }
 .wheel-stage svg { display: block; width: 100%; height: auto; }
 .buttons { display: flex; flex-wrap: wrap; gap: .5rem; margin: .5rem 0; }
 .phase-nav { display: grid; grid-template-columns: auto 1fr auto; gap: .5rem; align-items: center; } .phase-nav p { margin: .1rem 0; }
+/* Phone and tablet: a strip under the wheel, or at the top of the column beside it. The arrows stand at the two sides of its title, the table takes the whole width. */
+.phase-nav[data-strip] { margin-top: .35rem; border: 1px solid var(--line); border-radius: .6rem; padding: .25rem; gap: 0; }
+.phase-nav[data-strip] > button { grid-row: 1; align-self: start; z-index: 1; min-width: 44px; min-height: 44px; }
+.phase-nav[data-strip] > button:first-child { grid-column: 1; } .phase-nav[data-strip] > button:last-child { grid-column: 3; }
+.phase-nav[data-strip] .phase-summary { grid-row: 1; grid-column: 1 / -1; }
+.phase-nav[data-strip] .phase-summary > p:first-child { margin: 0; min-height: 44px; display: grid; place-items: center; }
+.wheel-side > .phase-nav[data-strip] { flex: none; margin: 0 0 .5rem; background: var(--card); }
+.phase-strip { width: 100%; border-collapse: collapse; }
+.phase-strip thead th { font-size: .8rem; font-weight: 600; text-align: center; padding: 0 .3rem .15rem; }
+.phase-strip tbody tr { border-top: 1px solid var(--line); }
+.phase-strip tbody th { text-align: left; padding: .2rem .3rem; line-height: 1.15; overflow-wrap: anywhere; } .phase-strip small { display: block; font-weight: 400; }
+.phase-strip tbody td { text-align: center; padding: .2rem .3rem; white-space: nowrap; font-size: 1.15rem; font-weight: 700; } .phase-strip [data-strip-attackers] { font-size: 1.4rem; line-height: 1.1; }
 .table-scroll { overflow-x: auto; }
 .help { padding-left: 1.2rem; } .clashes { list-style: none; padding: 0; display: grid; gap: .5rem; }
 /* flex-wrap */
@@ -626,7 +638,7 @@ button.text-link { background: none; border: 0; padding: 0; min-height: 44px; co
 :root[data-fit='wheel'] .wheel-controls { margin-bottom: .4rem; flex: none; }
 :root[data-fit='wheel'] .wheel-controls .ctl-label { font-size: .8rem; }
 :root[data-fit='wheel'] .wheel-foot { flex: none; margin-top: .4rem; }
-:root[data-fit='wheel'] .phase-summary { position: relative; font-size: .85rem; line-height: 1.35; max-height: 6.2rem; overflow-y: auto; }
+:root[data-fit='wheel'] .phase-nav:not([data-strip]) .phase-summary { position: relative; font-size: .85rem; line-height: 1.35; max-height: 6.2rem; overflow-y: auto; }
 /* the way to the data of the phase on the line of the structures: no line of its own */
 :root[data-fit='wheel'] .phase-summary [data-structures], :root[data-fit='wheel'] .phase-summary .phase-switch { display: inline; }
 :root[data-fit='wheel'] .phase-summary .phase-switch { margin-left: .6rem; }

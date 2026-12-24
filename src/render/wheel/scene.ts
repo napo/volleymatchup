@@ -48,6 +48,8 @@ export interface HexagonOptions {
   /** Front-row roles of a rotation, written under the structure (optional: the mini wheel has none). */
   rolesLabel?: (setterPosition: SliceSpec['setterPosition'], team: 'A' | 'B') => string;
   rolesSize?: number;
+  /** Makes the roles smaller, or moves them, where they would leave the slice. */
+  rolesFit?: boolean;
   /** Size of the code (B1) and of the structure text in mm. */
   codeSize: number;
   structureSize: number;
@@ -153,7 +155,9 @@ export function hexagonNode(options: HexagonOptions): Node {
       );
       if (options.structureSize > 0) parts.push({ kind: 'text', x: round(line.x), y: round(sy + line.size * 0.35), text: lineText, size: round(line.size), anchor: 'middle', bold: true, fill: lineInk });
       if (withRoles) {
-        parts.push({ kind: 'text', x: round(rx), y: round(ry), text: options.rolesLabel!(slice.setterPosition, options.team), size: rolesSize, anchor: 'middle', fill: lineInk, attrs: { 'data-front-roles': slice.setterPosition } });
+        const roles = options.rolesLabel!(slice.setterPosition, options.team);
+        const at = options.rolesFit ? fitLine(roles, rolesSize, rx, ry - rolesSize * 0.35, inside) : { x: rx, size: rolesSize };
+        parts.push({ kind: 'text', x: round(at.x), y: round(ry), text: roles, size: round(at.size), anchor: 'middle', fill: lineInk, attrs: { 'data-front-roles': slice.setterPosition } });
       }
     }
     slices.push(group(`${options.name} ${slice.code}`, parts, attrs));
@@ -191,6 +195,10 @@ export interface WheelSceneOptions {
   compact?: boolean;
   /** Only the code (B1, R3) in each slice, larger: the second line (structure or roles) is hidden. */
   codeOnly?: boolean;
+  /** Small screens: the line under the code is a very short text ("3 att."), so both can be large. */
+  shortLine?: boolean;
+  /** Tablets: three lines in each slice (code, attackers, front-row roles), the roles large enough for a screen and kept inside the slice. */
+  threeLines?: boolean;
   /**
    * For each phase (index 0..11): how many requests of the coach show their situation there, the ones asked for
    * (want, written ✓) and the ones to avoid (avoid, written !). Drawn next to the phase number: a symbol and a number as well as a colour.
@@ -216,6 +224,8 @@ export function buildWheelScene(options: WheelSceneOptions): Scene {
   const alignment = alignmentOf(options.start);
   const compact = options.compact === true;
   const codeOnly = options.codeOnly === true;
+  // Large code and a large short line under it, the same on both hexagons.
+  const short = options.shortLine === true && !codeOnly ? { codeSize: 9.5, structureSize: 5.6, rolesSize: 0, lowerPull: 2 } : {};
   const cx = WHEEL_SCENE_SIZE.width / 2;
   const cy = WHEEL_SCENE_SIZE.height / 2;
   const selected = options.selectedPhase !== undefined && options.selectedPhase !== null ? alignment.phaseSlots[options.selectedPhase] ?? null : null;
@@ -227,12 +237,14 @@ export function buildWheelScene(options: WheelSceneOptions): Scene {
   const common = { palette, plain, ...(tintAt ? { tintAt } : {}), structureLabel: options.structureLabel, ...(options.lineLabel ? { lineLabel: options.lineLabel } : {}), ...(options.kindLabel ? { kindLabel: options.kindLabel } : {}), ...(options.rolesLabel ? { rolesLabel: options.rolesLabel } : {}), cx, cy };
   const outer = hexagonNode({
     ...common, ...(options.systemB ? { system: options.systemB } : {}), name: 'Outer', team: 'B', coveredBy: INNER_RADIUS, lowerPull: codeOnly ? 0 : compact ? 4 : 2, radius: OUTER_RADIUS, codeSize: codeOnly ? (compact ? 11 : 9) : compact ? 8 : 7, structureSize: codeOnly ? 0 : options.lineLabel ? (compact ? 4.6 : 3.8) : compact ? 4.2 : 3.4, rolesSize: compact ? 0 : 2.8, codeAt: codeOnly ? 0.78 : 0.86, structureAt: codeOnly ? 0.78 : 0.74,
-    selectedSlice: selected, startSlice: alignment.startSlot,
+    selectedSlice: selected, startSlice: alignment.startSlot, ...short, ...(options.shortLine ? { codeAt: 0.79, structureAt: 0.79 } : {}),
+    ...(options.threeLines ? { codeSize: 6.6, structureSize: 3.8, rolesSize: 3.6, rolesFit: true, codeAt: 0.79, structureAt: 0.79, lowerPull: 0 } : {}),
   });
   const innerSlice = (slot: number | null): number | null => (slot === null ? null : mod12(slot - alignment.offset));
   const inner = hexagonNode({
     ...common, ...(options.systemA ? { system: options.systemA } : {}), name: 'Inner', team: 'A', radius: INNER_RADIUS, offset: alignment.offset, codeSize: codeOnly ? (compact ? 11 : 8) : compact ? 8.5 : 6, structureSize: codeOnly ? 0 : options.lineLabel ? (compact ? 4.6 : 3.6) : compact ? 5 : 3, rolesSize: compact ? 0 : 2.6,
-    codeAt: codeOnly ? 0.62 : compact ? 0.82 : 0.8, structureAt: codeOnly ? 0.62 : compact ? 0.58 : 0.6, selectedSlice: innerSlice(selected), startSlice: innerSlice(alignment.startSlot), edge: 0.4,
+    codeAt: codeOnly ? 0.62 : compact ? 0.82 : 0.8, structureAt: codeOnly ? 0.62 : compact ? 0.58 : 0.6, selectedSlice: innerSlice(selected), startSlice: innerSlice(alignment.startSlot), edge: 0.4, ...short, ...(options.shortLine ? { codeSize: 8.5, structureSize: 5.2, codeAt: 0.73, structureAt: 0.73, lowerPull: 0 } : {}),
+    ...(options.threeLines ? { codeSize: 5.8, structureSize: 3.6, rolesSize: 3.3, rolesFit: true, codeAt: 0.7, structureAt: 0.7 } : {}),
   });
   const children: Node[] = [{ kind: 'rect', x: 0, y: 0, width: WHEEL_SCENE_SIZE.width, height: WHEEL_SCENE_SIZE.height, fill: palette.paper }, outer];
   children.push(inner);

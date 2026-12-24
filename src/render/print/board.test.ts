@@ -208,3 +208,28 @@ describe('the board of a 4-2 team', () => {
     expect(count(fourTwo, t('att3'))).toBeGreaterThan(0);
   });
 });
+
+describe('the roles of the teams with two setters', () => {
+  const texts = (scene: Scene) => collect(scene).filter((n): n is Extract<Node, { kind: 'text' }> => n.kind === 'text');
+  const roles = (scene: Scene) => texts(scene).filter((n) => n.attrs?.['data-front-roles'] !== undefined).map((n) => n.text);
+
+  it('writes P for both setters, never an opposite, and one setter in every front row', () => {
+    for (const system of ['4-2', '6-2'] as const) for (const sequenceA of ['PSC', 'PCS'] as const) {
+      const found = roles(buildInnerPage({ t, systemA: system, sequenceA }));
+      expect(found).toHaveLength(12);
+      for (const text of found) expect(text.split(' ').filter((r) => r === 'P')).toHaveLength(1);
+      expect(found.join(' ')).not.toContain('O');
+    }
+    expect(roles(buildInnerPage({ t })).join(' ')).toContain('O');
+    expect(frontRowLabel(t, 'PSC', '6-2')(1)).toBe('P C2 S1');
+  });
+
+  it('says the system on each page and explains only the systems printed', () => {
+    const [outer, inner] = buildBoardScenes({ t, systemA: '6-2', systemB: '4-2' }).map((s) => texts(s).map((n) => n.text).join('\n'));
+    expect(outer).toContain('Squadra avversaria  ·  4-2');
+    expect(inner).toContain('Mia squadra  ·  6-2');
+    expect(outer).toContain('4-2: sempre ATT2');
+    expect(outer).toContain('6-2: sempre ATT3');
+    expect(outer).not.toContain('5-1');
+  });
+});

@@ -3,10 +3,10 @@
 //
 // Turns a lineup, a scheme layout and the selection into court tokens. Pure: no React, no DOM.
 
-import { courtPositionOfRole, ROTATING_ROLES, sequenceOf } from '../core/roles';
+import { courtPositionOfRole, playedRole, ROTATING_ROLES, sequenceOf } from '../core/roles';
 import type { Role, RoleSequence } from '../core/roles';
 import { netPairs } from '../core/court/netpairs';
-import type { CourtPos } from '../core/rotation/types';
+import type { AttackSystem, CourtPos } from '../core/rotation/types';
 import type { Layout, RotatingRole } from '../core/schemes/schemes';
 import type { Lineup, Player, Team } from '../core/team/team';
 import type { CourtPair, CourtToken, Orientation, Side } from '../render/court/scene';
@@ -17,6 +17,9 @@ import type { CustomScheme, Moment, SchemeChoice } from '../core/schemes/schemes
 
 export interface SideModel { team: Team | null; lineup: Lineup | null; setterPosition: CourtPos }
 export interface Selection { side: Side; role: RotatingRole }
+
+/** The playing system of a side: the lineup's, else the team's, else 5-1. */
+export const systemOfSide = (model: Pick<SideModel, 'team' | 'lineup'> | null): AttackSystem => model?.lineup?.system ?? model?.team?.system ?? '5-1';
 
 export function playerOf(model: SideModel, role: Role): Player | null {
   const id = model.lineup?.assignment[role];
@@ -35,7 +38,7 @@ export function liberoReplaces(setterPosition: CourtPos, serverAtLine: boolean, 
 export function playerName(model: SideModel, role: Role, roleCode: (r: Role) => string): string {
   const p = playerOf(model, role);
   // only the number: the names read from the files are long and cover the court
-  return p ? `#${p.jersey}` : roleCode(role);
+  return p ? `#${p.jersey}` : roleCode(playedRole(role, systemOfSide(model)));
 }
 
 /** Who faces the selected player at the net, as role keys per side. Empty for a back-row player. */
@@ -71,14 +74,15 @@ export function tokensOf(args: TokenArgs): CourtToken[] {
     const isLibero = role === replaced;
     const shown: Role = isLibero ? 'libero' : role;
     const p = playerOf(model, shown);
+    const played = playedRole(shown, systemOfSide(model));
     // the caption says the role, never the name: on the court there is room only for the number
-    const caption = args.captions ? args.roleCode(shown) : undefined;
+    const caption = args.captions ? args.roleCode(played) : undefined;
     return {
       key: role,
       spot: args.layout[role],
-      jersey: p ? String(p.jersey) : args.roleCode(shown),
+      jersey: p ? String(p.jersey) : args.roleCode(played),
       ...(caption ? { caption } : {}),
-      setter: role === 'setter',
+      setter: played === 'setter',
       libero: isLibero,
       server: args.serverAtLine && courtPositionOfRole(role, model.setterPosition, sequenceOf(model.lineup)) === 1,
       paired: args.paired.has(role),
@@ -129,9 +133,9 @@ export function buildCourt(input: CourtBuildInput): CourtBuild {
   const plan = planOfMoment(input.moment, input.aServes);
   const sequenceA = sequenceOf(own.lineup);
   const sequenceB = sequenceOf(opp?.lineup);
-  const rA = resolveScheme({ ...plan.A, custom: input.custom ?? null }, own.setterPosition, sequenceA);
+  const rA = resolveScheme({ ...plan.A, custom: input.custom ?? null }, own.setterPosition, sequenceA, systemOfSide(own));
   const ownLayout = input.draft ?? rA.layout;
-  const layoutB = opp ? resolveScheme({ ...plan.B, custom: null }, opp.setterPosition, sequenceB).layout : null;
+  const layoutB = opp ? resolveScheme({ ...plan.B, custom: null }, opp.setterPosition, sequenceB, systemOfSide(opp)).layout : null;
   const pairs = opp ? netPairs(own.setterPosition, opp.setterPosition, sequenceA, sequenceB) : [];
   const showPairs = opp !== null && input.pairsOn;
   const pairedA = new Set<string>(showPairs ? pairs.map((p) => p.a.role) : []);
@@ -161,5 +165,5 @@ export function buildCourt(input: CourtBuildInput): CourtBuild {
 /** Text of a pair tag: the jersey number, or the role code when there is no player. */
 export function playerTag(model: SideModel, role: Role, roleCode: (r: Role) => string): string {
   const p = playerOf(model, role);
-  return p ? String(p.jersey) : roleCode(role);
+  return p ? String(p.jersey) : roleCode(playedRole(role, systemOfSide(model)));
 }

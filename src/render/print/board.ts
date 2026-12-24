@@ -28,7 +28,7 @@ export interface BoardOptions {
   /** Role sequence of the inner hexagon (own team) and of the outer one (opponent). PSC when absent. */
   sequenceA?: RoleSequence;
   sequenceB?: RoleSequence;
-  /** Playing system of the own team (inner) and of the opponent (outer), for ATT2/ATT3. 5-1 when absent. */
+  /** Playing system of the own team (inner) and of the opponent (outer), for ATT2/ATT3 and for the roles. 5-1 when absent. */
   systemA?: AttackSystem;
   systemB?: AttackSystem;
   /** Colours of the rotations. Black and white printing uses 'mono'. */
@@ -97,6 +97,18 @@ function scaleBar(x: number, y: number, ctx: Ctx): Node {
 
 const structureLabel = (t: Translate) => (structure: 'ATT2' | 'ATT3') => t(structure === 'ATT2' ? 'att2' : 'att3');
 
+/** What ATT2 and ATT3 mean in the systems of the two hexagons: a line for each system printed, the two of the 5-1 when it is there. */
+function attackLegend({ t, systemA = '5-1', systemB = '5-1' }: BoardOptions): string[] {
+  const used = (system: AttackSystem) => systemA === system || systemB === system;
+  return [
+    ...(used('5-1') ? [t('print.legend.att2'), t('print.legend.att3')] : []),
+    ...(used('4-2') ? [t('print.legend.42')] : []),
+    ...(used('6-2') ? [t('print.legend.62')] : []),
+    ...(used('4-2') || used('6-2') ? [t('print.legend.twoSetters')] : []),
+    t('print.legend.attNote'),
+  ];
+}
+
 /** Page 1: the outer hexagon (opponent). */
 export function buildOuterPage(options: BoardOptions): Scene {
   const ctx = ctxOf(options);
@@ -105,11 +117,11 @@ export function buildOuterPage(options: BoardOptions): Scene {
   const { x: cx, y: cy } = OUTER_CENTER;
   const children: Node[] = [
     { kind: 'rect', x: 0, y: 0, width: A4.width, height: A4.height, fill: '#FFFFFF' },
-    header(ctx, 1, t('print.p1.title'), t('print.p1.subtitle')),
+    header(ctx, 1, t('print.p1.title'), `${t('print.p1.subtitle')}  ·  ${options.systemB ?? '5-1'}`),
     { kind: 'text', x: 105, y: 52, text: t('print.p1.cut'), size: 3.5, anchor: 'middle', fill: palette.ink },
     hexagonNode({
-      name: 'Outer hexagon', team: 'B', cx, cy, radius: OUTER_RADIUS, palette, ...(options.systemB ? { system: options.systemB } : {}), structureLabel: structureLabel(t), kindLabel: sliceKindLabel(t), rolesLabel: frontRowLabel(t, options.sequenceB),
-      codeSize: 7, structureSize: 3.4, rolesSize: 2.8, codeAt: 0.86, structureAt: 0.74, cut: true,
+      name: 'Outer hexagon', team: 'B', cx, cy, radius: OUTER_RADIUS, palette, ...(options.systemB ? { system: options.systemB } : {}), structureLabel: structureLabel(t), kindLabel: sliceKindLabel(t), rolesLabel: frontRowLabel(t, options.sequenceB, options.systemB),
+      codeSize: 7, structureSize: 3.4, rolesSize: 2.8, rolesFit: true, codeAt: 0.84, structureAt: 0.72, cut: true,
     }),
     // The area the inner hexagon covers: the matching is read in the ring around it.
     { kind: 'poly', points: hexagonPoints(cx, cy, INNER_RADIUS).map(([x, y]) => [x, y] as [number, number]), fill: '#FFFFFF', stroke: ctx.bw ? '#555555' : '#7A8388', strokeWidth: 0.25, dash: [1.06, 1.06], attrs: { 'data-role': 'inner-area' } },
@@ -121,9 +133,7 @@ export function buildOuterPage(options: BoardOptions): Scene {
     { kind: 'text', x: 12, y: 232, text: t('print.legend'), size: 3.4, bold: true, fill: palette.ink },
     { kind: 'text', x: 12, y: 238, text: t('print.legend.sr'), size: 3.1, fill: palette.ink },
     ...L(12, 243, t('print.legend.number'), 70, 3.1),
-    ...L(12, 252, t('print.legend.att2'), 70, 3.1),
-    ...L(12, 257, t('print.legend.att3'), 70, 3.1),
-    ...L(12, 262, t('print.legend.attNote'), 70, 3.1, { fill: palette.muted }),
+    ...attackLegend(options).map((text, i): Node => ({ kind: 'text', x: 12, y: 252.5 + i * 4.6, text, size: 3.1, fill: palette.ink })),
   ]));
   children.push(group('Printing', [
     { kind: 'text', x: 118, y: 232, text: t('print.print'), size: 3.4, bold: true, fill: palette.ink },
@@ -306,10 +316,10 @@ export function buildInnerPage(options: BoardOptions): Scene {
   const c = palette2(ctx);
   const children: Node[] = [
     { kind: 'rect', x: 0, y: 0, width: A4.width, height: A4.height, fill: '#FFFFFF' },
-    header(ctx, 2, t('print.p2.title'), t('print.p2.subtitle')),
+    header(ctx, 2, t('print.p2.title'), `${t('print.p2.subtitle')}  ·  ${options.systemA ?? '5-1'}`),
     hexagonNode({
-      name: 'Inner hexagon', team: 'A', cx, cy, radius: INNER_RADIUS, palette, ...(options.systemA ? { system: options.systemA } : {}), structureLabel: structureLabel(t), kindLabel: sliceKindLabel(t), rolesLabel: frontRowLabel(t, options.sequenceA),
-      codeSize: 6, structureSize: 3, rolesSize: 2.6, codeAt: 0.8, structureAt: 0.6, cut: true, edge: 0.4,
+      name: 'Inner hexagon', team: 'A', cx, cy, radius: INNER_RADIUS, palette, ...(options.systemA ? { system: options.systemA } : {}), structureLabel: structureLabel(t), kindLabel: sliceKindLabel(t), rolesLabel: frontRowLabel(t, options.sequenceA, options.systemA),
+      codeSize: 6, structureSize: 3, rolesSize: 2.6, rolesFit: true, codeAt: 0.8, structureAt: 0.6, cut: true, edge: 0.4,
     }),
     centerMark(cx, cy, palette.ink),
   ];

@@ -8,9 +8,10 @@ import { phasesOf } from '../core/clash/phases';
 import { systemsOf } from '../core/tactics/evaluate';
 import type { MatchupStart } from '../core/clash/phases';
 import { ROTATION_INDEXES, setterPositionOfRotation } from '../core/rotation/types';
-import type { RotationIndex } from '../core/rotation/types';
+import type { CourtPos, RotationIndex } from '../core/rotation/types';
 import { sceneToSvg } from '../render/svg';
 import { alignmentOf, turnInner } from '../render/wheel/geometry';
+import type { SliceSpec } from '../render/wheel/geometry';
 import { buildWheelScene } from '../render/wheel/scene';
 
 /** Duration of the turn of the inner hexagon, in ms. */
@@ -102,9 +103,18 @@ export function WheelView() {
   // The reasons of the phase (observed data of the two rotations), shown whenever both teams have data, also with the natural colours.
   const reasonEdge = useMemo(() => (data.ready ? data.edgesOf(start)?.[selectedPhase] ?? null : null), [data, start, selectedPhase]);
 
-  // True on a phone-sized screen: the wheel then has only the codes, larger; the roles would be too small to read there, so the ones of
-  // the chosen phase are written under it.
+  // True on a phone-sized screen: the slices then have the code and the number of front-row attackers, both large; the roles would be too
+  // small to read there, so the ones of the chosen phase are in the strip right under the wheel.
   const compact = useMedia('(max-width: 600px)');
+  // A tablet: a window up to 1179 px, or a larger one used with the fingers. Held upright its wheel has the size of the phone's, so it has
+  // the same two lines; otherwise there is room in the slices for the attackers and the roles too, and the strip goes beside the wheel.
+  const upToTablet = useMedia('(max-width: 1179px)');
+  const coarse = useMedia('(pointer: coarse)');
+  const upright = useMedia('(max-width: 899px)');
+  const twoColumns = useMedia('(min-width: 760px)');
+  const strip = compact || upToTablet || coarse;
+  const short = compact || (upright && twoColumns);
+  const stripBeside = strip && !upright;
   // Wide and high enough: the page takes the window exactly, the hexagon takes the height left and the side panel scrolls inside itself.
   const scale = TEXT_SCALE[settings.textSize] ?? 1;
   const fit = useMedia(`(min-width: ${Math.round(FIT_MIN_WIDTH * scale)}px) and (min-height: ${Math.round(FIT_MIN_HEIGHT * scale)}px)`);
@@ -115,18 +125,20 @@ export function WheelView() {
   }, [fit]);
   const today = useTodayMatch();
   const svg = useMemo(() => sceneToSvg(buildWheelScene({
-    start, compact, codeOnly: compact,
+    start, compact: short, shortLine: short, threeLines: strip && !short,
     selectedPhase,
     palette: settings.palette,
-    structureLabel: (structure) => t(structure === 'ATT2' ? 'att2' : 'att3'),
+    structureLabel: (structure) => (strip ? t('attShort', { n: structure === 'ATT3' ? 3 : 2 }) : t(structure === 'ATT2' ? 'att2' : 'att3')),
     ...(env.ctx.ownSystem ? { systemA: env.ctx.ownSystem } : {}), ...(env.ctx.oppSystem ? { systemB: env.ctx.oppSystem } : {}),
-    kindLabel: sliceKindLabel(t), lineLabel: (slice, team) => frontRowLabel(t, team === 'A' ? env.ctx.ownSequence : env.ctx.oppSequence)(slice.setterPosition),
+    kindLabel: sliceKindLabel(t), ...(strip
+      ? short ? { lineLabel: (slice: SliceSpec) => t('attShort', { n: slice.structure === 'ATT3' ? 3 : 2 }) } : { rolesLabel: (setter: CourtPos, team: 'A' | 'B') => frontRowLabel(t, team === 'A' ? env.ctx.ownSequence : env.ctx.oppSequence, team === 'A' ? env.ctx.ownSystem : env.ctx.oppSystem)(setter) }
+      : { lineLabel: (slice: SliceSpec, team: 'A' | 'B') => frontRowLabel(t, team === 'A' ? env.ctx.ownSequence : env.ctx.oppSequence, team === 'A' ? env.ctx.ownSystem : env.ctx.oppSystem)(slice.setterPosition) }),
     title: t('wheelTitle'),
     description: t('wheelDescription'),
     phaseNumbers: true,
     marks,
     ...(edges ? { edges: wheelEdges(edges) } : {}),
-  }), { physicalSize: false }), [start, compact, selectedPhase, settings.palette, t, marks, env.ctx.ownSequence, env.ctx.oppSequence, env.ctx.ownSystem, env.ctx.oppSystem, edges]);
+  }), { physicalSize: false }), [start, short, strip, selectedPhase, settings.palette, t, marks, env.ctx.ownSequence, env.ctx.oppSequence, env.ctx.ownSystem, env.ctx.oppSystem, edges]);
 
   useInnerTurn(stage, alignment.offset, settings.still);
 
@@ -199,6 +211,53 @@ export function WheelView() {
   const serveLabel = names.ownPicked ? t('firstServeNamed', { team: names.own }) : t('firstServe');
   const whoShown = !!(data.ownName && data.oppName);
 
+  // On the phone and on an upright tablet it is a strip right under the wheel, on a tablet on its side it opens the column beside the
+  // wheel (in sight without scrolling); on the desktop it stays with the buttons.
+  const phaseNavEl = (
+          <div className="phase-nav" data-strip={strip ? 'true' : undefined}>
+            <button type="button" onClick={() => setSelectedPhase((selectedPhase + 11) % 12)} aria-label={t('phasePrev')} data-phase-nav="previous">{'←'}</button>
+            {/* a region that scrolls inside itself when the data of the phase are read: it never pushes the hexagon */}
+            <div aria-live="polite" role="region" aria-label={t('phaseSummaryLabel')} tabIndex={0} className="phase-summary" data-phase-summary="true">
+              <p><strong>{t('phaseCounter', { n: selectedPhase + 1, total: 12 })}</strong></p>
+              {phaseView === 'data' && reasonEdge && data.A && data.B ? (
+                <>
+                  <PhaseReasons own={data.A} opp={data.B} ownName={data.ownName} oppName={data.oppName} ownRotation={phase.A.rotation} oppRotation={phase.B.rotation} ownServes={phase.aServes} />
+                  <p data-phase-edge={reasonEdge.tone}>
+                    {t('wheelEdgePhase', { sign: EDGE_SIGN[reasonEdge.tone], tone: t(`wheelEdgeTone.${reasonEdge.tone}`), own: data.ownName, opp: data.oppName, a: Math.round(reasonEdge.pA * 100), b: 100 - Math.round(reasonEdge.pA * 100) })}
+                    {reasonEdge.lowData && <> {t('wheelEdgeLow', { n: reasonEdge.minRallies })}</>}
+                  </p>
+                  <p className="phase-switch"><button type="button" className="link" onClick={() => setPhaseView('state')} data-phase-view="state">{t('phaseShowState')}</button></p>
+                </>
+              ) : (
+                <>
+                  {strip ? (
+                    <table className="phase-strip" data-phase-strip="true">
+                      <thead><tr><td /><th scope="col">{t('stripFrontRow')}</th><th scope="col">{t('stripAttackers')}</th></tr></thead>
+                      <tbody>
+                        {([['own', phase.A, phase.aServes], ['opp', phase.B, !phase.aServes]] as const).map(([side, team, serves]) => (
+                          <tr key={side} data-strip-side={side}>
+                            <th scope="row"><span>{names[side]}</span> <small>{t(serves ? 'sentence.kServe' : 'sentence.kReceive')} {t('rotation', { n: team.setterPosition })}</small></th>
+                            <td data-strip-roles="true">{frontRowLabel(t, side === 'own' ? env.ctx.ownSequence : env.ctx.oppSequence, side === 'own' ? env.ctx.ownSystem : env.ctx.oppSystem)(team.setterPosition)}</td>
+                            <td data-strip-attackers="true">{team.structure === 'ATT3' ? 3 : 2}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  ) : (
+                    <>
+                    <p><PhaseSentence ownServes={phase.aServes} ownSetter={phase.A.setterPosition} oppSetter={phase.B.setterPosition} /></p>
+                    <p data-structures={`${phase.A.structure}-${phase.B.structure}`}>{t('clashPlain', { a: phase.A.structure === 'ATT3' ? 3 : 2, b: phase.B.structure === 'ATT3' ? 3 : 2 })}</p>
+                    </>
+                  )}
+                  <SystemNote />
+                  {reasonEdge && <p className="phase-switch"><button type="button" className="link" onClick={() => setPhaseView('data')} data-phase-view="data">{t('phaseShowData')}</button></p>}
+                </>
+              )}
+            </div>
+            <button type="button" onClick={() => setSelectedPhase((selectedPhase + 1) % 12)} aria-label={t('phaseNext')} data-phase-nav="next">{'→'}</button>
+          </div>
+  );
+
   return (
     <div className="wheel-view" data-fit={fit ? 'true' : 'false'}>
       <section className="card" id="wheel-main" aria-labelledby="wheel-title" data-view="wheel" tabIndex={-1}>
@@ -257,6 +316,7 @@ export function WheelView() {
           )}
         </div>
 
+        {strip && !stripBeside && phaseNavEl}
         <div className="wheel-foot">
           <div className="buttons wheel-turns">
             <button type="button" onClick={() => turn(-1)} data-turn="back" aria-label={t('turnBack')}>{'↺'}<span className="visually-hidden">{t('turnBack')}</span></button>
@@ -269,37 +329,13 @@ export function WheelView() {
           </div>
           {helpOpen && <p id="wheel-help" className="muted" role="note">{t('wheelHelp')}</p>}
 
-          <div className="phase-nav">
-            <button type="button" onClick={() => setSelectedPhase((selectedPhase + 11) % 12)} aria-label={t('phasePrev')} data-phase-nav="previous">{'←'}</button>
-            {/* a region that scrolls inside itself when the data of the phase are read: it never pushes the hexagon */}
-            <div aria-live="polite" role="region" aria-label={t('phaseSummaryLabel')} tabIndex={0} className="phase-summary" data-phase-summary="true">
-              <p><strong>{t('phaseCounter', { n: selectedPhase + 1, total: 12 })}</strong></p>
-              {phaseView === 'data' && reasonEdge && data.A && data.B ? (
-                <>
-                  <PhaseReasons own={data.A} opp={data.B} ownName={data.ownName} oppName={data.oppName} ownRotation={phase.A.rotation} oppRotation={phase.B.rotation} ownServes={phase.aServes} />
-                  <p data-phase-edge={reasonEdge.tone}>
-                    {t('wheelEdgePhase', { sign: EDGE_SIGN[reasonEdge.tone], tone: t(`wheelEdgeTone.${reasonEdge.tone}`), own: data.ownName, opp: data.oppName, a: Math.round(reasonEdge.pA * 100), b: 100 - Math.round(reasonEdge.pA * 100) })}
-                    {reasonEdge.lowData && <> {t('wheelEdgeLow', { n: reasonEdge.minRallies })}</>}
-                  </p>
-                  <p className="phase-switch"><button type="button" className="link" onClick={() => setPhaseView('state')} data-phase-view="state">{t('phaseShowState')}</button></p>
-                </>
-              ) : (
-                <>
-                  <p><PhaseSentence ownServes={phase.aServes} ownSetter={phase.A.setterPosition} oppSetter={phase.B.setterPosition} /></p>
-                  {compact && <p data-front-row="true">{t('phaseFrontRow', { own: frontRowLabel(t, env.ctx.ownSequence)(phase.A.setterPosition), opp: frontRowLabel(t, env.ctx.oppSequence)(phase.B.setterPosition) })}</p>}
-                  <p data-structures={`${phase.A.structure}-${phase.B.structure}`}>{t('clashPlain', { a: phase.A.structure === 'ATT3' ? 3 : 2, b: phase.B.structure === 'ATT3' ? 3 : 2 })}</p>
-                  <SystemNote />
-                  {reasonEdge && <p className="phase-switch"><button type="button" className="link" onClick={() => setPhaseView('data')} data-phase-view="data">{t('phaseShowData')}</button></p>}
-                </>
-              )}
-            </div>
-            <button type="button" onClick={() => setSelectedPhase((selectedPhase + 1) % 12)} aria-label={t('phaseNext')} data-phase-nav="next">{'→'}</button>
-          </div>
+          {!strip && phaseNavEl}
         </div>
       </section>
 
       <div className="wheel-side" id="wheel-side" tabIndex={-1}>
         {/* One-window layout: what does not belong to the drawing is read beside it, so the hexagon keeps its height. */}
+        {stripBeside && phaseNavEl}
         {fit && (firstEl || noticeEl || edgesEl) && <div className="side-top" data-side-top="true">{firstEl}{noticeEl}{edgesEl}</div>}
         <div role="tablist" aria-label={t('wheelSideTabs')} className="subtabs">
           <button type="button" role="tab" id="ws-court" aria-selected={side === 'court'} aria-pressed={side === 'court'} aria-controls="ws-court-panel" data-tab="court" onClick={() => setSide('court')}>{t('phaseCourtTitle')}</button>

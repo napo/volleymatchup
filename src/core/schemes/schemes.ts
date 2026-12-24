@@ -6,8 +6,8 @@
 // coach, saved in the archive). Rotation position and effective position are kept apart: the
 // 'attack' and 'block' views move the front row to the net positions 4-3-2 by ROLE.
 
-import type { CourtPos } from '../rotation/types';
-import { ROTATING_ROLES, courtPositionOfRole, netPositionOfRole, roleAtPosition } from '../roles';
+import type { AttackSystem, CourtPos } from '../rotation/types';
+import { DIAGONAL_ROLE, ROTATING_ROLES, courtPositionOfRole, netPositionOfRole, roleAtPosition, settingPosition } from '../roles';
 import type { Role, RoleSequence } from '../roles';
 import { STANDARD_DEFENSE_AFTER_RECEPTION, STANDARD_DEFENSE_AFTER_SERVE, STANDARD_RECEPTION } from './standard-data';
 import type { SchemeTable } from './standard-data';
@@ -42,6 +42,18 @@ function fromTable(table: SchemeTable, setterPosition: CourtPos, sequence: RoleS
     out[role] = standard[roleAtPosition(position, setterPosition, 'PSC')];
   }
   return out;
+}
+
+/**
+ * The standard tables are drawn for the 5-1. A 4-2 is read as a 5-1 with the setter always in the front row and a 6-2 as one with the
+ * setter always in the back row: when the one who sets is the second setter, the table is the one of his position and each player takes
+ * the spot of the one in diagonal. A model, not an observed scheme.
+ */
+function tableOfSystem(table: SchemeTable, setterPosition: CourtPos, sequence: RoleSequence, system: AttackSystem): Layout {
+  const setting = settingPosition(setterPosition, system);
+  const layout = fromTable(table, setting, sequence);
+  if (setting === setterPosition) return layout;
+  return Object.fromEntries(ROTATING_ROLES.map((role) => [role, layout[DIAGONAL_ROLE[role]]])) as Layout;
 }
 
 /** Nominal positions: each role on its rotation position. */
@@ -84,22 +96,22 @@ export interface SchemeChoice { view: SchemeView; /** For defence: after serving
 
 export interface ResolvedScheme { layout: Layout; source: SchemeSource; name: string | null }
 
-export function resolveScheme(choice: SchemeChoice, setterPosition: CourtPos, sequence: RoleSequence = 'PSC'): ResolvedScheme {
+export function resolveScheme(choice: SchemeChoice, setterPosition: CourtPos, sequence: RoleSequence = 'PSC', system: AttackSystem = '5-1'): ResolvedScheme {
   const c = choice.custom;
   if (c && c.view === choice.view && (choice.view !== 'defense' || c.context === choice.context)) {
     const own = c.layouts[setterPosition];
     if (own) return { layout: own, source: 'custom', name: c.name };
   }
-  return { layout: standardLayout(choice, setterPosition, sequence), source: 'standard', name: null };
+  return { layout: standardLayout(choice, setterPosition, sequence, system), source: 'standard', name: null };
 }
 
-export function standardLayout(choice: SchemeChoice, setterPosition: CourtPos, sequence: RoleSequence = 'PSC'): Layout {
+export function standardLayout(choice: SchemeChoice, setterPosition: CourtPos, sequence: RoleSequence = 'PSC', system: AttackSystem = '5-1'): Layout {
   switch (choice.view) {
     case 'rotation': return rotationLayout(setterPosition, sequence);
-    case 'reception': return fromTable(STANDARD_RECEPTION, setterPosition, sequence);
+    case 'reception': return tableOfSystem(STANDARD_RECEPTION, setterPosition, sequence, system);
     case 'attack': return netLayout(setterPosition, 12, sequence);
     case 'block': return netLayout(setterPosition, 6, sequence);
-    case 'defense': return fromTable(choice.context === 'afterReception' ? STANDARD_DEFENSE_AFTER_RECEPTION : STANDARD_DEFENSE_AFTER_SERVE, setterPosition, sequence);
+    case 'defense': return tableOfSystem(choice.context === 'afterReception' ? STANDARD_DEFENSE_AFTER_RECEPTION : STANDARD_DEFENSE_AFTER_SERVE, setterPosition, sequence, system);
   }
 }
 

@@ -14,7 +14,7 @@ import type { Orientation } from '../render/court/scene';
 import { sceneToSvg } from '../render/svg';
 import { useApp } from './app-state';
 import { CourtStage } from './CourtStage';
-import { buildCourt, playerName } from './court-model';
+import { buildCourt, playerName, systemOfSide } from './court-model';
 import type { Selection } from './court-model';
 import { sidesOf, useRoster, useSideNames } from './roster-state';
 import { useNav } from './nav';
@@ -47,9 +47,9 @@ export function LineupsView() {
   /** The lineup just deleted, to say it: when it was the only one a new one is made from the roster and the screen looks the same. */
   const [deleted, setDeleted] = useState<{ name: string; remade: boolean } | null>(null);
 
-  const roleCode = (r: Role): string => t(`role.${r}`);
-  const roleName = (r: Role): string => t(`roleName.${r}`);
   const { own, opp } = sidesOf(roster, ownSetter, oppSetter);
+  const roleCode = (r: Role): string => t(`role.${r}`);
+  const roleName = (r: Role): string => t(r === 'opposite' && systemOfSide(own) !== '5-1' ? 'roleName.setter2' : `roleName.${r}`);
   const ownTeam = own.team; const ownLineup = own.lineup;
   const ownLineups = lineups.filter((l) => l.teamId === ownTeam?.id);
   const oppLineups = lineups.filter((l) => l.teamId === opp.team?.id);
@@ -75,7 +75,7 @@ export function LineupsView() {
     moment, aServes, own, opp: showOpp ? opp : null, orientation, liberoOn, captions, pairsOn, selection, custom: active, draft: draftLayout,
     labels: { ownName: names.own, oppName: names.opp, tag: (n) => t('inRotation', { n }), action: actionLabel, roleCode, title: t('courtTitle'), description: t('courtDescription') },
   }), [moment, aServes, own.team, own.lineup, own.setterPosition, opp.team, opp.lineup, opp.setterPosition, showOpp, orientation, liberoOn, captions, pairsOn, selection, active, draftLayout, t]);
-  const resolvedOwn = resolveScheme({ ...ownChoice, custom: active }, sa, sequenceOf(ownLineup));
+  const resolvedOwn = resolveScheme({ ...ownChoice, custom: active }, sa, sequenceOf(ownLineup), systemOfSide(own));
 
   const toggle = (s: Selection): void => setSelection((cur) => (cur?.side === s.side && cur.role === s.role ? null : s));
   const saveCustom = (): void => {

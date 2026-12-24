@@ -13,6 +13,7 @@ import type { Role, RoleSequence } from '../roles';
 import type { CourtPos } from '../rotation/types';
 
 export type PlayingSystem = '5-1' | '4-2' | '6-2';
+export const PLAYING_SYSTEMS: readonly PlayingSystem[] = ['5-1', '4-2', '6-2'];
 
 /** The playing system as stored; anything unknown is the 5-1. */
 export const playingSystemOf = (v: unknown): PlayingSystem => (v === '4-2' || v === '6-2' ? v : '5-1');
@@ -84,7 +85,7 @@ export function lineupFromRoster(team: Team, name: string): Lineup {
   // then the roster, which says only the role (outside, middle): the first two of each go to 1 and 2
   for (const role of ['setter', 'opposite', 'outside1', 'outside2', 'middle1', 'middle2', 'libero'] as const) {
     if (assignment[role]) continue;
-    const p = team.players.find((pl) => !used.has(pl.id) && rosterRole(pl.role) === rosterRole(role));
+    const p = team.players.find((pl) => !used.has(pl.id) && rosterRole(pl.role) === (role === 'opposite' && team.system !== '5-1' ? 'setter' : rosterRole(role)));
     if (p) { assignment[role] = p.id; used.add(p.id); }
   }
   // still empty roles (a roster whose roles are not checked yet): the other players, so the court shows numbers, not letters
