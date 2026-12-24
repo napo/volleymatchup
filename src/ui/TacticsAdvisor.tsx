@@ -20,7 +20,7 @@ import { useStatsWeighting } from './use-stats-weighting';
 
 const POSITIONS: readonly CourtPos[] = [1, 2, 3, 4, 5, 6];
 const NEXT_SHOWN = 3;
-type Opp = CourtPos | 'unknown' | null;
+type Opp = CourtPos | 'unknown';
 /** The phase the opponent starts in: serving or receiving. */
 type OppFirst = 'serve' | 'receive';
 /** The wizard shows one block at a time: the opponent's start (rotation and phase), the kind of requests, then the proposals. */
@@ -49,8 +49,9 @@ export function TacticsAdvisor({ onApply, onClose }: Props) {
   const [editing, setEditing] = useState<Intent | null>(null);
   const backToList = (): void => { setCaseKey(null); setEditing(null); };
   const ctx = useMemo(() => ({ ...env.ctx, ...(weighting.phaseWeight ? { phaseWeight: weighting.phaseWeight } : {}) }), [env.ctx, weighting.phaseWeight]);
-  const [opp, setOpp] = useState<Opp>(null);
-  const [oppFirst, setOppFirst] = useState<OppFirst | null>(null);
+  // Filled with what is on the wheel: the coach confirms it or changes it.
+  const [opp, setOpp] = useState<Opp>(() => setterPositionOfRotation(settings.wheel.rb0));
+  const [oppFirst, setOppFirst] = useState<OppFirst>(settings.wheel.aServesFirst ? 'receive' : 'serve');
   const [picked, setPicked] = useState<string | null>(null);
   const [stepNo, setStepNo] = useState(0);
   /** The first question: the analysis of the rotation performance (needs data) or the requests of the coach. */
@@ -58,12 +59,10 @@ export function TacticsAdvisor({ onApply, onClose }: Props) {
   const step: Step = STEPS[stepNo]!;
   const headingRef = useRef<HTMLHeadingElement>(null);
   useEffect(() => { if (stepNo > 0) headingRef.current?.focus(); }, [stepNo]);
-  const canNext = step === 'opp' ? opp !== null && oppFirst !== null : true;
-  const [needOpp, setNeedOpp] = useState(false);
   const isLast = stepNo === STEPS.length - 1;
 
   const oppIndex: RotationIndex | null = typeof opp === 'number' ? (rotationIndexFromSetterPosition(opp) as RotationIndex) : null;
-  const advice = useMemo(() => (opp === null || oppFirst === null ? null : advise(state.intents, ctx, oppIndex, state.weights, oppFirst === 'serve' ? 'opp' : 'own')), [opp, oppIndex, oppFirst, state.intents, state.weights, ctx]);
+  const advice = useMemo(() => advise(state.intents, ctx, oppIndex, state.weights, oppFirst === 'serve' ? 'opp' : 'own'), [oppIndex, oppFirst, state.intents, state.weights, ctx]);
   const keyOf = (c: Candidate): string => `${c.ra0}-${c.aServesFirst}`;
   // No start is chosen until the coach picks one: the window compares, it does not choose.
   const chosen = advice?.best && picked !== null ? advice.ranking.find((c) => keyOf(c) === picked) ?? null : null;
@@ -132,18 +131,18 @@ export function TacticsAdvisor({ onApply, onClose }: Props) {
         {step === 'opp' && (
           <>
             <p>{t('advisorIntro')}</p>
+            <p className="muted" data-advisor-opp-from-wheel="true">{t('advisorOppFromWheel')}</p>
             <p id="advisor-opp-label"><strong>{t('advisorOppQ')}</strong></p>
             <div className="segmented wrap" role="group" aria-labelledby="advisor-opp-label">
-              {POSITIONS.map((p) => <button key={p} type="button" aria-pressed={opp === p} onClick={() => { setOpp(p); setNeedOpp(false); }} data-advisor-opp={p}>{t('rotation', { n: p })}</button>)}
-              <button type="button" aria-pressed={opp === 'unknown'} onClick={() => { setOpp('unknown'); setNeedOpp(false); }} data-advisor-opp="unknown">{t('advisorOppUnknown')}</button>
+              {POSITIONS.map((p) => <button key={p} type="button" aria-pressed={opp === p} onClick={() => setOpp(p)} data-advisor-opp={p}>{t('rotation', { n: p })}</button>)}
+              <button type="button" aria-pressed={opp === 'unknown'} onClick={() => setOpp('unknown')} data-advisor-opp="unknown">{t('advisorOppUnknown')}</button>
             </div>
             <p id="advisor-first-label"><strong>{t('advisorOppFirstQ')}</strong></p>
             <div className="segmented wrap" role="group" aria-labelledby="advisor-first-label">
               {(['serve', 'receive'] as const).map((k) => (
-                <button key={k} type="button" aria-pressed={oppFirst === k} onClick={() => { setOppFirst(k); setNeedOpp(false); }} data-advisor-opp-first={k}>{t(k === 'serve' ? 'advisorOppServes' : 'advisorOppReceives')}</button>
+                <button key={k} type="button" aria-pressed={oppFirst === k} onClick={() => setOppFirst(k)} data-advisor-opp-first={k}>{t(k === 'serve' ? 'advisorOppServes' : 'advisorOppReceives')}</button>
               ))}
             </div>
-            {needOpp && <p role="alert" className="error" data-advisor-opp-missing="true">{t(opp === null ? 'advisorOppMissing' : 'advisorOppFirstMissing')}</p>}
           </>
         )}
         {step === 'cases' && caseKey === null && (
@@ -163,7 +162,7 @@ export function TacticsAdvisor({ onApply, onClose }: Props) {
         {step === 'cases' && caseKey !== null && (
           <div data-advisor-subview={caseKey}>
             <h4>{t(CASE_LABEL[caseKey])}</h4>
-            <RequestsEditor key={`${caseKey}-${editing?.id ?? 'new'}`} fixed={CASE_FORM[caseKey]} showList={false} onAdded={backToList} {...(editing ? { edit: editing } : {})} />
+            <RequestsEditor key={`${caseKey}-${editing?.id ?? 'new'}`} fixed={CASE_FORM[caseKey]} showList={false} onAdded={backToList} onCancel={backToList} {...(editing ? { edit: editing } : {})} />
           </div>
         )}
         {step === 'result' && advice && (
@@ -201,19 +200,11 @@ export function TacticsAdvisor({ onApply, onClose }: Props) {
             )}
           </section>
         )}
-        <div className="buttons">
-          {step === 'cases' && caseKey !== null ? (
-            <>
-              <button type="button" onClick={backToList} data-advisor-case-back="true">{t('advisorCaseCancel')}</button>
-            </>
-          ) : (
-            <>
+        {!(step === 'cases' && caseKey !== null) && <div className="buttons">
               <button type="button" onClick={() => (stepNo > 0 ? setStepNo(stepNo - 1) : setMode(null))} data-advisor-back="true">{t('advisorBack')}</button>
-              {!isLast && <button type="button" className="primary" onClick={() => { if (!canNext) { setNeedOpp(true); return; } setNeedOpp(false); setStepNo(stepNo + 1); }} data-advisor-next-step="true">{t(step === 'cases' ? 'advisorSeeStarts' : 'advisorNextStep')}</button>}
+              {!isLast && <button type="button" className="primary" onClick={() => setStepNo(stepNo + 1)} data-advisor-next-step="true">{t(step === 'cases' ? 'advisorSeeStarts' : 'advisorNextStep')}</button>}
               {step === 'result' && <button type="button" className="primary" onClick={finish} data-advisor-apply="true">{chosen ? t('advisorApply') : t('close')}</button>}
-            </>
-          )}
-        </div>
+        </div>}
       </div>
     </Modal>
   );

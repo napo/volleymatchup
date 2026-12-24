@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Maurizio Napolitano <maurizio.napolitano@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { SystemNote } from './SystemNote';
-import { useMemo, useState } from 'react';
+import { useId, useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
 import type { CourtPos } from '../core/rotation/types';
 import { countOptionsOf, maxCountsOf, readRequests, ROLE_PREFIX } from '../core/tactics/evaluate';
@@ -85,7 +85,7 @@ interface Props {
   extra?: ReactNode;
   onSelectPhase?: (index: number) => void;
   selectedPhase?: number;
-  /** The form is for one case only (chosen before), so the type and the side are not asked again and the form goes in steps. */
+  /** The form is for one case only (chosen before), so the type and the side are not asked again. */
   fixed?: FixedCase;
   showList?: boolean;
   /** No form: only the list. */
@@ -99,7 +99,7 @@ interface Props {
   richList?: boolean;
   /** The choice of teams and lineups above the form (off where the screen already has one way to change them). */
   teams?: boolean;
-  /** Stepped form: leaves the form from its first step (back to the choice of the kind). */
+  /** Leaves the form without adding (back to the choice of the kind). */
   onCancel?: () => void;
 }
 
@@ -111,18 +111,15 @@ export function RequestsEditor({ extra, onSelectPhase, selectedPhase, fixed, sho
   const { t, settings } = useApp();
   const { state, change } = useTactics();
   const env = useTacticsEnv();
+  const detailsTitle = useId();
+  /** The roles are folded under the athletes, unless the request being changed names one. */
+  const rolesOpen = edit?.kind === 'matchup' && edit.theirPlayerIds.some(isRole);
   const start = (): Draft => ({ ...emptyDraft(), ...(fixed ? { kind: fixed.kind, side: fixed.side ?? 'own' } : {}) });
   const [draft, setDraft] = useState<Draft>(edit ? draftFromIntent(edit) : start());
-  // In the wizard (`fixed`) the form is split in blocks, one at a time: who, how many times (matchups only), then the details.
-  const blocked = fixed !== undefined;
-  const blocks: readonly string[] = !blocked ? ['all'] : draft.kind === 'matchup' ? ['who', 'howmany', 'details'] : ['what', 'details'];
-  const [blockNo, setBlockNo] = useState(0);
-  /** Something is missing for the request to be read: said when the coach tries to go on. */
+  /** The kind was chosen before (`fixed`): one screen, what the request is about first, then how many times and the details, already set. */
+  const oneKind = fixed !== undefined;
+  /** Something is missing for the request to be read: said when the coach tries to add it. */
   const [missing, setMissing] = useState(false);
-  const block = blocks[Math.min(blockNo, blocks.length - 1)]!;
-  const first = blocks[0]!;
-  const lastBlock = blockNo >= blocks.length - 1;
-  const inBlock = (name: string): boolean => !blocked || block === name;
   // "How often": every count that can happen in the phases considered, given the athletes chosen (one opponent: at most 5 of 12).
   const scopeLength = draft.scopeFirst ? Math.max(1, Math.min(12, draft.scopePhases)) : 12;
   const reachable = useMemo(() => {
@@ -136,7 +133,9 @@ export function RequestsEditor({ extra, onSelectPhase, selectedPhase, fixed, sho
     if (draft.kind !== 'matchup' || !draft.myPlayerId || draft.theirPlayerIds.length === 0) return null;
     return countOptionsOf({ id: '', kind: 'matchup', preference: 'want', priority: 2, mandatory: false, scope: { kind: 'all' }, note: '', myPlayerId: draft.myPlayerId, theirPlayerIds: draft.theirPlayerIds }, env.ctx, scopeLength);
   }, [draft.kind, draft.myPlayerId, draft.theirPlayerIds, scopeLength, env.ctx]);
-  const totals = countOpts ? Array.from({ length: Math.max(0, (alwaysPossible ? scopeLength - 1 : reachable) - 1) }, (_, k) => k + 2) : [];
+  const reachableTotals = countOpts ? Array.from({ length: Math.max(0, (alwaysPossible ? scopeLength - 1 : reachable) - 1) }, (_, k) => k + 2) : [];
+  // A number set before the athletes or the phases changed stays in sight even when it is out of reach: never replaced in silence.
+  const totals = draft.atLeast > 1 && !reachableTotals.includes(draft.atLeast) ? [...reachableTotals, draft.atLeast] : reachableTotals;
   const timesValue = draft.countReceive === '' && draft.countServe === ''
     ? (draft.always ? 'always' : draft.atLeast > 1 ? `atleast:${draft.atLeast}` : 'any')
     : countOpts?.some((o) => String(o.receive) === draft.countReceive && String(o.serve) === draft.countServe) ? `exact:${draft.countReceive}:${draft.countServe}` : 'custom';
@@ -161,7 +160,17 @@ export function RequestsEditor({ extra, onSelectPhase, selectedPhase, fixed, sho
       </select>
     );
   };
-  const theirBoxes = (list: Array<{ id: string; text: string }>) => list.map((p) => <label key={p.id} className="check"><input type="checkbox" checked={draft.theirPlayerIds.includes(p.id)} onChange={() => toggleTheirs(p.id)} />{p.text}</label>);
+  /** No start puts my athlete in front of this opponent. Not said for the 4-2 and the 6-2, whose net matchups follow the 5-1 layout and are not exact. */
+  const neverMeets = (id: string): boolean => {
+    if (!draft.myPlayerId || env.ctx.ownSystem !== '5-1' || env.ctx.oppSystem !== '5-1') return false;
+    const m = maxCountsOf({ id: '', kind: 'matchup', preference: 'want', priority: 2, mandatory: false, scope: { kind: 'all' }, note: '', myPlayerId: draft.myPlayerId, theirPlayerIds: [id] }, env.ctx, 12);
+    return m !== null && m.serve + m.receive === 0;
+  };
+  const theirBoxes = (list: Array<{ id: string; text: string }>) => list.map((p) => {
+    const never = neverMeets(p.id);
+    return <label key={p.id} className={`check chip${never ? ' is-never' : ''}`} {...(never ? { 'data-never-meets': 'true' } : {})}><input type="checkbox" checked={draft.theirPlayerIds.includes(p.id)} onChange={() => toggleTheirs(p.id)} /><span>{p.text}{never && <small>{t('neverMeets')}</small>}</span></label>;
+  });
+  const athletesChosen = draft.myPlayerId !== '' && draft.theirPlayerIds.length > 0;
   const oppAthletes = env.playersOf('opp').filter((p) => !isRole(p.id));
   const oppRoles = env.playersOf('opp').filter((p) => isRole(p.id));
   const sentence = (p: Preference): string => t(p === 'want' ? 'prefWant' : 'prefAvoid');
@@ -169,50 +178,74 @@ export function RequestsEditor({ extra, onSelectPhase, selectedPhase, fixed, sho
   return (
     <div className="requests-editor" data-view="requests">
       {!listOnly && <>
-      {teams && (!env.hasOwnLineup || !env.hasOppLineup) && inBlock(first) && <p className="muted">{t('tacticsNeedLineup')}</p>}
-      {teams && inBlock(first) && <details>
+      {teams && (!env.hasOwnLineup || !env.hasOppLineup) && <p className="muted">{t('tacticsNeedLineup')}</p>}
+      {teams && <details>
         <summary>{t('lineupOwn')} / {t('lineupOpponent')}</summary>
         <TeamPicker />
       </details>}
 
-      {!blocked && <h3>{t('intentFormTitle')}</h3>}
-      <form onSubmit={(e) => {
+      {!oneKind && <h3>{t('intentFormTitle')}</h3>}
+      <form className="request-form" onSubmit={(e) => {
         e.preventDefault();
-        // What the request is about comes first: nothing goes on, and nothing is silently dropped, while it is missing.
-        if (intentFromDraft(draft) === null && (blockNo === 0 || lastBlock)) { setMissing(true); return; }
-        if (!lastBlock) { setBlockNo(blockNo + 1); return; }
-        const made = intentFromDraft(draft); const i = made && edit ? ({ ...made, id: edit.id } as Intent) : made;
-        if (i) { change({ ...state, intents: edit ? state.intents.map((x) => (x.id === edit.id ? i : x)) : [...state.intents, i] }); setDraft({ ...start(), kind: draft.kind, side: draft.side }); onAdded?.(); }
+        const made = intentFromDraft(draft);
+        // Nothing is silently dropped while what the request is about is missing.
+        if (made === null) { setMissing(true); return; }
+        const i = edit ? ({ ...made, id: edit.id } as Intent) : made;
+        change({ ...state, intents: edit ? state.intents.map((x) => (x.id === edit.id ? i : x)) : [...state.intents, i] }); setDraft({ ...start(), kind: draft.kind, side: draft.side }); onAdded?.();
       }}>
-        {blocked && <p className="muted" data-block-step={block}>{t('blockStep', { n: blockNo + 1, total: blocks.length })}</p>}
         {!fixed && <div className="controls">
           <label>{t('intentType')}
             <select value={draft.kind} onChange={(e) => set('kind', e.target.value as IntentKind)}>{INTENT_KINDS.map((k) => <option key={k} value={k}>{t(`kind.${k}`)}</option>)}</select>
           </label>
         </div>}
-        {inBlock(first) && <>
-          <div className="controls">
-            <div role="group" aria-label={`${sentence('want')} / ${sentence('avoid')}`} className="segmented">
-              <button type="button" aria-pressed={draft.preference === 'want'} onClick={() => set('preference', 'want')}>{sentence('want')}</button>
-              <button type="button" aria-pressed={draft.preference === 'avoid'} onClick={() => set('preference', 'avoid')}>{sentence('avoid')}</button>
-            </div>
+        <div className="request-grid">
+        <section className="request-box" data-request-what="true" aria-label={t('requestWhat')}>
+          <div role="group" aria-label={`${sentence('want')} / ${sentence('avoid')}`} className="segmented request-pref">
+            <button type="button" aria-pressed={draft.preference === 'want'} onClick={() => set('preference', 'want')}>{sentence('want')}</button>
+            <button type="button" aria-pressed={draft.preference === 'avoid'} onClick={() => set('preference', 'avoid')}>{sentence('avoid')}</button>
           </div>
-          {blocked
-            ? <details><summary>{t('hintToggle')}</summary><p className="muted" data-hint={draft.kind}>{t(`kindHint.${draft.kind}`)}</p></details>
-            : <p className="muted" data-hint={draft.kind}>{t(`kindHint.${draft.kind}`)}</p>}
-        </>}
-        {draft.kind === 'matchup' && inBlock('howmany') && <p className="muted" data-count-hint="true">{t('fieldCountHint')}</p>}
+          {draft.kind === 'matchup' && <p className="muted" data-matchup-meaning="true">{t('matchupMeaning')}</p>}
         <div className="controls">
-          {draft.kind === 'matchup' && inBlock('who') && <>
+          {draft.kind === 'matchup' && <>
             <label>{t('fieldMyPlayer')}{players('own', draft.myPlayerId, (v) => set('myPlayerId', v))}</label>
-            <fieldset className="controls">
+            <fieldset className="controls chips">
               <legend>{t('fieldTheirPlayers')}</legend>
               {theirBoxes(oppAthletes)}
-              {oppAthletes.length > 0 && <span className="group-label" data-group="roles">{t('groupRoles')}</span>}
-              {theirBoxes(oppRoles)}
+              {oppAthletes.length === 0 ? theirBoxes(oppRoles) : (
+                <details data-group="roles" open={rolesOpen}><summary>{t('groupRoles')}</summary><div className="chips">{theirBoxes(oppRoles)}</div></details>
+              )}
             </fieldset>
           </>}
-          {draft.kind === 'matchup' && inBlock('howmany') && countOpts && (
+          {draft.kind === 'structure' && <>
+            <SystemNote />
+            <label>{t('fieldMyStructure')}<select value={draft.mine} onChange={(e) => set('mine', e.target.value as Draft['mine'])}><option value="">{t('fieldAny')}</option><option value="ATT2">{t('att2')}</option><option value="ATT3">{t('att3')}</option></select></label>
+            <label>{t('fieldTheirStructure')}<select value={draft.theirs} onChange={(e) => set('theirs', e.target.value as Draft['theirs'])}><option value="">{t('fieldAny')}</option><option value="ATT2">{t('att2')}</option><option value="ATT3">{t('att3')}</option></select></label>
+          </>}
+          {draft.kind === 'serve' && <>
+            {!fixed?.side && <label>{t('fieldServerSide')}<select value={draft.side} onChange={(e) => { set('side', e.target.value as 'own' | 'opp'); set('playerId', ''); }}><option value="own">{t('sideOwn')}</option><option value="opp">{t('sideOpp')}</option></select></label>}
+            <label>{t('fieldServer')}{players(draft.side, draft.playerId, (v) => set('playerId', v))}</label>
+          </>}
+          {draft.kind === 'start' && (
+            <label>{t('fieldFirstServe')}<select value={draft.firstServe} onChange={(e) => set('firstServe', e.target.value as Draft['firstServe'])}><option value="">{t('firstAny')}</option><option value="own">{t('firstOwn')}</option><option value="opp">{t('firstOpp')}</option></select></label>
+          )}
+        </div>
+        {(draft.kind === 'serve' || draft.kind === 'start') && (
+          <fieldset className="controls chips">
+            <legend>{draft.kind === 'serve' ? t(draft.side === 'own' ? 'fieldOtherRotationsOwn' : 'fieldOtherRotationsOpp') : t('fieldMyPositions')}</legend>
+            {POSITIONS.map((p) => <label key={p} className="check chip"><input type="checkbox" checked={draft.rotations.includes(p)} onChange={() => togglePos(p)} />{t('rotation', { n: p })}</label>)}
+          </fieldset>
+        )}
+          <details><summary>{t('hintToggle')}</summary>
+            <p className="muted" data-hint={draft.kind}>{t(`kindHint.${draft.kind}`)}</p>
+            {draft.kind === 'matchup' && <p className="muted" data-count-hint="true">{t('fieldCountHint')}</p>}
+          </details>
+        </section>
+        <section className="request-box" data-request-details="true" aria-labelledby={detailsTitle}>
+          <h4 id={detailsTitle}>{t(draft.kind === 'matchup' ? 'requestTimesDetails' : 'requestDetails')}</h4>
+          <p className="muted">{t('requestDetailsHint')}</p>
+          {draft.kind === 'matchup' && !athletesChosen && <p data-times-later="true">{t('timesNeedAthletes')}</p>}
+        <div className="controls">
+          {draft.kind === 'matchup' && athletesChosen && countOpts && (
             <label>{t('fieldTimes')}
               <select value={timesValue} onChange={(e) => pickTimes(e.target.value)} data-times="true">
                 <option value="any">{t(draft.preference === 'want' ? 'timesAnyWant' : 'timesAnyAvoid')}</option>
@@ -229,7 +262,7 @@ export function RequestsEditor({ extra, onSelectPhase, selectedPhase, fixed, sho
               </select>
             </label>
           )}
-          {draft.kind === 'matchup' && inBlock('howmany') && !countOpts && <>
+          {draft.kind === 'matchup' && athletesChosen && !countOpts && <>
             <label>{t('fieldCountReceive')}
               <select value={draft.countReceive} onChange={(e) => set('countReceive', e.target.value)} data-count="receive">
                 <option value="">{t('fieldCountAny')}</option><option value="max">{t('fieldCountMax')}</option>{[0, 1, 2, 3, 4, 5, 6].map((n) => <option key={n} value={n}>{n}</option>)}
@@ -241,26 +274,8 @@ export function RequestsEditor({ extra, onSelectPhase, selectedPhase, fixed, sho
               </select>
             </label>
           </>}
-          {draft.kind === 'structure' && inBlock(first) && <>
-            <SystemNote />
-            <label>{t('fieldMyStructure')}<select value={draft.mine} onChange={(e) => set('mine', e.target.value as Draft['mine'])}><option value="">{t('fieldAny')}</option><option value="ATT2">{t('att2')}</option><option value="ATT3">{t('att3')}</option></select></label>
-            <label>{t('fieldTheirStructure')}<select value={draft.theirs} onChange={(e) => set('theirs', e.target.value as Draft['theirs'])}><option value="">{t('fieldAny')}</option><option value="ATT2">{t('att2')}</option><option value="ATT3">{t('att3')}</option></select></label>
-          </>}
-          {draft.kind === 'serve' && inBlock(first) && <>
-            {!fixed?.side && <label>{t('fieldServerSide')}<select value={draft.side} onChange={(e) => { set('side', e.target.value as 'own' | 'opp'); set('playerId', ''); }}><option value="own">{t('sideOwn')}</option><option value="opp">{t('sideOpp')}</option></select></label>}
-            <label>{t('fieldServer')}{players(draft.side, draft.playerId, (v) => set('playerId', v))}</label>
-          </>}
-          {draft.kind === 'start' && inBlock(first) && (
-            <label>{t('fieldFirstServe')}<select value={draft.firstServe} onChange={(e) => set('firstServe', e.target.value as Draft['firstServe'])}><option value="">{t('firstAny')}</option><option value="own">{t('firstOwn')}</option><option value="opp">{t('firstOpp')}</option></select></label>
-          )}
         </div>
-        {(draft.kind === 'serve' || draft.kind === 'start') && inBlock(first) && (
-          <fieldset className="controls">
-            <legend>{draft.kind === 'serve' ? t(draft.side === 'own' ? 'fieldOtherRotationsOwn' : 'fieldOtherRotationsOpp') : t('fieldMyPositions')}</legend>
-            {POSITIONS.map((p) => <label key={p} className="check"><input type="checkbox" checked={draft.rotations.includes(p)} onChange={() => togglePos(p)} />{t('rotation', { n: p })}</label>)}
-          </fieldset>
-        )}
-        {draft.preference === 'want' && (draft.kind === 'structure' || (draft.kind === 'matchup' && !countOpts && draft.countReceive === '' && draft.countServe === '')) && inBlock(draft.kind === 'matchup' ? 'howmany' : 'details') && (
+        {draft.preference === 'want' && (draft.kind === 'structure' || (draft.kind === 'matchup' && athletesChosen && !countOpts && draft.countReceive === '' && draft.countServe === '')) && (
           <div className="controls">
             <label>{t('howOften')}
               <select value={draft.always ? 'always' : String(Math.min(draft.atLeast, oftenCap))} onChange={(e) => { const v = e.target.value; set('always', v === 'always'); set('atLeast', v === 'always' ? 1 : Number(v)); }} data-how-often="true">
@@ -271,7 +286,6 @@ export function RequestsEditor({ extra, onSelectPhase, selectedPhase, fixed, sho
             </label>
           </div>
         )}
-        {inBlock('details') && (
           <div className="controls">
             <label>{t('priorityLabel')}
               <select value={draft.priority} onChange={(e) => set('priority', Number(e.target.value) as Priority)}><option value={1}>{t('priorityHigh')}</option><option value={2}>{t('priorityMid')}</option><option value={3}>{t('priorityLow')}</option></select>
@@ -283,14 +297,12 @@ export function RequestsEditor({ extra, onSelectPhase, selectedPhase, fixed, sho
             {draft.scopeFirst && <label>{t('scopeFirstN')}<input type="number" min={1} max={12} className="narrow" value={draft.scopePhases} onChange={(e) => set('scopePhases', Number(e.target.value) || 1)} /></label>}
             <label>{t('intentNote')}<input value={draft.note} onChange={(e) => set('note', e.target.value)} /></label>
           </div>
-        )}
+        </section>
+        </div>
         {missing && <p role="alert" className="error" data-intent-missing={draft.kind}>{t(`intentMissing.${draft.kind}`)}</p>}
-        <div className="controls">
-          {blocked && blockNo === 0 && onCancel && <button type="button" onClick={onCancel} data-block-cancel="true">{t('advisorBack')}</button>}
-          {blocked && blockNo > 0 && <button type="button" onClick={() => setBlockNo(blockNo - 1)} data-block-back="true">{t('advisorBack')}</button>}
-          {lastBlock
-            ? <button type="submit" className="primary">{t(edit ? 'intentSave' : 'intentAdd')}</button>
-            : <button type="submit" className="primary" data-block-next="true">{t('advisorNextStep')}</button>}
+        <div className="buttons request-actions">
+          {oneKind && onCancel && <button type="button" onClick={onCancel} data-request-back="true">{t('advisorBack')}</button>}
+          <button type="submit" className="primary">{t(edit ? 'intentSave' : 'intentAdd')}</button>
         </div>
       </form>
 
@@ -328,7 +340,7 @@ export function RequestsEditor({ extra, onSelectPhase, selectedPhase, fixed, sho
       )}
 
       {extra}
-      {!listOnly && !blocked && <details>
+      {!listOnly && !oneKind && <details>
         <summary>{t('notesTitle')}</summary>
         <p className="muted">{t('notesHelp')}</p>
         <textarea rows={4} className="notes" aria-label={t('notesTitle')} value={state.notes} onChange={(e) => change({ ...state, notes: e.target.value })} />

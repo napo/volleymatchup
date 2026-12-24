@@ -27,7 +27,6 @@ const newRequest = (kind: string) => {
   fireEvent.click(q('[data-new-request]'));
   fireEvent.click(q(`[data-request-kind="${kind}"]`));
 };
-const next = () => fireEvent.click(q('[data-block-next]'));
 const add = () => fireEvent.click(screen.getByRole('button', { name: 'Aggiungi la richiesta' }));
 const firstPhaseOnly = () => { fireEvent.change(screen.getByLabelText('Quando vale'), { target: { value: 'first' } }); fireEvent.change(screen.getByLabelText('Quante fasi'), { target: { value: '1' } }); };
 const must = () => fireEvent.click(within(q('form')).getByRole('switch', { name: /Obbligatoria/ }));
@@ -36,7 +35,6 @@ const addStructure = (mine: string, theirs: string, details?: () => void, what?:
   what?.();
   fireEvent.change(screen.getByLabelText('La mia struttura'), { target: { value: mine } });
   fireEvent.change(screen.getByLabelText('La loro struttura'), { target: { value: theirs } });
-  next();
   details?.();
   add();
 };
@@ -81,7 +79,7 @@ describe('tactics section', () => {
     expect(screen.getByRole('button', { name: 'Cambia' })).toBeTruthy();
   });
 
-  it('writes a request in steps: the kind, what, the details, with a way back, and stays on the requests', async () => {
+  it('writes a request on one screen after the kind, with a way back, and stays on the requests', async () => {
     render(<App />);
     await go('Tattica');
     tab('Richieste');
@@ -90,21 +88,16 @@ describe('tactics section', () => {
     expect([...document.querySelectorAll('[data-request-kind]')].map((e) => e.textContent)).toEqual(['Atleta contro atleta', 'Atleta in battuta su rotazione avversaria', 'Rotazione di ricezione su battuta atleta avversario', 'La struttura ATT2 / ATT3', 'La partenza']);
     expect(q('form')).toBeNull();
     fireEvent.click(q('[data-request-kind="structure"]'));
-    expect(q('[data-block-step]').textContent).toBe('Passo 1 di 2');
-    // nothing chosen: it says what is missing and does not go on
-    next();
+    // what and details together; nothing chosen: it says what is missing and adds nothing
+    expect(screen.getByLabelText('Priorità')).toBeTruthy();
+    add();
     expect(q('[data-intent-missing="structure"]').textContent).toMatch(/Scegli almeno una struttura/);
-    expect(q('[data-block-step]').textContent).toBe('Passo 1 di 2');
     // back to the kinds, then again
-    fireEvent.click(q('[data-block-cancel]'));
+    fireEvent.click(q('[data-request-back]'));
     expect(document.querySelectorAll('[data-request-kind]')).toHaveLength(5);
     fireEvent.click(q('[data-request-kind="structure"]'));
     fireEvent.change(screen.getByLabelText('La mia struttura'), { target: { value: 'ATT3' } });
-    next();
-    expect(q('[data-block-step]').textContent).toBe('Passo 2 di 2');
-    fireEvent.click(q('[data-block-back]'));
     expect((screen.getByLabelText('La mia struttura') as HTMLSelectElement).value).toBe('ATT3');
-    next();
     add();
     // the form closes on the list, the tab does not change, and it is said
     await waitFor(() => expect(q('[data-request-done="added"]').textContent).toMatch(/Richiesta aggiunta/));
@@ -126,7 +119,6 @@ describe('tactics section', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Modifica la richiesta 1' }));
     expect((screen.getByLabelText('La mia struttura') as HTMLSelectElement).value).toBe('ATT3');
     fireEvent.change(screen.getByLabelText('La loro struttura'), { target: { value: 'ATT2' } });
-    next();
     fireEvent.click(screen.getByRole('button', { name: 'Salva la richiesta' }));
     await waitFor(() => expect(q('[data-request-done="saved"]')).toBeTruthy());
     expect(document.querySelectorAll('ol.intents > li')).toHaveLength(1);
@@ -273,7 +265,6 @@ describe('tactics section', () => {
     newRequest('serveOwn');
     const server = screen.getByLabelText('Chi batte') as HTMLSelectElement;
     fireEvent.change(server, { target: { value: [...server.options].find((o) => /Fogliati/.test(o.textContent ?? ''))!.value } });
-    next();
     add();
     await waitFor(() => expect(screen.getAllByText(/batte/).length).toBeGreaterThan(0));
     // our setter serves once per cycle in every start
@@ -290,13 +281,13 @@ describe('tactics section', () => {
     expect([...mine.querySelectorAll('optgroup')].map((g) => g.label)).toEqual(['In formazione', 'Oppure un ruolo (vale per chi lo ricopre)']);
     expect(q('[data-group="roles"]')).toBeTruthy();
     expect(screen.getByRole('checkbox', { name: /Palleggiatore/ })).toBeTruthy();
-    // who comes first: the count is not asked before
-    next();
+    // who comes first: the count is not asked before, and it is said
+    expect(q('[data-times-later]')).toBeTruthy();
+    add();
     expect(q('[data-intent-missing="matchup"]')).toBeTruthy();
     expect(q('[data-count]')).toBeNull();
     fireEvent.change(mine, { target: { value: [...mine.options].find((o) => /Scarano/.test(o.textContent ?? ''))!.value } });
     fireEvent.click(screen.getByRole('checkbox', { name: /Pausini/ }));
-    next(); next();
     add();
     await waitFor(() => expect(screen.getAllByText(/atleta #12 Scarano \(\w+\) contro atleta #11 Pausini \(\w+\)/).length).toBeGreaterThan(0));
     tab('Partenze');
@@ -336,7 +327,6 @@ describe('tactics section', () => {
     const mine = screen.getByLabelText('Atleta mia squadra') as HTMLSelectElement;
     fireEvent.change(mine, { target: { value: [...mine.options].find((o) => /Scarano/.test(o.textContent ?? ''))!.value } });
     fireEvent.click(screen.getByRole('checkbox', { name: /Pausini/ }));
-    next();
     // the combinations at the net that some start really gives, the totals, then "always" (said not possible when it cannot happen)
     const times = screen.getByLabelText(/Quante volte si incontrano a rete/) as HTMLSelectElement;
     const labels = [...times.options].map((o) => o.textContent ?? '');
@@ -349,7 +339,6 @@ describe('tactics section', () => {
     expect(q('[data-count]')).toBeNull();
     expect(screen.queryByLabelText('Quanto spesso')).toBeNull();
     fireEvent.change(times, { target: { value: 'always' } });
-    next();
     add();
     await waitFor(() => expect(screen.getAllByText(/Favorisci: atleta #12 Scarano \(\w+\) contro atleta #11 Pausini \(\w+\) \(sempre\)/).length).toBeGreaterThan(0));
     // the serve one, against their setter in P3
@@ -359,7 +348,6 @@ describe('tactics section', () => {
     fireEvent.change(server, { target: { value: [...server.options].find((o) => /Fogliati/.test(o.textContent ?? ''))!.value } });
     expect(screen.getByText('Sulla rotazione avversaria (nessuna scelta: qualsiasi)')).toBeTruthy();
     fireEvent.click(screen.getByLabelText('P3', { selector: 'fieldset input' }));
-    next();
     // "always" is not offered for who serves
     expect(screen.queryByLabelText('Quanto spesso')).toBeNull();
     add();

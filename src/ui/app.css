@@ -283,6 +283,33 @@ button.danger { border-color: var(--danger); color: var(--danger); font-weight: 
 .advisor-card.is-chosen { border: 3px solid var(--accent); }
 .advisor-card .tag { margin-left: .5rem; padding: .05rem .45rem; border-radius: 1rem; background: var(--accent); color: var(--accent-ink); font-size: .75rem; font-weight: 600; }
 
+/* Writing a request: one screen. What it is about, then how many times and the details; side by side where the window has the room. */
+.request-form { container-type: inline-size; }
+.request-grid { display: grid; gap: .8rem; grid-template-columns: minmax(0, 1fr); align-items: start; }
+@container (min-width: 42rem) { .request-grid { grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); } }
+.request-box { display: grid; gap: .7rem; min-width: 0; padding: .9rem; border: 1px solid var(--line); border-radius: .75rem; background: color-mix(in srgb, var(--bg) 55%, var(--card)); }
+.request-box h4, .request-box p, .request-box .controls { margin: 0; }
+.request-box fieldset { border: 0; padding: 0; min-width: 0; }
+.request-box legend { padding: 0; margin-bottom: .35rem; font-size: .9rem; }
+.request-box .controls label:not(.check) { flex: 1 1 10rem; }
+.request-box select, .request-box input:not([type='checkbox']) { width: 100%; min-height: 44px; }
+.request-box input:not([type='checkbox']) { padding: .35rem .8rem; border: 1px solid var(--line); border-radius: .5rem; background: var(--card); color: inherit; font: inherit; }
+.request-pref { display: flex; } .request-pref button { flex: 1; font-weight: 600; }
+.request-box .chips { flex-basis: 100%; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(9.5rem, 100%), 1fr)); gap: .5rem; align-items: stretch; }
+.request-box .chips > details, .request-box .chips > legend { grid-column: 1 / -1; } .request-box summary { cursor: pointer; } .chips details .chips { margin-top: .4rem; }
+.requests-editor > details:has(+ .request-form) { margin-bottom: .6rem; }
+.controls .chip, .advisor .controls .chip { min-height: 44px; padding: .3rem .8rem; border: 1px solid var(--line); border-radius: .6rem; background: var(--card); font-weight: 600; cursor: pointer; }
+.chip input { flex: none; width: 1.15rem; height: 1.15rem; margin: 0; accent-color: var(--accent); }
+.controls .chip:has(input:checked) { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); background: color-mix(in srgb, var(--accent) 12%, var(--card)); }
+.chip:has(input:focus-visible) { outline: 3px solid var(--brand-teal, var(--accent)); outline-offset: 2px; } .chip input:focus-visible { outline: none; }
+.controls .chip.is-never { border-style: dashed; color: var(--muted); } .chip small { display: block; font-weight: 400; }
+.request-actions { justify-content: flex-end; }
+.advisor .request-actions { position: sticky; bottom: -1rem; background: var(--card); padding: .6rem 0 1rem; margin: .8rem 0 -1rem; border-top: 1px solid var(--line); }
+@media (max-width: 600px) { .request-actions button { flex: 1; } }
+.advisor-cases button, .advisor .advisor-modes button { border-radius: .75rem; }
+.advisor-cases button { min-height: 52px; padding: .6rem 1rem; font-weight: 600; }
+@media (hover: hover) { .advisor-cases button:hover, .advisor .advisor-modes button:hover { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 8%, var(--card)); } }
+
 /* The tactics wizard takes the whole screen on a phone: no small window to scroll inside a window. */
 @media (max-width: 600px) {
   .modal-backdrop:has(.advisor) { padding: 0; align-items: stretch; }

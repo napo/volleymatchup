@@ -25,14 +25,12 @@ const newRequest = (kind: string) => {
   fireEvent.click(q('[data-view="tactics-panel"] [data-new-request]'));
   fireEvent.click(q(`[data-view="tactics-panel"] [data-request-kind="${kind}"]`));
 };
-const next = () => fireEvent.click(q('[data-block-next]'));
 const add = () => fireEvent.click(within(panel()).getByRole('button', { name: 'Aggiungi la richiesta' }));
 const addStructure = (mine: string, theirs: string, what?: () => void) => {
   newRequest('structure');
   what?.();
   fireEvent.change(within(panel()).getByLabelText('La mia struttura'), { target: { value: mine } });
   if (theirs) fireEvent.change(within(panel()).getByLabelText('La loro struttura'), { target: { value: theirs } });
-  next();
   add();
 };
 const request = () => waitFor(() => { const r = panel().querySelector('[data-request]'); if (!r) throw new Error('no request'); return r as HTMLElement; });
@@ -62,19 +60,15 @@ describe('the tactics on the main page', () => {
     expect([...panel().querySelectorAll('[data-request-kind]')].map((e) => e.textContent)).toEqual(['Atleta contro atleta', 'Atleta in battuta su rotazione avversaria', 'Rotazione di ricezione su battuta atleta avversario', 'La struttura ATT2 / ATT3', 'La partenza']);
     expect(panel().querySelector('form')).toBeNull();
     fireEvent.click(q('[data-request-kind="structure"]'));
-    expect(q('[data-block-step]').textContent).toBe('Passo 1 di 2');
     expect(within(panel()).getByRole('button', { name: 'Evita' })).toBeTruthy();
     expect(within(panel()).getByRole('button', { name: 'Favorisci' })).toBeTruthy();
     expect(within(panel()).queryByText(/palleggiatore a muro/i)).toBeNull();
     // back to the kinds, then on to the details and back again
-    fireEvent.click(q('[data-block-cancel]'));
+    fireEvent.click(q('[data-request-back]'));
     expect(panel().querySelectorAll('[data-request-kind]')).toHaveLength(5);
     fireEvent.click(q('[data-request-kind="structure"]'));
     fireEvent.change(within(panel()).getByLabelText('La mia struttura'), { target: { value: 'ATT3' } });
-    next();
-    expect(q('[data-block-step]').textContent).toBe('Passo 2 di 2');
     expect(within(panel()).getByRole('switch', { name: /Obbligatoria/ }).getAttribute('aria-checked')).toBe('false');
-    fireEvent.click(q('[data-block-back]'));
     expect((within(panel()).getByLabelText('La mia struttura') as HTMLSelectElement).value).toBe('ATT3');
     // "Annulla" leaves the form without adding; the structure counts never left the panel
     fireEvent.click(q('[data-request-cancel]'));
@@ -92,7 +86,6 @@ describe('the tactics on the main page', () => {
     fireEvent.click(within(panel()).getByRole('button', { name: 'Modifica la richiesta 1' }));
     expect((within(panel()).getByLabelText('La mia struttura') as HTMLSelectElement).value).toBe('ATT3');
     fireEvent.change(within(panel()).getByLabelText('La loro struttura'), { target: { value: 'ATT2' } });
-    next();
     fireEvent.click(within(panel()).getByRole('button', { name: 'Salva la richiesta' }));
     await waitFor(() => expect(q('[data-request-done="saved"]')).toBeTruthy());
     expect(panel().querySelectorAll('[data-request]')).toHaveLength(1);
@@ -132,13 +125,12 @@ describe('the tactics on the main page', () => {
     render(<App />);
     await loadDemo();
     newRequest('matchup');
-    expect(q('[data-block-step]').textContent).toBe('Passo 1 di 3');
     const mine = within(panel()).getByLabelText('Atleta mia squadra') as HTMLSelectElement;
     fireEvent.change(mine, { target: { value: [...mine.options].find((o) => /Scarano/.test(o.textContent ?? ''))!.value } });
     const boxes = within(panel()).getAllByRole('checkbox').filter((b) => b.closest('fieldset')?.querySelector('legend')?.textContent === 'Squadra avversaria');
     expect(boxes.length).toBeGreaterThanOrEqual(5);
     fireEvent.click(boxes[0]!); fireEvent.click(boxes[1]!);
-    next(); next(); add();
+    add();
     const made = await request();
     const together = Number(made.getAttribute('data-count'));
     const parts = [...made.querySelectorAll('[data-breakdown] li')].map((li) => Number(/(\d+) su 12/.exec(li.textContent ?? '')![1]));
@@ -171,7 +163,7 @@ describe('the tactics on the main page', () => {
     fireEvent.change(mine, { target: { value: 'role:middle1' } });
     fireEvent.click(within(panel()).getByRole('checkbox', { name: /^C1/ }));
     fireEvent.click(within(panel()).getByRole('checkbox', { name: /^C2/ }));
-    next(); next(); add();
+    add();
     const made = await request();
     expect(made.textContent).toContain('Favorisci: atleta C1 contro atleta C1 o C2');
     expect(made.querySelector('[data-unresolved]')).toBeNull();
@@ -216,7 +208,7 @@ describe('the tactics on the main page', () => {
     // the side was chosen with the kind: it is not asked again
     expect(within(panel()).queryByLabelText('Chi è in battuta')).toBeNull();
     fireEvent.change(within(panel()).getByLabelText('Chi batte'), { target: { value: 'role:setter' } });
-    next(); add();
+    add();
     const grid = await waitFor(() => { const g = panel().querySelector('.phase-grid'); if (!g) throw new Error('no grid'); return g as HTMLElement; });
     const cells = [...grid.querySelectorAll('[data-phase-cell]')];
     expect(cells).toHaveLength(6);

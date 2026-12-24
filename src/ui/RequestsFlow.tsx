@@ -25,7 +25,7 @@ interface Props {
 
 /**
  * The one way to write the requests, in the Tactics section and under the wheel: the list first, each request read on the start
- * of the wheel; "new request" asks the kind, then the form goes in steps (who, how many times, the details) with a way back;
+ * of the wheel; "new request" asks the kind, then one form holds it all (who, how many times, the details) with a way back;
  * "change" opens the same form filled with the request.
  */
 export function RequestsFlow({ intro, empty, onSelectPhase, selectedPhase, onFormChange }: Props) {

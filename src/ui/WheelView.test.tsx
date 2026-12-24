@@ -631,10 +631,8 @@ describe('tactics advisor, list of requests', () => {
     const mine = screen.getByLabelText('La mia struttura') as HTMLSelectElement;
     expect(mine.value).toBe('ATT3');
     fireEvent.change(mine, { target: { value: 'ATT2' } });
-    expect(screen.queryByRole('button', { name: 'Salva la richiesta' })).toBeNull();
-    fireEvent.click(document.querySelector('[data-block-next]')!);
-    expect(document.querySelector('[data-block-step]')!.textContent).toBe('Passo 2 di 2');
-    expect(screen.queryByLabelText('La mia struttura')).toBeNull();
+    // the whole request on one screen: the details are already there
+    expect((within(screen.getByRole('dialog')).getByLabelText('Priorità') as HTMLSelectElement).value).toBe('1');
     fireEvent.click(screen.getByRole('button', { name: 'Salva la richiesta' }));
     await waitFor(() => expect(document.querySelector('.advisor [data-intent-open="i1"]')?.textContent).toMatch(/ATT2/));
     expect(document.querySelectorAll('.advisor [data-intent-open]').length).toBe(1);
@@ -661,18 +659,15 @@ describe('tactics advisor', () => {
     fireEvent.click(await screen.findByRole('button', { name: /Scelta su caratteristiche di squadra/ }));
     const next = () => document.querySelector('[data-advisor-next-step]') as HTMLButtonElement;
     expect(document.querySelector('[data-advisor-step]')!.textContent).toBe('Passo 1 di 3');
-    fireEvent.click(next());
-    expect(document.querySelector('[data-advisor-opp-missing]')).toBeTruthy();
-    expect(document.querySelector('[data-advisor-step]')!.textContent).toBe('Passo 1 di 3');
+    // already filled with the start on the wheel (P1 against P1, our team serving), and said
+    expect(document.querySelector('[data-advisor-opp="1"]')!.getAttribute('aria-pressed')).toBe('true');
+    expect(document.querySelector('[data-advisor-opp-first="receive"]')!.getAttribute('aria-pressed')).toBe('true');
+    expect(document.querySelector('[data-advisor-opp-from-wheel]')).toBeTruthy();
     // the first step goes back to the first question
     expect(document.querySelector('[data-advisor-back]')).toBeTruthy();
-    expect(document.querySelector('[data-advisor-opp-first]')).toBeTruthy();
     fireEvent.click(await screen.findByRole('button', { name: 'P2' }));
-    fireEvent.click(next());
-    expect(document.querySelector('[data-advisor-opp-missing]')!.textContent).toContain('fase');
-    expect(document.querySelector('[data-advisor-opp-first="both"]')).toBeNull();
-    fireEvent.click(document.querySelector('[data-advisor-opp-first="serve"]')!);
-    expect(document.querySelector('[data-advisor-opp-missing]')).toBeNull();
+    expect(document.querySelector('[data-advisor-opp="2"]')!.getAttribute('aria-pressed')).toBe('true');
+    expect(document.querySelector('[data-advisor-opp="1"]')!.getAttribute('aria-pressed')).toBe('false');
     fireEvent.click(next());
     expect(document.querySelector('[data-advisor-opp]')).toBeNull();
     const kinds = [...document.querySelectorAll('[data-advisor-case-kind]')].map((b) => b.getAttribute('data-advisor-case-kind'));
@@ -684,27 +679,28 @@ describe('tactics advisor', () => {
     expect(document.querySelector('.advisor form')).toBeNull();
     fireEvent.click(document.querySelector('[data-advisor-case-kind="serveOpp"]')!);
     expect(document.querySelector('.advisor form')).toBeTruthy();
-    fireEvent.click(document.querySelector('[data-advisor-case-back]')!);
+    fireEvent.click(document.querySelector('[data-request-back]')!);
     fireEvent.click(document.querySelector('[data-advisor-case-kind="matchup"]')!);
-    expect(document.querySelector('[data-block-step]')!.textContent).toBe('Passo 1 di 3');
     expect(screen.queryByLabelText('Volte in ricezione (CP)')).toBeNull();
     // who comes first: without the two sides the form says so and does not ask how many times
-    fireEvent.click(document.querySelector('[data-block-next]')!);
+    expect(document.querySelector('[data-times]')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Aggiungi la richiesta' }));
     expect(document.querySelector('[data-intent-missing="matchup"]')).toBeTruthy();
-    expect(document.querySelector('[data-block-step]')!.textContent).toBe('Passo 1 di 3');
     const mine = screen.getByLabelText('Atleta mia squadra') as HTMLSelectElement;
     fireEvent.change(mine, { target: { value: mine.options[1]!.value } });
-    fireEvent.click(document.querySelector('.advisor form fieldset input[type="checkbox"]')!);
-    fireEvent.click(document.querySelector('[data-block-next]')!);
-    expect(document.querySelector('[data-block-step]')!.textContent).toBe('Passo 2 di 3');
-    expect(screen.queryByLabelText('Atleta mia squadra')).toBeNull();
-    fireEvent.click(document.querySelector('[data-block-back]')!);
-    fireEvent.click(document.querySelector('[data-advisor-case-back]')!);
+    // my P never meets their P at the net (5-1): marked, not forbidden
+    const theirs = [...document.querySelectorAll<HTMLInputElement>('.advisor form fieldset input[type="checkbox"]')];
+    expect(theirs[0]!.closest('label')!.textContent).toContain('mai a rete');
+    expect(theirs[0]!.disabled).toBe(false);
+    fireEvent.click(theirs.find((b) => !b.closest('[data-never-meets]'))!);
+    // the two sides named: how many times is asked on the same screen, with who still in sight
+    expect(document.querySelector('[data-times]')).toBeTruthy();
+    expect(screen.getByLabelText('Atleta mia squadra')).toBeTruthy();
+    fireEvent.click(document.querySelector('[data-request-back]')!);
     fireEvent.click(document.querySelector('[data-advisor-case-kind="serveOpp"]')!);
     expect(screen.queryByLabelText('Che cosa vuoi?')).toBeNull();
     expect(document.querySelector('[data-advisor-case-kind]')).toBeNull();
-    expect(document.querySelector('[data-block-step]')!.textContent).toBe('Passo 1 di 2');
-    fireEvent.click(document.querySelector('[data-advisor-case-back]')!);
+    fireEvent.click(document.querySelector('[data-request-back]')!);
     expect(document.querySelectorAll('[data-advisor-case-kind]').length).toBe(5);
     expect(document.querySelector('.advisor form')).toBeNull();
     expect(document.querySelector('[data-advisor-apply]')).toBeNull();

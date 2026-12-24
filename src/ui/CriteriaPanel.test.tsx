@@ -28,7 +28,6 @@ const addStructure = (extra?: () => void) => {
   fireEvent.click(document.querySelector('[data-request-kind="structure"]')!);
   fireEvent.change(screen.getByLabelText('La mia struttura'), { target: { value: 'ATT3' } });
   fireEvent.change(screen.getByLabelText('La loro struttura'), { target: { value: 'ATT2' } });
-  fireEvent.click(document.querySelector('[data-block-next]')!);
   fireEvent.change(screen.getByLabelText('Quando vale'), { target: { value: 'first' } });
   fireEvent.change(screen.getByLabelText('Quante fasi'), { target: { value: '1' } });
   extra?.();
@@ -140,7 +139,6 @@ describe('phase weighting by expected visits', () => {
     fireEvent.click(document.querySelector('[data-request-kind="structure"]')!);
     fireEvent.change(screen.getByLabelText('La mia struttura'), { target: { value: 'ATT3' } });
     fireEvent.change(screen.getByLabelText('La loro struttura'), { target: { value: 'ATT2' } });
-    fireEvent.click(document.querySelector('[data-block-next]')!);
     fireEvent.click(screen.getByRole('button', { name: 'Aggiungi la richiesta' }));
     tab('Partenze');
     const scores = () => [...document.querySelectorAll('table[data-table="starts"] tbody tr')].map((r) => r.querySelectorAll('td')[0]!.textContent);
