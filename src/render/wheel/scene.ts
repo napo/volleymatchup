@@ -37,8 +37,6 @@ export interface HexagonOptions {
   system?: AttackSystem;
   /** Replaces the structure text under the code with a text of the slice (for example its front-row roles). */
   lineLabel?: (slice: SliceSpec, team: 'A' | 'B') => string;
-  /** Room for that text, in scene units: a longer text is drawn smaller. */
-  lineWidth?: number;
   /**
    * Scene units the labels of the four slices on the two lower slanted edges (middle at 105, 135, 225 and 255 degrees) are moved
    * towards the centre. The block of labels is widest at its bottom line, and there the edge of the hexagon closes in: centred
@@ -62,6 +60,38 @@ export interface HexagonOptions {
   edge?: number;
   /** Slices without the colour of their kind (the data estimate is drawn over them). */
   plain?: boolean;
+  /** Tint of the data estimate on a slot, painted under the labels. */
+  tintAt?: (slot: number) => Tint | undefined;
+  /** Circumradius of the other hexagon drawn over this one: a long line of text stays clear of it. */
+  coveredBy?: number;
+}
+
+interface Tint { fill: string; fillOpacity: number }
+
+/** Width of a text in bold Arial or Helvetica, as a multiple of its size. */
+export function boldWidth(text: string): number {
+  return [...text].reduce((sum, char) => sum + (char === ' ' ? 0.28 : /\d/.test(char) ? 0.56 : char === 'M' ? 0.84 : char === 'O' ? 0.78 : 0.72), 0);
+}
+
+/**
+ * Place and size of a line of text inside a slice: as it is when it fits, otherwise moved to the middle of the room there is at that
+ * height and, only if that is not enough, made smaller. `y` is the middle of the text.
+ */
+function fitLine(text: string, size: number, x: number, y: number, inside: (x: number, y: number) => boolean): { x: number; size: number } {
+  const em = boldWidth(text);
+  const STEP = 0.2;
+  for (let s = size; s > 1; s -= 0.1) {
+    const free = (at: number): boolean => inside(at, y - s * 0.36) && inside(at, y + s * 0.36);
+    if (!free(x)) continue;
+    let left = x;
+    let right = x;
+    while (free(left - STEP)) left -= STEP;
+    while (free(right + STEP)) right += STEP;
+    const half = (em * s) / 2 + 0.8;
+    if (right - left < half * 2) continue;
+    return { x: Math.min(Math.max(x, left + half), right - half), size: s };
+  }
+  return { x, size: 1 };
 }
 
 const sliceCorner = (angle: number, radius: number, cx: number, cy: number, turn: number): [number, number] =>
@@ -97,24 +127,40 @@ export function hexagonNode(options: HexagonOptions): Node {
     const slot = mod12(slice.slice + (options.offset ?? 0));
     const attrs = { 'data-team': options.team, 'data-slot': slot, 'data-slice': slice.code, 'data-rotation': slice.setterPosition, 'data-structure': slice.structure };
     const parts: Node[] = [{ kind: 'poly', points, fill, stroke: palette.line, strokeWidth: edge }];
+    // Every tint goes under the labels, never over them: the phase in evidence is the one that must be read best.
+    const estimate = options.tintAt?.(slot);
+    const tints: Tint[] = [
+      ...(options.startSlice === slice.slice ? [{ fill: palette.start, fillOpacity: palette.markAlpha.start }] : []),
+      ...(options.selectedSlice === slice.slice ? [{ fill: palette.selected, fillOpacity: palette.markAlpha.selected }] : []),
+      ...(estimate ? [estimate] : []),
+    ];
+    for (const tint of tints) parts.push({ kind: 'poly', points, ...tint });
+    const lineInk = tints.length > 0 ? palette.ink : palette.muted;
     // A drawing too small to be read (the mini wheel of the instructions) has no labels.
     if (options.codeSize > 0) {
-      // A long text is made smaller so it stays inside the slice (and off the other hexagon): about 0.6 of its size per character.
       const lineText = options.lineLabel ? options.lineLabel(slice, options.team) : options.structureLabel(slice.structure);
-      const lineSize = options.lineLabel ? Math.min(options.structureSize, (options.lineWidth ?? Infinity) / (lineText.length * 0.6)) : options.structureSize;
+      // A long text (the roles in English) stays inside its slice and off the other hexagon.
+      const covered = options.coveredBy ?? 0;
+      const inside = (x: number, y: number): boolean => {
+        const angle = (Math.atan2(x - cx, cy - y) * 180) / Math.PI;
+        const from = (((angle - a0 - turn) % 360) + 360) % 360;
+        const distance = Math.hypot(x - cx, y - cy);
+        return from <= 30 && distance <= hexRadiusAt(angle - turn, radius) && (covered === 0 || distance >= hexRadiusAt(angle - turn - 30, covered));
+      };
+      const line = options.lineLabel ? fitLine(lineText, options.structureSize, sx, sy, inside) : { x: sx, size: options.structureSize };
       parts.push(
         { kind: 'text', x: round(tx), y: round(ty + options.codeSize * 0.35), text: `${(options.kindLabel ?? ((k: SliceKind) => k))(slice.kind)}${slice.setterPosition}`, size: options.codeSize, anchor: 'middle', bold: true, fill: palette.ink },
       );
-      if (options.structureSize > 0) parts.push({ kind: 'text', x: round(sx), y: round(sy + lineSize * 0.35), text: lineText, size: lineSize, anchor: 'middle', bold: true, fill: palette.muted });
+      if (options.structureSize > 0) parts.push({ kind: 'text', x: round(line.x), y: round(sy + line.size * 0.35), text: lineText, size: round(line.size), anchor: 'middle', bold: true, fill: lineInk });
       if (withRoles) {
-        parts.push({ kind: 'text', x: round(rx), y: round(ry), text: options.rolesLabel!(slice.setterPosition, options.team), size: rolesSize, anchor: 'middle', fill: palette.muted, attrs: { 'data-front-roles': slice.setterPosition } });
+        parts.push({ kind: 'text', x: round(rx), y: round(ry), text: options.rolesLabel!(slice.setterPosition, options.team), size: rolesSize, anchor: 'middle', fill: lineInk, attrs: { 'data-front-roles': slice.setterPosition } });
       }
     }
     slices.push(group(`${options.name} ${slice.code}`, parts, attrs));
     // The starting phase is a green tint with a dashed outline, under the chosen phase (a heavy solid outline with a tint in another
-    // colour): when they are the same slice both stay visible (colour, weight and pattern differ).
-    if (options.selectedSlice === slice.slice) selectedMarks.push({ kind: 'poly', points, fill: palette.selected, fillOpacity: 0.2, stroke: palette.selected, strokeWidth: 1.7, attrs: { 'data-mark': 'selected', 'data-slice': slice.code, 'data-team': options.team } });
-    if (options.startSlice === slice.slice) startMarks.push({ kind: 'poly', points, fill: palette.start, fillOpacity: 0.28, stroke: palette.start, strokeWidth: 1.4, dash: [3, 1.2], attrs: { 'data-mark': 'start', 'data-slice': slice.code, 'data-team': options.team } });
+    // colour; the outlines are drawn here, over the slices): when they are the same slice both stay visible (colour, weight and pattern differ).
+    if (options.selectedSlice === slice.slice) selectedMarks.push({ kind: 'poly', points, stroke: palette.selected, strokeWidth: 1.7, attrs: { 'data-mark': 'selected', 'data-slice': slice.code, 'data-team': options.team } });
+    if (options.startSlice === slice.slice) startMarks.push({ kind: 'poly', points, stroke: palette.start, strokeWidth: 1.4, dash: [3, 1.2], attrs: { 'data-mark': 'start', 'data-slice': slice.code, 'data-team': options.team } });
   }
   const hexagon: Array<[number, number]> = Array.from({ length: 6 }, (_, k) => sliceCorner(30 + 60 * k, radius, cx, cy, turn));
   const outline: Node = { kind: 'poly', points: hexagon, stroke: palette.line, strokeWidth: options.cut ? 0.6 : 0.5 };
@@ -174,20 +220,24 @@ export function buildWheelScene(options: WheelSceneOptions): Scene {
   const cy = WHEEL_SCENE_SIZE.height / 2;
   const selected = options.selectedPhase !== undefined && options.selectedPhase !== null ? alignment.phaseSlots[options.selectedPhase] ?? null : null;
   const plain = Boolean(options.edges);
-  const common = { palette, plain, structureLabel: options.structureLabel, ...(options.lineLabel ? { lineLabel: options.lineLabel } : {}), ...(options.kindLabel ? { kindLabel: options.kindLabel } : {}), ...(options.rolesLabel ? { rolesLabel: options.rolesLabel } : {}), cx, cy };
+  const tintAt = options.edges && ((slot: number): Tint => {
+    const tone = options.edges![alignment.phaseSlots.indexOf(slot)]?.tone ?? 'even';
+    return { fill: palette.edge[tone], fillOpacity: tone === 'even' ? 0.35 : 0.45 };
+  });
+  const common = { palette, plain, ...(tintAt ? { tintAt } : {}), structureLabel: options.structureLabel, ...(options.lineLabel ? { lineLabel: options.lineLabel } : {}), ...(options.kindLabel ? { kindLabel: options.kindLabel } : {}), ...(options.rolesLabel ? { rolesLabel: options.rolesLabel } : {}), cx, cy };
   const outer = hexagonNode({
-    ...common, ...(options.systemB ? { system: options.systemB } : {}), name: 'Outer', team: 'B', lineWidth: 25, lowerPull: codeOnly ? 0 : compact ? 4 : 2, radius: OUTER_RADIUS, codeSize: codeOnly ? (compact ? 11 : 9) : compact ? 8 : 7, structureSize: codeOnly ? 0 : options.lineLabel ? (compact ? 4.6 : 3.8) : compact ? 4.2 : 3.4, rolesSize: compact ? 0 : 2.8, codeAt: codeOnly ? 0.78 : 0.86, structureAt: codeOnly ? 0.78 : 0.74,
+    ...common, ...(options.systemB ? { system: options.systemB } : {}), name: 'Outer', team: 'B', coveredBy: INNER_RADIUS, lowerPull: codeOnly ? 0 : compact ? 4 : 2, radius: OUTER_RADIUS, codeSize: codeOnly ? (compact ? 11 : 9) : compact ? 8 : 7, structureSize: codeOnly ? 0 : options.lineLabel ? (compact ? 4.6 : 3.8) : compact ? 4.2 : 3.4, rolesSize: compact ? 0 : 2.8, codeAt: codeOnly ? 0.78 : 0.86, structureAt: codeOnly ? 0.78 : 0.74,
     selectedSlice: selected, startSlice: alignment.startSlot,
   });
   const innerSlice = (slot: number | null): number | null => (slot === null ? null : mod12(slot - alignment.offset));
   const inner = hexagonNode({
-    ...common, ...(options.systemA ? { system: options.systemA } : {}), name: 'Inner', team: 'A', lineWidth: 17, radius: INNER_RADIUS, offset: alignment.offset, codeSize: codeOnly ? (compact ? 11 : 8) : compact ? 8.5 : 6, structureSize: codeOnly ? 0 : options.lineLabel ? (compact ? 4.6 : 3.6) : compact ? 5 : 3, rolesSize: compact ? 0 : 2.6,
+    ...common, ...(options.systemA ? { system: options.systemA } : {}), name: 'Inner', team: 'A', radius: INNER_RADIUS, offset: alignment.offset, codeSize: codeOnly ? (compact ? 11 : 8) : compact ? 8.5 : 6, structureSize: codeOnly ? 0 : options.lineLabel ? (compact ? 4.6 : 3.6) : compact ? 5 : 3, rolesSize: compact ? 0 : 2.6,
     codeAt: codeOnly ? 0.62 : compact ? 0.82 : 0.8, structureAt: codeOnly ? 0.62 : compact ? 0.58 : 0.6, selectedSlice: innerSlice(selected), startSlice: innerSlice(alignment.startSlot), edge: 0.4,
   });
   const children: Node[] = [{ kind: 'rect', x: 0, y: 0, width: WHEEL_SCENE_SIZE.width, height: WHEEL_SCENE_SIZE.height, fill: palette.paper }, outer];
   children.push(inner);
-  // Over both hexagons: the whole phase (the opponent's slice and mine) has the colour of the estimate.
-  if (options.edges) children.push(edgeTints(alignment, cx, cy, palette, options.edges));
+  // Over both hexagons: the outline of the whole phase (the opponent's slice and mine); its colour is in the slices, under the labels.
+  if (options.edges) children.push(edgeOutlines(alignment, cx, cy, palette, options.edges));
   // Phase 1, where the set starts, stays in view over the colours of the estimate: the same green dashed mark as the wheel without
   // data, with a thicker outline, over both hexagons.
   if (options.edges) children.push(startOutline(alignment, cx, cy));
@@ -201,14 +251,13 @@ export function buildWheelScene(options: WheelSceneOptions): Scene {
   };
 }
 
-/** The tint of each phase read from the data, on the slot of the outer hexagon (the inner one is drawn over its centre). */
-function edgeTints(alignment: Alignment, cx: number, cy: number, palette: WheelPalette, edges: NonNullable<WheelSceneOptions['edges']>): Node {
+/** The outline of each phase read from the data, over both hexagons: no fill, so a tap reaches the slice below. */
+function edgeOutlines(alignment: Alignment, cx: number, cy: number, palette: WheelPalette, edges: NonNullable<WheelSceneOptions['edges']>): Node {
   const nodes: Node[] = alignment.phaseSlots.map((slot, index): Node => {
     const e = edges[index] ?? { tone: 'even' as const, lowData: true };
     const a0 = slot * 30;
     const points: [number, number][] = [[cx, cy], polar(cx, cy, hexRadiusAt(a0, OUTER_RADIUS), a0), polar(cx, cy, hexRadiusAt(a0 + 30, OUTER_RADIUS), a0 + 30)];
-    const colour = palette.edge[e.tone];
-    return { kind: 'poly', points, fill: colour, fillOpacity: e.tone === 'even' ? 0.35 : 0.45, stroke: palette.edgeInk[e.tone], strokeWidth: 0.6, ...(e.lowData ? { dash: [2, 1.2] } : {}), attrs: { 'data-edge': e.tone, 'data-phase': index + 1, 'data-low-data': e.lowData ? 'true' : 'false' } };
+    return { kind: 'poly', points, stroke: palette.edgeInk[e.tone], strokeWidth: 0.6, ...(e.lowData ? { dash: [2, 1.2] } : {}), attrs: { 'data-edge': e.tone, 'data-phase': index + 1, 'data-low-data': e.lowData ? 'true' : 'false' } };
   });
   return group('Data estimate', nodes);
 }

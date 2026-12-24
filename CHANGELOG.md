@@ -5,6 +5,19 @@ SPDX-License-Identifier: CC-BY-4.0
 
 # Changelog
 
+## Unreleased
+
+### Changed
+
+- Wheel on the phone: only the codes in the slices, larger; the front-row roles of the chosen phase are written under the wheel.
+- Phone, first use: a short sentence says where to begin, with "Go to Teams" in evidence.
+
+### Fixed
+
+- Wheel: the tints of the chosen phase, of the start and of the data are under the labels and no longer fade them.
+- English: the front-row roles stay inside their slice; Tactics names the roles as the wheel does.
+- Phone: a finger on the outer hexagon scrolls the page; the inner one still turns.
+
 ## 0.7.3 - 2026-12-23
 
 ### Changed

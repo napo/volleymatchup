@@ -102,7 +102,8 @@ export function WheelView() {
   // The reasons of the phase (observed data of the two rotations), shown whenever both teams have data, also with the natural colours.
   const reasonEdge = useMemo(() => (data.ready ? data.edgesOf(start)?.[selectedPhase] ?? null : null), [data, start, selectedPhase]);
 
-  // True on a phone-sized screen: the wheel is then drawn with larger labels.
+  // True on a phone-sized screen: the wheel then has only the codes, larger; the roles would be too small to read there, so the ones of
+  // the chosen phase are written under it.
   const compact = useMedia('(max-width: 600px)');
   // Wide and high enough: the page takes the window exactly, the hexagon takes the height left and the side panel scrolls inside itself.
   const scale = TEXT_SCALE[settings.textSize] ?? 1;
@@ -114,7 +115,7 @@ export function WheelView() {
   }, [fit]);
   const today = useTodayMatch();
   const svg = useMemo(() => sceneToSvg(buildWheelScene({
-    start, compact,
+    start, compact, codeOnly: compact,
     selectedPhase,
     palette: settings.palette,
     structureLabel: (structure) => t(structure === 'ATT2' ? 'att2' : 'att3'),
@@ -182,8 +183,8 @@ export function WheelView() {
   );
   const firstEl = !names.ownPicked && !names.oppPicked && (
     <p className="first-steps" role="note" data-first-steps="true">
-      <span>{t('wheelFirstHint')}</span>
-      <button type="button" onClick={() => goTo('teams')} data-first-steps-teams="true">{t('goTeams')}</button>
+      <span>{t(compact ? 'wheelFirstHintShort' : 'wheelFirstHint')}</span>
+      <button type="button" className="primary" onClick={() => goTo('teams')} data-first-steps-teams="true">{t('goTeams')}</button>
       <button type="button" onClick={() => setTutorialOpen(true)} data-open-tutorial="true">{t('tut.open')}</button>
     </p>
   );
@@ -285,6 +286,7 @@ export function WheelView() {
               ) : (
                 <>
                   <p><PhaseSentence ownServes={phase.aServes} ownSetter={phase.A.setterPosition} oppSetter={phase.B.setterPosition} /></p>
+                  {compact && <p data-front-row="true">{t('phaseFrontRow', { own: frontRowLabel(t, env.ctx.ownSequence)(phase.A.setterPosition), opp: frontRowLabel(t, env.ctx.oppSequence)(phase.B.setterPosition) })}</p>}
                   <p data-structures={`${phase.A.structure}-${phase.B.structure}`}>{t('clashPlain', { a: phase.A.structure === 'ATT3' ? 3 : 2, b: phase.B.structure === 'ATT3' ? 3 : 2 })}</p>
                   <SystemNote />
                   {reasonEdge && <p className="phase-switch"><button type="button" className="link" onClick={() => setPhaseView('data')} data-phase-view="data">{t('phaseShowData')}</button></p>}

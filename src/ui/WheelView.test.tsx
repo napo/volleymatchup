@@ -772,3 +772,15 @@ describe('tactics advisor', () => {
     expect((document.querySelector('[data-start-select="B"]') as HTMLSelectElement).value).toBe(String(rotationIndexFromSetterPosition(3)));
   });
 });
+
+describe('the wheel on a phone', () => {
+  it('draws only the codes, writes the front-row roles of the chosen phase under the wheel and says in short where to begin', async () => {
+    const restore = fakeWindow(375, 812);
+    try {
+      await open();
+      expect(document.querySelector('.wheel-stage')!.textContent).not.toMatch(/P C1 S2|O C2 S1/);
+      expect(document.querySelector('[data-front-row]')!.textContent).toBe('Prima linea: O C2 S1 contro O C2 S1');
+      expect(document.querySelector('[data-first-steps]')!.textContent).toMatch(/Scegli le squadre/);
+    } finally { restore(); }
+  });
+});

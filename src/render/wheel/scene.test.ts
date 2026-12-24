@@ -2,8 +2,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { describe, expect, it } from 'vitest';
 import { sceneToSvg } from '../svg';
+import { contrast, over } from './color-check';
 import { hexRadiusAt } from './geometry';
-import { OUTER_RADIUS, WHEEL_SCENE_SIZE, buildWheelScene } from './scene';
+import { PALETTES } from './palette';
+import { INNER_RADIUS, OUTER_RADIUS, WHEEL_SCENE_SIZE, boldWidth, buildWheelScene } from './scene';
 
 const base = { start: { ra0: 1, rb0: 1, aServesFirst: true } as never, structureLabel: () => 'ATT2', rolesLabel: () => 'x y' };
 const sizes = (svg: string): number[] => [...svg.matchAll(/font-size="([\d.]+)"/g)].map((m) => Number(m[1]));
@@ -99,6 +101,62 @@ describe('labels of the outer hexagon', () => {
           for (const [x, y] of [[node.x - half, node.y], [node.x + half, node.y], [node.x - half, node.y - node.size * 0.72], [node.x + half, node.y - node.size * 0.72]] as const) {
             const angle = (Math.atan2(x - cx, cy - y) * 180) / Math.PI;
             expect(Math.hypot(x - cx, y - cy)).toBeLessThan(hexRadiusAt(angle, OUTER_RADIUS) - 0.5);
+          }
+        }
+      }
+      expect(lines).toBe(12);
+    }
+  });
+});
+
+describe('the phase in evidence', () => {
+  const edges = Array.from({ length: 12 }, () => ({ tone: 'strongDisadvantage' as const, lowData: false }));
+  it('has its tints under the labels, never over them, with and without the data', () => {
+    for (const data of [{}, { edges }]) {
+      const scene = buildWheelScene({ start: { ra0: 0, rb0: 0, aServesFirst: true } as never, selectedPhase: 0, structureLabel: () => 'ATT2', ...data });
+      const flat = JSON.stringify(scene);
+      expect(flat.lastIndexOf('"fillOpacity":0.')).toBeGreaterThan(0);
+      for (const hexagon of scene.children) {
+        if (hexagon.kind !== 'group' || !hexagon.attrs?.['data-wheel-part']) continue;
+        for (const slice of hexagon.children) {
+          if (slice.kind !== 'group') { expect(slice.kind === 'poly' && slice.fill).toBeFalsy(); continue; }
+          const kinds = slice.children.map((n) => n.kind);
+          expect(kinds.lastIndexOf('poly')).toBeLessThan(kinds.indexOf('text'));
+        }
+      }
+    }
+  });
+
+  it('keeps its text readable (4.5) on every rotation colour of every palette', () => {
+    for (const p of Object.values(PALETTES)) for (const under of [p.receive, ...p.rotation]) {
+      const start = over(p.start, under, p.markAlpha.start);
+      for (const fill of [start, over(p.selected, under, p.markAlpha.selected), over(p.selected, start, p.markAlpha.selected)]) expect(contrast(p.ink, fill)).toBeGreaterThanOrEqual(4.5);
+    }
+  });
+});
+
+describe('long front-row roles (English)', () => {
+  it('stay inside their slice and off the inner hexagon', () => {
+    const [cx, cy] = [WHEEL_SCENE_SIZE.width / 2, WHEEL_SCENE_SIZE.height / 2];
+    const scene = buildWheelScene({ start: { ra0: 0, rb0: 0, aServesFirst: true } as never, structureLabel: () => '', lineLabel: () => 'OPP MB2 OH1' });
+    for (const part of ['outer', 'inner']) {
+      const hexagon = scene.children.find((n) => n.kind === 'group' && n.attrs?.['data-wheel-part'] === part);
+      if (hexagon?.kind !== 'group') throw new Error(part);
+      let lines = 0;
+      for (const slice of hexagon.children) {
+        if (slice.kind !== 'group') continue;
+        const slot = Number(slice.attrs!['data-slot']);
+        for (const node of slice.children) {
+          if (node.kind !== 'text' || node.text !== 'OPP MB2 OH1') continue;
+          lines += 1;
+          const half = (node.size * boldWidth(node.text)) / 2;
+          for (const x of [node.x - half, node.x + half]) for (const y of [node.y, node.y - node.size * 0.7]) {
+            const angle = (((Math.atan2(x - cx, cy - y) * 180) / Math.PI) + 360) % 360;
+            expect(angle).toBeGreaterThan(slot * 30);
+            expect(angle).toBeLessThan((slot + 1) * 30);
+            const distance = Math.hypot(x - cx, y - cy);
+            if (part === 'outer') { expect(distance).toBeLessThan(hexRadiusAt(angle, OUTER_RADIUS)); expect(distance).toBeGreaterThan(hexRadiusAt(angle - 30, INNER_RADIUS)); }
+            else expect(distance).toBeLessThan(hexRadiusAt(angle - 30, INNER_RADIUS));
           }
         }
       }
