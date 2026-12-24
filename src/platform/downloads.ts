@@ -53,3 +53,18 @@ export async function fetchLatestDownloads(fetchImpl: typeof fetch = globalThis.
   if (!release) return null;
   return { version: release.tag_name.replace(/^v/i, ''), date: release.published_at ?? null, groups: groupDownloads(release) };
 }
+
+/** The platform of this device, when it can be told from the user agent; null when unknown (the order then stays as listed). */
+export function currentPlatform(userAgent = globalThis.navigator?.userAgent ?? ''): string | null {
+  if (/Android/i.test(userAgent)) return 'Android';
+  if (/Windows/i.test(userAgent)) return 'Windows';
+  if (/Macintosh|Mac OS X/i.test(userAgent)) return 'macOS';
+  if (/Linux|X11/i.test(userAgent)) return 'Linux';
+  return null;
+}
+
+/** The group of this device first, the others in their usual order: the right file is the first button. */
+export function orderDownloads(groups: readonly DownloadGroup[], platform: string | null): DownloadGroup[] {
+  if (!platform) return [...groups];
+  return [...groups.filter((g) => g.platform === platform), ...groups.filter((g) => g.platform !== platform)];
+}

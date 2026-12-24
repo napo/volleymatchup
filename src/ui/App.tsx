@@ -3,8 +3,9 @@
 import { Suspense, lazy, useCallback, useEffect, useState } from 'react';
 import { APP_VERSION } from '../config';
 import { applyUpdate, registerWorker } from '../platform/pwa';
-import { checkForUpdate, justUpdated, openExternal, releasePageOf, swapLastVersion, updateChecksEnabled } from '../platform/updates';
+import { checkForUpdate, justUpdated, openExternal, releasePageOf, swapLastVersion, updateChecksEnabled, type UpdateInfo } from '../platform/updates';
 import { DonateButton } from './DonateButton';
+import { UpdateNotice } from './UpdateNotice';
 import { AppStateProvider, useApp } from './app-state';
 import { LineupsView } from './LineupsView';
 import { NavContext, hashForSection, sectionFromHash } from './nav';
@@ -36,7 +37,7 @@ function Shell() {
   // The section lives in the hash (#/stats): deep links and the back button work,
   // and a reload reopens where the coach was.
   const [section, setSection] = useState<Section>(() => sectionFromHash(window.location.hash) ?? 'wheel');
-  const [newVersion, setNewVersion] = useState<string | null>(null);
+  const [newVersion, setNewVersion] = useState<UpdateInfo | null>(null);
   const [waitingWorker, setWaitingWorker] = useState<ServiceWorker | null>(null);
   const [storageError, setStorageError] = useState(false);
   const [remoteChange, setRemoteChange] = useState(false);
@@ -73,7 +74,7 @@ function Shell() {
   useEffect(() => {
     if (!updateChecksEnabled()) return;
     let cancelled = false;
-    void checkForUpdate(APP_VERSION).then((u) => { if (!cancelled && u) setNewVersion(u.version); }).catch(() => undefined);
+    void checkForUpdate(APP_VERSION).then((u) => { if (!cancelled && u) setNewVersion(u); }).catch(() => undefined);
     return () => { cancelled = true; };
   }, []);
   return (
@@ -82,12 +83,7 @@ function Shell() {
       {/* rosters and automatic lineups in step with the imported files, read again at each section */}
       <AutoRosters key={section} />
       {newVersion && (
-        <div className="update-notice" role="status" data-update-notice="true">
-          <span>{t('upd.notice', { v: newVersion })}</span>
-          <button type="button" onClick={() => { go('info'); setNewVersion(null); }}>{t('upd.details')}</button>
-          <DonateButton />
-          <button type="button" onClick={() => setNewVersion(null)}>{t('upd.later')}</button>
-        </div>
+        <UpdateNotice info={newVersion} onDetails={() => { requestInfoTab('download'); go('info'); setNewVersion(null); }} onLater={() => setNewVersion(null)} />
       )}
       {updatedTo && (
         <div className="update-notice" role="status" data-updated-notice={updatedTo}>

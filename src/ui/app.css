@@ -241,6 +241,11 @@ button.danger { border-color: var(--danger); color: var(--danger); font-weight: 
 .download-grid { list-style: none; padding: 0; margin: .5rem 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(9.5rem, 1fr)); gap: .5rem; }
 .download { display: grid; gap: .3rem; padding: .6rem .8rem; border: 1px solid var(--line); border-left: 4px solid var(--accent); border-radius: .5rem; }
 .download .chips { display: flex; flex-wrap: wrap; gap: .4rem; }
+.download-current { border: 2px solid var(--accent); }
+.download-badge { margin-left: .5rem; padding: .1rem .5rem; border: 1px solid var(--accent); border-radius: 999px; font-size: .8rem; font-weight: 700; }
+.download-buttons { display: flex; flex-wrap: wrap; gap: .5rem; }
+.download-button { display: inline-flex; align-items: center; justify-content: center; min-height: 52px; padding: .6rem 1.1rem; border: 1px solid var(--accent); border-radius: .5rem; background: var(--accent); color: var(--accent-ink); text-decoration: none; font: inherit; font-weight: 700; }
+.update-notice .update-action { min-height: 52px; padding: .6rem 1.2rem; font-weight: 700; }
 
 .import-card { border: 2px solid var(--accent); }
 

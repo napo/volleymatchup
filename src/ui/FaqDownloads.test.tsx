@@ -36,6 +36,7 @@ describe('downloads of the latest release', () => {
   });
 
   it('shows them in the FAQ only once the question is opened, and falls back to the releases page when they cannot be read', async () => {
+    Object.defineProperty(navigator, 'userAgent', { value: 'Mozilla/5.0 (Windows NT 10.0)', configurable: true });
     const fetchMock = vi.fn(async () => ({ ok: true, json: async () => release }));
     vi.stubGlobal('fetch', fetchMock);
     render(<App />);
@@ -47,8 +48,24 @@ describe('downloads of the latest release', () => {
     await waitFor(() => expect(item.querySelector('[data-platform="Android"]')).toBeTruthy());
     expect(fetchMock).toHaveBeenCalledTimes(1);
     expect([...item.querySelectorAll('[data-platform]')].map((e) => e.getAttribute('data-platform'))).toEqual(['Windows', 'macOS', 'Linux', 'Android']);
+    const apk = item.querySelector('[data-platform="Android"] a.download-button') as HTMLAnchorElement;
+    expect(apk.textContent).toContain('Android');
+    expect(apk.href).toBe('https://example.test/MatchUp_0.1.1_android-universal.apk');
     expect((item.querySelector('a[title="MatchUp_0.1.1_universal.dmg"]') as HTMLAnchorElement).href).toBe('https://example.test/MatchUp_0.1.1_universal.dmg');
     expect(item.textContent).toContain('Ultima versione: 0.1.1');
+  });
+
+  it('puts the platform of this device first, marked in words, in Information > Download', async () => {
+    Object.defineProperty(navigator, 'userAgent', { value: 'Mozilla/5.0 (Linux; Android 15)', configurable: true });
+    vi.stubGlobal('fetch', vi.fn(async () => ({ ok: true, json: async () => release })));
+    render(<App />);
+    await openSection('Informazioni');
+    fireEvent.click(await screen.findByRole('tab', { name: 'Scarica' }));
+    await waitFor(() => expect(document.querySelector('[data-platform="Android"]')).toBeTruthy());
+    expect([...document.querySelectorAll('[data-platform]')].map((e) => e.getAttribute('data-platform'))).toEqual(['Android', 'Windows', 'macOS', 'Linux']);
+    const current = document.querySelector('[data-current-platform="true"]') as HTMLElement;
+    expect(current.getAttribute('data-platform')).toBe('Android');
+    expect(current.textContent).toContain('Il tuo sistema');
   });
 
   it('says that the list cannot be read when offline, and still links the releases page', async () => {
