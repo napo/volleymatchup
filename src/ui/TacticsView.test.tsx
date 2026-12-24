@@ -85,7 +85,7 @@ describe('tactics section', () => {
     tab('Richieste');
     fireEvent.click(q('[data-new-request]'));
     // step 0: the five kinds, with the same names as the window of the wheel
-    expect([...document.querySelectorAll('[data-request-kind]')].map((e) => e.textContent)).toEqual(['Atleta contro atleta', 'Atleta in battuta su rotazione avversaria', 'Rotazione di ricezione su battuta atleta avversario', 'La struttura ATT2 / ATT3', 'La partenza']);
+    expect([...document.querySelectorAll('[data-request-kind]')].map((e) => e.textContent)).toEqual(['Atleta contro atleta', 'Atleta in battuta su rotazione avversaria', 'Rotazione di ricezione su battuta atleta avv.', 'La struttura ATT2 / ATT3', 'La partenza']);
     expect(q('form')).toBeNull();
     fireEvent.click(q('[data-request-kind="structure"]'));
     // what and details together; nothing chosen: it says what is missing and adds nothing

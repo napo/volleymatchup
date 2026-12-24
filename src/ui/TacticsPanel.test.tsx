@@ -57,7 +57,7 @@ describe('the tactics on the main page', () => {
     expect(screen.queryByLabelText('Che cosa vuoi?')).toBeNull();
     fireEvent.click(within(panel()).getByRole('button', { name: 'Nuova richiesta' }));
     expect(screen.queryByRole('dialog')).toBeNull();
-    expect([...panel().querySelectorAll('[data-request-kind]')].map((e) => e.textContent)).toEqual(['Atleta contro atleta', 'Atleta in battuta su rotazione avversaria', 'Rotazione di ricezione su battuta atleta avversario', 'La struttura ATT2 / ATT3', 'La partenza']);
+    expect([...panel().querySelectorAll('[data-request-kind]')].map((e) => e.textContent)).toEqual(['Atleta contro atleta', 'Atleta in battuta su rotazione avversaria', 'Rotazione di ricezione su battuta atleta avv.', 'La struttura ATT2 / ATT3', 'La partenza']);
     expect(panel().querySelector('form')).toBeNull();
     fireEvent.click(q('[data-request-kind="structure"]'));
     expect(within(panel()).getByRole('button', { name: 'Evita' })).toBeTruthy();
