@@ -19,7 +19,6 @@ import { useTactics, useTacticsEnv } from './tactics-state';
 import { useStatsWeighting } from './use-stats-weighting';
 
 const POSITIONS: readonly CourtPos[] = [1, 2, 3, 4, 5, 6];
-const NEXT_SHOWN = 3;
 type Opp = CourtPos | 'unknown';
 /** The phase the opponent starts in: serving or receiving. */
 type OppFirst = 'serve' | 'receive';
@@ -76,25 +75,36 @@ export function TacticsAdvisor({ onApply, onClose }: Props) {
     onClose();
   };
 
-  const card = (c: Candidate | null, heading: string) => {
-    if (!c || !advice) return null;
+  /** One start in the list: the whole line is the button that chooses it, and the reasons open right under it. */
+  const row = (c: Candidate) => {
+    if (!advice?.best) return null;
     const isChosen = chosen !== null && keyOf(c) === keyOf(chosen);
+    const isTop = c.allowed === advice.best.allowed && c.score === advice.best.score && c.worst === advice.best.worst;
+    const e = explainCandidate(c, advice.ranking, state.intents);
+    const gap = Math.round(((advice.best.score ?? 0) - (c.score ?? 0)) * 10) / 10;
     return (
-      <div key={keyOf(c)} className={`advisor-card${isChosen ? ' is-chosen' : ''}`} data-advisor-case={c.aServesFirst ? 'serve' : 'receive'} data-advisor-start={keyOf(c)}>
-        <h4>{heading}{advice.best && c.allowed === advice.best.allowed && c.score === advice.best.score && c.worst === advice.best.worst ? <span className="tag">{t('advisorBestTag')}</span> : null}</h4>
-        <p><strong>{vs(c)}</strong></p>
-        <p className="muted">{t('advisorIndex', { n: c.score ?? 0 })}{c.allowed ? '' : ` - ${t('advisorMustFail')}`}</p>
-        <button type="button" aria-pressed={isChosen} onClick={() => setPicked(keyOf(c))}>{isChosen ? t('advisorChosen') : t('advisorChoose')}</button>
-      </div>
+      <li key={keyOf(c)} className={isChosen ? 'is-chosen' : undefined} data-advisor-start={keyOf(c)} data-advisor-top={isTop ? 'true' : undefined}>
+        <button type="button" className="start-row" aria-pressed={isChosen} onClick={() => setPicked(keyOf(c))}>
+          <strong className="start-pos">{t('rotation', { n: setterPositionOfRotation(c.ra0) })}</strong>
+          <span className="start-facts">
+            <span>{t('advisorMet', { met: e.met.length, total: state.intents.length - e.unresolved.length })}</span>
+            {isTop ? <span className="tag">{t('advisorBestTag')}</span> : gap > 0 && <small>{t('advisorGap', { gap })}</small>}
+            {isChosen && <span className="tag is-picked">{t('advisorChosen')}</span>}
+            {!c.allowed && <small>{t('advisorMustFail')}</small>}
+          </span>
+          <span className="start-index"><span>{t('advisorIndex', { n: c.score ?? 0 })}</span><span className="start-bar" aria-hidden="true"><span style={{ width: `${c.score ?? 0}%` }} /></span></span>
+        </button>
+        {isChosen && explanation && (
+          <div className="start-why" data-advisor-why="true">
+            <h4>{t('advisorWhy')}: {vs(c)}</h4>
+            <ul>{explainLines(t, explanation, state.intents, advice.ranking, env.nameOf).map((l, n) => <li key={n}>{l}</li>)}</ul>
+            {moreMet && <p role="note" data-advisor-more-met="true">{t('advisorMoreMet', { start: `${vs(moreMet.c)} (${moreMet.c.aServesFirst ? t('advisorCaseServe') : t('advisorCaseReceive')})`, met: moreMet.e.met.length, total: state.intents.length - moreMet.e.unresolved.length, score: moreMet.c.score ?? 0 })}</p>}
+          </div>
+        )}
+      </li>
     );
   };
 
-  // The cards: every start tied at the top when there is a tie (each one can be picked), otherwise the first for serving and
-  // the first for receiving; a start picked from the list below gets its card too.
-  const top: Candidate[] = !advice?.best ? [] : advice.tiedWithBest > 1 ? advice.ranking.slice(0, advice.tiedWithBest) : [advice.bestServe, advice.bestReceive].filter((c): c is Candidate => c !== null);
-  const cards = chosen && !top.some((c) => keyOf(c) === keyOf(chosen)) ? [...top, chosen] : top;
-  const reference = advice?.best ?? null;
-  const next = advice ? advice.ranking.filter((c) => !cards.some((x) => keyOf(x) === keyOf(c))).slice(0, NEXT_SHOWN) : [];
   // A start lower in the list can meet more requests than the chosen one: the index counts in how many phases, not how many requests. Said, not hidden.
   const moreMet = advice && chosen && explanation
     ? advice.ranking.map((c) => ({ c, e: explainCandidate(c, advice.ranking, state.intents) })).find((x) => keyOf(x.c) !== keyOf(chosen) && x.c.allowed && x.e.met.length > explanation.met.length) ?? null
@@ -170,31 +180,9 @@ export function TacticsAdvisor({ onApply, onClose }: Props) {
             {!advice.best ? <p data-advisor-empty="true">{t('advisorNoRequests')}</p> : (
               <>
                 {advice.tiedWithBest > 1 && <p role="note" data-advisor-tied="true">{t('advisorTied', { n: advice.tiedWithBest })}</p>}
-                <div className="advisor-cards">
-                  {cards.map((c) => card(c, t(c.aServesFirst ? 'advisorCaseServe' : 'advisorCaseReceive')))}
-                </div>
-                {!chosen && <p role="note" data-advisor-pick="true">{t('advisorPick')}</p>}
-                {explanation && chosen && (
-                  <>
-                    <h4>{t('advisorWhy')}: {vs(chosen)}</h4>
-                    <ul>{explainLines(t, explanation, state.intents, advice.ranking, env.nameOf).map((l, n) => <li key={n}>{l}</li>)}</ul>
-                  </>
-                )}
-                {next.length > 0 && (
-                  <>
-                    <h4>{t('advisorNext')}</h4>
-                    <ul data-advisor-next="true">
-                      {next.map((c) => {
-                        const e = explainCandidate(c, advice.ranking, state.intents);
-                        const gap = Math.round(((reference?.score ?? 0) - (c.score ?? 0)) * 10) / 10;
-                        return (
-                          <li key={keyOf(c)}>{t('advisorNextLine', { start: `${vs(c)} (${c.aServesFirst ? t('advisorCaseServe') : t('advisorCaseReceive')})`, score: c.score ?? 0, gap: Math.max(0, gap), met: e.met.length, total: state.intents.length - e.unresolved.length })}{c.allowed ? '' : ` ${t('advisorMustFail')}`} <button type="button" onClick={() => setPicked(keyOf(c))} data-advisor-pick-next={keyOf(c)}>{t('advisorChoose')}</button></li>
-                        );
-                      })}
-                    </ul>
-                  </>
-                )}
-                {moreMet && <p role="note" data-advisor-more-met="true">{t('advisorMoreMet', { start: `${vs(moreMet.c)} (${moreMet.c.aServesFirst ? t('advisorCaseServe') : t('advisorCaseReceive')})`, met: moreMet.e.met.length, total: state.intents.length - moreMet.e.unresolved.length, score: moreMet.c.score ?? 0 })}</p>}
+                <p id="advisor-starts-label"><strong>{t('advisorStartsHead', { first: t(oppFirst === 'receive' ? 'advisorCaseServe' : 'advisorCaseReceive'), opp: typeof opp === 'number' ? t('rotation', { n: opp }) : t('advisorAnyOpp') })}</strong></p>
+                {!chosen && <p role="note" className="muted" data-advisor-pick="true">{t('advisorPick')}</p>}
+                <ol className="start-list" aria-labelledby="advisor-starts-label">{advice.ranking.map(row)}</ol>
                 <p className="muted">{t('advisorNote')}</p>
               </>
             )}

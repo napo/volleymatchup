@@ -727,14 +727,17 @@ describe('tactics advisor', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'P3' }));
     fireEvent.click(document.querySelector('[data-advisor-opp-first="serve"]')!);
     advance(2);
-    const best = await waitFor(() => { const c = document.querySelector('.advisor-card'); expect(c).toBeTruthy(); return c!; });
-    expect(best.textContent).toMatch(/contro P3/);
+    const best = await waitFor(() => { const c = document.querySelector('[data-advisor-start]'); expect(c).toBeTruthy(); return c!; });
+    expect(document.querySelector('#advisor-starts-label')!.textContent).toBe('Se partiamo in ricezione, contro P3');
+    // all the starts are in one list, the highest index first
+    expect(document.querySelectorAll('[data-advisor-start]').length).toBe(6);
+    expect(best.getAttribute('data-advisor-top')).toBe('true');
     // nothing is chosen until the coach picks: the window says so and its button only closes
-    expect(document.querySelector('.advisor-card.is-chosen')).toBeNull();
+    expect(document.querySelector('[data-advisor-start].is-chosen')).toBeNull();
     expect(document.querySelector('[data-advisor-pick]')).toBeTruthy();
     expect(document.querySelector('[data-advisor-apply]')?.textContent).toBe('Chiudi');
-    fireEvent.click(within(best as HTMLElement).getByRole('button', { name: 'Scegli questa' }));
-    expect(document.querySelector('.advisor-card.is-chosen')).toBeTruthy();
+    fireEvent.click(within(best as HTMLElement).getByRole('button'));
+    expect(document.querySelector('[data-advisor-start].is-chosen')).toBeTruthy();
     expect(document.querySelector('[data-advisor-pick]')).toBeNull();
     // "Chiudi" in the head of the window, with the starts in sight, closes and leaves the wheel where it was: only the button below moves it
     const before = (document.querySelector('[data-start-select="B"]') as HTMLSelectElement).value;
@@ -747,18 +750,17 @@ describe('tactics advisor', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'P3' }));
     fireEvent.click(document.querySelector('[data-advisor-opp-first="serve"]')!);
     advance(2);
-    // a tie at the top: every tied start has its card and can be picked; one from the list below can be picked too
+    // a tie at the top is said with its number, and the tied starts are the first of the list
     const tied = document.querySelector('[data-advisor-tied]');
-    const cardsBefore = document.querySelectorAll('.advisor-card').length;
-    if (tied) expect(cardsBefore).toBe(Number(tied.textContent!.match(/(\d+) partenze/)![1]));
-    const lower = document.querySelector('[data-advisor-pick-next]') as HTMLButtonElement | null;
-    if (lower) {
-      fireEvent.click(lower);
-      expect(document.querySelectorAll('.advisor-card').length).toBe(cardsBefore + 1);
-      expect(document.querySelector('.advisor-card.is-chosen')?.getAttribute('data-advisor-start')).toBe(lower.getAttribute('data-advisor-pick-next'));
-    }
-    fireEvent.click(within(document.querySelector('.advisor-card') as HTMLElement).getByRole('button', { name: 'Scegli questa' }));
-    await waitFor(() => expect(document.querySelector('.advisor-card.is-chosen')).toBeTruthy());
+    if (tied) expect(document.querySelectorAll('[data-advisor-top]').length).toBe(Number(tied.textContent!.match(/(\d+) partenze/)![1]));
+    // any start of the list can be picked, one at a time, and its reasons open under it
+    const starts = [...document.querySelectorAll<HTMLElement>('[data-advisor-start]')];
+    fireEvent.click(within(starts[5]!).getByRole('button'));
+    expect(starts[5]!.querySelector('[data-advisor-why]')).toBeTruthy();
+    fireEvent.click(within(starts[0]!).getByRole('button'));
+    expect(document.querySelectorAll('[data-advisor-start].is-chosen').length).toBe(1);
+    expect(document.querySelectorAll('[data-advisor-why]').length).toBe(1);
+    expect(starts[0]!.querySelector('[data-advisor-why]')).toBeTruthy();
     const scrolled: string[] = [];
     Element.prototype.scrollIntoView = function scroll(this: Element) { scrolled.push(this.id); };
     fireEvent.click(document.querySelector('[data-advisor-apply]')!);
